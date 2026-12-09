@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Harvest</title>
+<style>
+  :root{--bg:#0a0f08;--panel:#13200f;--line:#2e4a25;--ink:#eef6e8;--dim:#a6bd97;--gold:#f1c40f;--up:#7be09a;--accent:#9fe08a;}
+  *{box-sizing:border-box;} body{margin:0;background:radial-gradient(circle at 50% -10%,#1a2e12,#0a0f08);color:var(--ink);min-height:100vh;font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;}
+  .wrap{max-width:460px;margin:0 auto;padding:28px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4);}
+  .k{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.1em;}
+  .net{font-size:52px;font-weight:700;color:var(--gold);margin:6px 0;}
+  .bar{height:12px;background:#0a1407;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:14px 0 6px;}
+  .bar > div{height:100%;background:linear-gradient(90deg,#4caf50,#9fe08a);width:0%;}
+  table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;}
+  td,th{padding:6px 4px;border-bottom:1px solid #22331b;text-align:left;} th{color:var(--dim);font-weight:500;}
+  .seed{margin-top:16px;font-size:13px;color:var(--dim);} input{width:90px;background:#0a1407;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;}
+  a{color:var(--accent);text-decoration:none;} .status{font-size:12px;color:var(--dim);margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <div class="k">The Harvest · net payouts</div>
+    <div class="net" id="net">—</div>
+    <div class="k" id="seedline">— of seed back</div>
+    <div class="bar"><div id="grow"></div></div>
+    <div class="k">now growing toward the next payout</div>
+    <table id="rows"><tr><th>date</th><th>net</th><th>status</th></tr></table>
+    <div class="seed">seed cost $<input id="seed" type="number" step="1" placeholder="e.g. 99"></div>
+    <div class="status" id="live">—</div>
+  </div>
+  <p style="text-align:center"><a href="/">← bots</a> · <a href="/dock">marina</a></p>
+</div>
+<script>
+const money=v=>(v==null)?"—":"$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+const seedEl=document.getElementById("seed");
+seedEl.value=localStorage.getItem("vest_perps_seed_cost")||"";
+seedEl.addEventListener("input",()=>{localStorage.setItem("vest_perps_seed_cost",seedEl.value);refresh();});
+let last=null;
+async function refresh(){
+  let d; try{ d=last=await (await fetch("/api/harvest")).json(); }catch(e){ if(!last)return; d=last; }
+  document.getElementById("net").textContent=money(d.headline_net_payouts);
+  const g=d.growing_toward_next_payout; document.getElementById("grow").style.width=((g||0)*100)+"%";
+  const rows=document.getElementById("rows"); rows.innerHTML="<tr><th>date</th><th>net</th><th>status</th></tr>";
+  for(const r of (d.payout_rows||[])){ const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${r.created||""}</td><td>${money(r.net)}</td><td>${r.status||""}</td>`; rows.appendChild(tr); }
+  const seed=parseFloat(seedEl.value);
+  document.getElementById("seedline").textContent = (seed>0)
+    ? Math.round((d.headline_net_payouts/seed)*100)+"% of seed back" : "set seed cost below";
+  document.getElementById("live").textContent =
+    `live equity ${money(d.live_equity)} · ${d.live_status||""}`;
+}
+refresh(); setInterval(refresh,15000);
+</script>
+</body>
+</html>

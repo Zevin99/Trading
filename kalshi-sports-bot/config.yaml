@@ -1,0 +1,31 @@
+mode: paper
+odds:
+  api_key_env: ODDS_API_KEY
+  regions: us
+  consensus_min_books: 2
+kalshi:
+  env: demo
+  access_key_env: KALSHI_ACCESS_KEY
+  private_key_path_env: KALSHI_PRIVATE_KEY_PATH
+edge:
+  min_edge: 0.04
+  max_price: 0.95
+  stake: 10
+measure:
+  min_settled: 10
+sports:
+  - key: nfl
+    enabled: true
+    series: KXNFLGAME
+  - key: nba
+    enabled: true
+    series: KXNBA
+  - key: nhl
+    enabled: true
+    series: KXNHL
+  - key: soccer_epl
+    enabled: true
+    series: KXEPL
+  - key: soccer_ucl
+    enabled: false
+    series: KXUCL

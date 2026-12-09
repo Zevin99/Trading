@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Marina — Bots</title>
+<style>
+  :root{--bg:#07121a;--panel:#0f1f2b;--line:#20394a;--ink:#e7f0f6;--dim:#8fa6b6;--up:#2ecc71;--down:#e74c3c;--gold:#f1c40f;--accent:#67c7ff;}
+  *{box-sizing:border-box;} body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;}
+  h1{font-size:18px;margin:0;} a{color:var(--accent);text-decoration:none;}
+  main{max-width:900px;margin:0 auto;padding:24px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;}
+  .card h3{margin:0 0 6px;font-size:15px;} .row{display:flex;justify-content:space-between;padding:3px 0;}
+  .dim{color:var(--dim);} .pill{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim);}
+  .pill.halt{color:var(--down);border-color:var(--down);}
+  pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--dim);margin:6px 0 0;}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌊 Crypto Marina</h1>
+  <span id="halt" class="pill">loading…</span>
+  <span style="flex:1"></span>
+  <a href="/dock">Marina →</a> · <a href="/harvest">Harvest →</a> · <a href="http://127.0.0.1:8788/">Jarvis →</a>
+</header>
+<main>
+  <p class="dim">Read-only status of the paper/dry-run bots. Nothing here trades real money.
+  Profit is shown as payouts, not raw P&amp;L.</p>
+  <div id="bots" class="grid"></div>
+</main>
+<script>
+const money=v=>(v==null)?"—":"$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+const BOTS=[["perps","Perps EMA bot"],["solana","Solana trend bot"],["mfp","MFP perps bot"],
+            ["xsmom","MFP cross-sectional momentum"],["vest","Vest agent"]];
+async function refresh(){
+  let s; try{ s=await (await fetch("/api/state")).json(); }catch(e){ halt.textContent="offline"; return; }
+  const h=document.getElementById("halt"); h.textContent=s.halted?"HALTED":"live feeds ok"; h.className="pill"+(s.halted?" halt":"");
+  const box=document.getElementById("bots"); box.innerHTML="";
+  for(const [k,label] of BOTS){
+    const d=s[k]; const card=document.createElement("div"); card.className="card";
+    let body=`<h3>${label}</h3>`;
+    if(!d){ body+=`<div class="dim">not run yet</div>`; }
+    else{
+      body+=`<div class="row"><span class="dim">status</span><span>${d.status||"—"}</span></div>`;
+      if(d.equity!=null) body+=`<div class="row"><span class="dim">equity</span><b>${money(d.equity)}</b></div>`;
+      if(d.gate_pass!=null) body+=`<div class="row"><span class="dim">decay gate</span><span>${d.gate_pass?"PASS":"FAIL (blocks live)"}</span></div>`;
+      if(d.dir) body+=`<div class="row"><span class="dim">signal</span><span>${d.dir} @ ${money(d.price)}</span></div>`;
+      if(d.breached) body+=`<div class="row"><span class="dim">floor</span><span style="color:var(--down)">BREACHED</span></div>`;
+    }
+    card.innerHTML=body; box.appendChild(card);
+  }
+}
+refresh(); setInterval(refresh,5000);
+</script>
+</body>
+</html>

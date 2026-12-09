@@ -1,0 +1,12 @@
+{
+  "status": "blown",
+  "market": "ETH",
+  "equity": 5.41,
+  "start": 500.0,
+  "realized": -494.59,
+  "position_usd": 0.0,
+  "floor": 490.0,
+  "breached": true,
+  "updated": "2026-12-05T00:00:00",
+  "note": "Account 01 blew to $5.41 on 2026-12-05 (naked reversal buys from ledger drift). All VestBot tasks disabled. Real value off the portfolio page."
+}

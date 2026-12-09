@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman</title>
+<style>
+  :root { --bg:#0a140e; --panel:#122018; --line:#2c4332; --ink:#eaf2ea; --dim:#9fb3a3; --accent:#7fd1ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); min-height:100vh;
+         font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:16px 24px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center; }
+  h1 { font-size:18px; margin:0; } a { color:var(--accent); text-decoration:none; }
+  main { max-width:720px; margin:0 auto; padding:26px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; }
+  .row { display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #22331f; }
+  .row:last-child { border-bottom:0; } .dim { color:var(--dim); }
+  form { display:flex; gap:10px; }
+  input { flex:1; background:#0e1a12; color:var(--ink); border:1px solid var(--line);
+          border-radius:10px; padding:11px 14px; font:inherit; }
+  button { background:#1a2d20; color:var(--ink); border:1px solid var(--line);
+           border-radius:10px; padding:11px 16px; font:inherit; cursor:pointer; }
+  #answer { margin-top:14px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>👷 Foreman</h1>
+  <span class="dim">Topstep account · ask about this one book</span>
+  <span style="flex:1"></span>
+  <a href="/">← farm</a> · <a href="http://127.0.0.1:8788/">Jarvis →</a>
+</header>
+<main>
+  <div class="card" id="book">
+    <div class="row"><span class="dim">Account</span><b id="acct">—</b></div>
+    <div class="row"><span class="dim">Instrument</span><span id="inst">—</span></div>
+    <div class="row"><span class="dim">Balance</span><b id="bal">—</b></div>
+    <div class="row"><span class="dim">Day P&amp;L</span><span id="pnl">—</span></div>
+    <div class="row"><span class="dim">Trades</span><span id="trades">—</span></div>
+    <div class="row"><span class="dim">Payouts (withdrawable)</span><b id="pay">—</b></div>
+    <div class="row"><span class="dim">Target / Floor</span><span id="tf">—</span></div>
+    <div class="row"><span class="dim">Buffer to floor</span><span id="buf">—</span></div>
+    <div class="row"><span class="dim">Strategy</span><span id="strat">—</span></div>
+  </div>
+  <div class="card">
+    <form id="form"><input id="q" placeholder='Ask the foreman… e.g. "how much buffer?"' autocomplete="off">
+    <button>Ask</button></form>
+    <div id="answer" class="dim">The foreman answers only about this Topstep book, from live numbers. For the whole farm use Jarvis.</div>
+  </div>
+</main>
+<script>
+const money = v => (v==null)?"—":"$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+let F=null;
+async function refresh(){
+  try { F = await (await fetch("/api/farm")).json(); } catch(e){ return; }
+  acct.textContent=F.account||"—"; inst.textContent=F.instrument||"—";
+  bal.textContent=money(F.balance); pnl.textContent=money(F.day_pnl);
+  trades.textContent=F.trades??"—"; pay.textContent=money(F.payouts);
+  tf.textContent=`${money(F.target)} / ${money(F.trailing_floor)}`;
+  buf.textContent=money(F.derived && F.derived.buffer_to_floor);
+  strat.textContent=F.strategy||"—";
+}
+refresh(); setInterval(refresh, 10000);
+
+const say = t => { answer.classList.remove("dim"); answer.textContent = t;
+  if (window.speechSynthesis){ const u=new SpeechSynthesisUtterance(t); u.rate=1;
+    const gb=speechSynthesis.getVoices().find(v=>/en-GB/i.test(v.lang)); if(gb)u.voice=gb;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);} };
+
+form.addEventListener("submit", e=>{
+  e.preventDefault(); const q=document.getElementById("q").value.toLowerCase(); if(!F){say("No feed yet.");return;}
+  if (q.includes("buffer")) say(`Buffer to the floor is ${money(F.derived&&F.derived.buffer_to_floor)} (balance ${money(F.balance)}, floor ${money(F.trailing_floor)}).`);
+  else if (q.includes("payout")||q.includes("profit")) say(`Payouts so far: ${money(F.payouts)}. (Reported as withdrawable payouts, not raw P&L.)`);
+  else if (q.includes("pnl")||q.includes("p&l")||q.includes("today")) say(`Day P&L is ${money(F.day_pnl)} on ${F.trades} trades.`);
+  else if (q.includes("target")) say(`Target is ${money(F.target)}; balance ${money(F.balance)} (${F.derived&&F.derived.progress_to_target!=null?Math.round(F.derived.progress_to_target*100)+"% there":"—"}).`);
+  else if (q.includes("strategy")||q.includes("running")) say(`Strategy is ${F.strategy}. (No NinjaTrader live feed is attached in this build.)`);
+  else say(`${F.account}: balance ${money(F.balance)}, day P&L ${money(F.day_pnl)}, ${F.trades} trades, payouts ${money(F.payouts)}, strategy ${F.strategy}.`);
+});
+</script>
+</body>
+</html>

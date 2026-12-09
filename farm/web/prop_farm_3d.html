@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop Farm</title>
+<style>
+  :root { --ink:#eaf2ea; --dim:#9fb3a3; --panel:rgba(10,20,14,.72); --line:#2c4332; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#0a140e; color:var(--ink);
+              font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; overflow:hidden; }
+  #scene { display:block; width:100vw; height:100vh; }
+  .hud { position:fixed; top:14px; left:14px; right:14px; display:flex; gap:12px; flex-wrap:wrap;
+         align-items:center; pointer-events:none; }
+  .chip { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          padding:8px 12px; backdrop-filter:blur(4px); pointer-events:auto; }
+  .chip b { font-size:18px; }
+  .chip .k { color:var(--dim); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .chip.title { font-weight:600; letter-spacing:.5px; }
+  a { color:#7fd1ff; text-decoration:none; }
+  .legend { position:fixed; bottom:12px; left:14px; color:var(--dim); font-size:12px;
+            background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  .note { position:fixed; bottom:12px; right:14px; color:var(--dim); font-size:11px; max-width:320px;
+          text-align:right; }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud">
+  <div class="chip title">THE FARM 🌾</div>
+  <div class="chip"><div class="k">Account</div><b id="acct">—</b></div>
+  <div class="chip"><div class="k">Balance</div><b id="bal">—</b></div>
+  <div class="chip"><div class="k">Day P&amp;L</div><b id="pnl">—</b></div>
+  <div class="chip"><div class="k">Payouts</div><b id="pay">—</b></div>
+  <div class="chip"><div class="k">Strategy</div><b id="strat">—</b></div>
+  <div class="chip"><a href="/foreman">Foreman →</a> · <a href="http://127.0.0.1:8788/">Jarvis →</a></div>
+</div>
+<div class="legend">
+  🌾 Topstep field (growth = progress to target) · ⛵ crypto marina (:8050) · 🏟 Kalshi park (:8060)
+</div>
+<div class="note">Simplified 2D reconstruction of the original Three.js scene. Real data only;
+missing feeds render empty, not faked.</div>
+
+<script>
+const cv = document.getElementById("scene"), ctx = cv.getContext("2d");
+let W, H, DPR;
+function resize(){ DPR=devicePixelRatio||1; W=cv.width=innerWidth*DPR; H=cv.height=innerHeight*DPR;
+  cv.style.width=innerWidth+"px"; cv.style.height=innerHeight+"px"; }
+addEventListener("resize", resize); resize();
+
+const money = v => (v==null) ? "—" : "$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+let farm=null, dock=null, kalshi=null, t=0;
+
+async function poll(){
+  try { farm = await (await fetch("/api/farm")).json(); } catch(e){ farm=null; }
+  try { dock = await (await fetch("http://127.0.0.1:8050/api/dock")).json(); } catch(e){ dock=null; }
+  try { kalshi = await (await fetch("http://127.0.0.1:8060/api/kalshi")).json(); } catch(e){ kalshi=null; }
+  // HUD
+  if (farm){
+    document.getElementById("acct").textContent = farm.account||"—";
+    document.getElementById("bal").textContent = money(farm.balance);
+    document.getElementById("pnl").textContent = money(farm.day_pnl);
+    document.getElementById("pay").textContent = money(farm.payouts);
+    document.getElementById("strat").textContent = farm.strategy||"—";
+  }
+}
+poll(); setInterval(poll, 10000);
+
+function draw(){
+  t += 0.016;
+  // sky
+  const sky = ctx.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,"#0a2a3a"); sky.addColorStop(.55,"#123a2a"); sky.addColorStop(1,"#0a1a10");
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+  // ground horizon
+  const horizon = H*0.42;
+  ctx.fillStyle="#13341f"; ctx.fillRect(0,horizon,W,H-horizon);
+
+  // ---- Topstep field: crop rows, growth = progress_to_target ----
+  const prog = (farm && farm.derived && farm.derived.progress_to_target!=null)
+             ? Math.max(0, Math.min(1, farm.derived.progress_to_target)) : 0;
+  const rows = 6, cols = 10;
+  const fx = W*0.06, fy = horizon+30*DPR, fw = W*0.44, fh = H*0.44;
+  for (let r=0;r<rows;r++){
+    for (let c=0;c<cols;c++){
+      const x = fx + c*(fw/cols) + (fw/cols)/2;
+      const y = fy + r*(fh/rows) + (fh/rows)/2;
+      const grow = prog>0 ? prog : 0.08;
+      const hgt = (10 + grow*34)*DPR;
+      ctx.strokeStyle = prog>0 ? "#5bd17a" : "#3a5c44";
+      ctx.lineWidth = 2*DPR;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x, y-hgt); ctx.stroke();
+      ctx.fillStyle = prog>0 ? "#7be09a" : "#4a6b52";
+      ctx.beginPath(); ctx.arc(x, y-hgt, 3.2*DPR, 0, 7); ctx.fill();
+    }
+  }
+  label("🌾 Topstep field", fx, fy-10*DPR);
+
+  // ---- Crypto marina: boats ----
+  const accts = (dock && dock.accounts) ? dock.accounts : [];
+  const mx = W*0.54, my = horizon+40*DPR, mw = W*0.40;
+  ctx.fillStyle="#0e2a3a"; ctx.fillRect(mx, my, mw, H*0.18);        // water
+  accts.slice(0,8).forEach((a,i)=>{
+    const x = mx + 30*DPR + i*(mw-40*DPR)/Math.max(1,Math.min(8,accts.length));
+    const y = my + H*0.09 + Math.sin(t+i)*4*DPR;
+    boat(x, y, boatColor(a.status));
+  });
+  label("⛵ Crypto marina", mx, my-10*DPR);
+  if (!accts.length) dim("marina feed off (:8050)", mx+10*DPR, my+H*0.09);
+
+  // ---- Kalshi sports park: stadiums ----
+  const sports = (kalshi && kalshi.sports) ? kalshi.sports : [];
+  const sx = W*0.54, sy = my + H*0.20 + 10*DPR;
+  sports.slice(0,6).forEach((s,i)=>{
+    const x = sx + 20*DPR + i*70*DPR;
+    stadium(x, sy+40*DPR, s.state);
+  });
+  label("🏟 Kalshi park", sx, sy);
+  if (!sports.length) dim("sports feed off (:8060)", sx+10*DPR, sy+40*DPR);
+
+  requestAnimationFrame(draw);
+}
+function label(txt,x,y){ ctx.fillStyle="#bfe6c8"; ctx.font=(13*DPR)+"px system-ui"; ctx.fillText(txt,x,y); }
+function dim(txt,x,y){ ctx.fillStyle="#6f8c79"; ctx.font=(12*DPR)+"px system-ui"; ctx.fillText(txt,x,y); }
+function boatColor(st){ return ({eval:"#9fd0ff",passed:"#f1c40f",funded:"#f1c40f",
+  breached:"#e74c3c",closed:"#5a6b60",planned:"#5a6b60"})[st]||"#9fd0ff"; }
+function boat(x,y,col){
+  ctx.fillStyle="#6b4a2a"; ctx.beginPath();
+  ctx.moveTo(x-14*DPR,y); ctx.lineTo(x+14*DPR,y); ctx.lineTo(x+9*DPR,y+8*DPR);
+  ctx.lineTo(x-9*DPR,y+8*DPR); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle="#caa"; ctx.lineWidth=2*DPR;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x,y-20*DPR); ctx.stroke();
+  ctx.fillStyle=col; ctx.beginPath();
+  ctx.moveTo(x,y-20*DPR); ctx.lineTo(x+12*DPR,y-6*DPR); ctx.lineTo(x,y-6*DPR); ctx.closePath(); ctx.fill();
+}
+function stadium(x,y,state){
+  const col = ({idle:"#5a6b60",scanning:"#9fd0ff",edge:"#f1c40f",live:"#2ecc71"})[state]||"#5a6b60";
+  ctx.fillStyle="#1c2b22"; ctx.beginPath();
+  ctx.ellipse(x,y,26*DPR,13*DPR,0,0,7); ctx.fill();
+  ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(x,y,16*DPR,8*DPR,0,0,7); ctx.fill();
+}
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "settings": {
+    "farm_root": "..",
+    "host": "127.0.0.1",
+    "jarvis_port": 8788,
+    "model": "claude-opus-5-5"
+  },
+  "components": {
+    "executor": {
+      "label": "Topstep farm executor + 3D farm + Foreman",
+      "kind": "feed",
+      "cwd": "farm",
+      "cmd": ["python", "lucid_executor.py", "watch"],
+      "health": "http://127.0.0.1:8790/api/farm",
+      "port": 8790,
+      "state_file": "farm/state/farm_feed.json"
+    },
+    "crypto_dock": {
+      "label": "Crypto marina dashboard",
+      "kind": "feed",
+      "cwd": "crypto-perps-bot",
+      "cmd": ["python", "dashboard.py"],
+      "health": "http://127.0.0.1:8050/api/state",
+      "port": 8050,
+      "state_file": "crypto-perps-bot/state/vest_live.json"
+    },
+    "kalshi": {
+      "label": "Kalshi sports feed",
+      "kind": "feed",
+      "cwd": "kalshi-sports-bot",
+      "cmd": ["python", "cli.py", "farm", "--port", "8060"],
+      "health": "http://127.0.0.1:8060/api/kalshi",
+      "port": 8060,
+      "halt_file": "kalshi-sports-bot/runtime/TRADING_HALTED",
+      "state_file": "kalshi-sports-bot/runtime/last_scan.json"
+    },
+    "desk": {
+      "label": "Command-center desk (MNQ/ICT)",
+      "kind": "feed",
+      "cwd": "farm/desk",
+      "cmd": ["python", "desk_server.py"],
+      "health": "http://127.0.0.1:8799/api/state",
+      "port": 8799,
+      "state_file": "farm/state/farm_feed.json"
+    },
+    "crypto": {
+      "label": "Crypto perps paper bot",
+      "kind": "bot",
+      "cwd": "crypto-perps-bot",
+      "cmd": ["python", "perps_bot.py", "paper", "--loop"],
+      "halt_file": "crypto-perps-bot/runtime/TRADING_HALTED"
+    }
+  },
+  "groups": {
+    "feeds": ["executor", "crypto_dock", "kalshi", "desk"],
+    "bots": ["crypto"],
+    "all": ["executor", "crypto_dock", "kalshi", "desk", "crypto"]
+  }
+}

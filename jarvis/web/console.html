@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis — Console</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#131a22; --line:#223042; --ink:#e6edf3; --dim:#8aa0b4;
+          --accent:#4aa3ff; --up:#2ecc71; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); height:100vh; display:flex;
+         flex-direction:column; font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:14px 22px; border-bottom:1px solid var(--line); display:flex;
+           align-items:center; gap:14px; }
+  h1 { font-size:17px; margin:0; letter-spacing:.5px; }
+  a { color:var(--accent); text-decoration:none; }
+  select, button { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+                   border-radius:8px; padding:7px 10px; font:inherit; cursor:pointer; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--line);
+          color:var(--dim); }
+  .pill.on { color:var(--up); border-color:var(--up); }
+  #log { flex:1; overflow:auto; padding:22px; max-width:820px; margin:0 auto; width:100%; }
+  .msg { margin:0 0 14px; }
+  .msg .who { font-size:12px; color:var(--dim); margin-bottom:2px; }
+  .msg .body { white-space:pre-wrap; background:var(--panel); border:1px solid var(--line);
+               border-radius:10px; padding:10px 14px; }
+  .msg.user .body { background:#17212e; }
+  form { display:flex; gap:10px; padding:14px 22px; border-top:1px solid var(--line);
+         max-width:820px; margin:0 auto; width:100%; }
+  input[type=text] { flex:1; background:var(--panel); color:var(--ink); border:1px solid var(--line);
+                     border-radius:10px; padding:11px 14px; font:inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS · console</h1>
+  <span id="mic-pill" class="pill">mic off</span>
+  <span id="brain-pill" class="pill">brain</span>
+  <button id="mic-btn">🎙 wake word</button>
+  <label class="pill"><input type="checkbox" id="speak" checked> speak replies</label>
+  <select id="voice"></select>
+  <span style="flex:1"></span>
+  <a href="/">← dashboard</a>
+</header>
+<div id="log">
+  <div class="msg"><div class="who">jarvis</div><div class="body">Hello. Ask me about the farm — status, payouts, which components are up. Say “Hey Jarvis” to talk, or just type. I answer; I don’t trade or trip kill switches from here.</div></div>
+</div>
+<form id="form">
+  <input id="text" type="text" placeholder='Ask… e.g. "how is the farm?"' autocomplete="off">
+  <button type="submit">Send</button>
+</form>
+
+<script>
+const logEl = document.getElementById("log");
+function add(who, text, cls="") {
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.innerHTML = `<div class="who">${who}</div><div class="body"></div>`;
+  d.querySelector(".body").textContent = text;
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+  return d;
+}
+
+// --- brain pill ---
+async function brainPill() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    const bp = document.getElementById("brain-pill");
+    bp.textContent = "brain: " + s.brain;
+    bp.className = "pill " + (s.brain === "claude" ? "on" : "");
+  } catch (e) {}
+}
+brainPill(); setInterval(brainPill, 10000);
+
+// --- ask ---
+async function ask(text) {
+  if (!text.trim()) return;
+  add("you", text, "user");
+  let out;
+  try { out = await (await fetch("/api/ask", {method:"POST",
+        headers:{"Content-Type":"application/json"}, body:JSON.stringify({text})})).json(); }
+  catch (e) { add("jarvis", "(offline)"); return; }
+  add(`jarvis · ${out.mode}`, out.reply);
+  if (document.getElementById("speak").checked) speak(out.reply);
+}
+
+document.getElementById("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const t = document.getElementById("text");
+  ask(t.value); t.value = "";
+});
+
+// --- speech synthesis (browser mouth; British voice if available) ---
+let voices = [];
+function loadVoices() {
+  voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  const sel = document.getElementById("voice");
+  sel.innerHTML = "";
+  const gb = voices.filter(v => /en-GB/i.test(v.lang));
+  (gb.length ? gb : voices).forEach((v,i) => {
+    const o = document.createElement("option");
+    o.value = voices.indexOf(v); o.textContent = `${v.name} (${v.lang})`;
+    sel.appendChild(o);
+  });
+}
+if (window.speechSynthesis) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const idx = document.getElementById("voice").value;
+  if (voices[idx]) u.voice = voices[idx];
+  u.rate = 1.0;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+// --- wake word + dictation (browser ears) ---
+const micPill = document.getElementById("mic-pill");
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wake = false, listening = false;
+function setMic(on) {
+  wake = on;
+  micPill.textContent = on ? "listening · say “Hey Jarvis”" : "mic off";
+  micPill.className = "pill " + (on ? "on" : "");
+}
+if (SR) {
+  rec = new SR(); rec.continuous = true; rec.interimResults = false; rec.lang = "en-US";
+  rec.onresult = e => {
+    const said = e.results[e.results.length-1][0].transcript.trim();
+    const low = said.toLowerCase();
+    if (!listening && low.includes("hey jarvis")) {
+      listening = true; micPill.textContent = "go ahead…";
+      const q = low.split("hey jarvis").pop().trim();
+      if (q) { listening = false; setMic(true); ask(q); }
+    } else if (listening) {
+      listening = false; setMic(true); ask(said);
+    }
+  };
+  rec.onend = () => { if (wake) try { rec.start(); } catch(e){} };
+  document.getElementById("mic-btn").addEventListener("click", () => {
+    if (wake) { setMic(false); rec.stop(); }
+    else { setMic(true); try { rec.start(); } catch(e){} }
+  });
+} else {
+  micPill.textContent = "no speech API";
+  document.getElementById("mic-btn").disabled = true;
+}
+</script>
+</body>
+</html>

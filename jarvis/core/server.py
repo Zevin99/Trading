@@ -1,0 +1,110 @@
+"""Jarvis website + API (stdlib http.server) with a Host-header guard.
+
+Routes:
+  GET  /                 landing page (web/home.html)
+  GET  /console          voice console (web/console.html)
+  GET  /api/status       farm status JSON (real data only)
+  GET  /api/history      last conversation turns
+  POST /api/ask          {"text": "..."} -> brain answer (never acts)
+  GET  /healthz          plain "ok"
+
+Binds 127.0.0.1 only and rejects any request whose Host header is not localhost,
+so a page on another origin cannot drive it.
+"""
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import brain, config, status
+
+WEB = os.path.join(config.HERE, "web")
+_ALLOWED_HOSTS = None  # filled in by serve()
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Jarvis/1.0"
+
+    def _host_ok(self):
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in ("127.0.0.1", "localhost", "")
+
+    def _send(self, code, body, ctype="application/json"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body).encode("utf-8")
+        elif isinstance(body, str):
+            body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _guard(self):
+        if not self._host_ok():
+            self._send(403, {"error": "forbidden host"}, "application/json")
+            return False
+        return True
+
+    def _file(self, name, ctype):
+        path = os.path.join(WEB, name)
+        if not os.path.exists(path):
+            self._send(404, f"missing {name}", "text/plain")
+            return
+        with open(path, "rb") as fh:
+            self._send(200, fh.read().decode("utf-8"), ctype)
+
+    def do_GET(self):
+        if not self._guard():
+            return
+        cfg = config.load()
+        if self.path in ("/", "/index.html"):
+            self._file("home.html", "text/html; charset=utf-8")
+        elif self.path.rstrip("/") == "/console":
+            self._file("console.html", "text/html; charset=utf-8")
+        elif self.path == "/api/status":
+            self._send(200, status.summary(cfg))
+        elif self.path == "/api/history":
+            self._send(200, {"turns": brain.history(cfg)})
+        elif self.path == "/healthz":
+            self._send(200, "ok", "text/plain")
+        else:
+            self._send(404, {"error": "not found", "path": self.path})
+
+    def do_POST(self):
+        if not self._guard():
+            return
+        cfg = config.load()
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b"{}"
+        try:
+            data = json.loads(raw.decode("utf-8") or "{}")
+        except ValueError:
+            self._send(400, {"error": "bad json"})
+            return
+        if self.path == "/api/ask":
+            self._send(200, brain.ask(cfg, data.get("text", "")))
+        else:
+            self._send(404, {"error": "not found", "path": self.path})
+
+    def log_message(self, fmt, *args):  # keep the console quiet
+        pass
+
+
+def serve(cfg=None, open_browser=False):
+    cfg = cfg or config.load()
+    httpd = ThreadingHTTPServer((cfg.host, cfg.jarvis_port), Handler)
+    url = f"http://{cfg.host}:{cfg.jarvis_port}/"
+    print(f"Jarvis serving {url}  (console at {url}console)")
+    if open_browser:
+        try:
+            import webbrowser
+            webbrowser.open(url)
+        except Exception:
+            pass
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nJarvis stopped.")
+    finally:
+        httpd.server_close()

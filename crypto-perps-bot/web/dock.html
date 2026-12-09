@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marina</title>
+<style>
+  :root{--bg:#06141f;--panel:#0e2233;--line:#1d3b52;--ink:#e7f0f6;--dim:#8fa6b6;--gold:#f1c40f;--accent:#67c7ff;}
+  *{box-sizing:border-box;} body{margin:0;background:linear-gradient(#06141f,#0a2436);color:var(--ink);min-height:100vh;font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:center;}
+  h1{font-size:18px;margin:0;} a{color:var(--accent);text-decoration:none;}
+  main{max-width:960px;margin:0 auto;padding:24px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;}
+  .boat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;position:relative;overflow:hidden;}
+  .boat h3{margin:0 0 4px;font-size:15px;} .row{display:flex;justify-content:space-between;padding:2px 0;} .dim{color:var(--dim);}
+  .sail{font-size:30px;} .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim);}
+  .funded{border-color:var(--gold);} .funded .sail{filter:drop-shadow(0 0 8px var(--gold));}
+  .breached{opacity:.6;} .empty{color:var(--dim);padding:30px;text-align:center;}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛵ Marina — My Funded Perpetuals</h1>
+  <span style="flex:1"></span>
+  <a href="/">← bots</a> · <a href="/harvest">Harvest →</a>
+</header>
+<main>
+  <p class="dim">Each account is a boat. planned/closed = ghost, eval = sailing, passed/funded = gold, breached = sunk.
+  Numbers are real; a planned account shows zeros until it actually trades.</p>
+  <div id="boats" class="grid"></div>
+</main>
+<script>
+const money=v=>(v==null)?"—":"$"+Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+const SAIL={planned:"🚣",closed:"🚣",eval:"⛵",passed:"🛥️",funded:"🛥️",breached:"🛶"};
+async function refresh(){
+  let d; try{ d=await (await fetch("/api/dock")).json(); }catch(e){ return; }
+  const box=document.getElementById("boats"); box.innerHTML="";
+  const accts=d.accounts||[];
+  if(!accts.length){ box.innerHTML='<div class="empty">No accounts configured. Edit state/dock_accounts.json.</div>'; return; }
+  for(const a of accts){
+    const el=document.createElement("div");
+    el.className="boat "+(["passed","funded"].includes(a.status)?"funded":"")+(a.status==="breached"?" breached":"");
+    el.innerHTML=`<div class="sail">${SAIL[a.status]||"⛵"}</div>
+      <h3>${a.name||a.id}</h3>
+      <div class="row"><span class="dim">status</span><span class="tag">${a.status}</span></div>
+      <div class="row"><span class="dim">size</span><span>${money(a.size)}</span></div>
+      <div class="row"><span class="dim">target / max-loss</span><span>${money(a.target_usd)} / ${money(a.max_loss_usd)}</span></div>
+      <div class="row"><span class="dim">profit</span><span>${money(a.profit)}</span></div>
+      <div class="row"><span class="dim">payouts</span><b>${money(a.payouts)}</b></div>
+      ${a.live_equity!=null?`<div class="row"><span class="dim">live</span><span>${money(a.live_equity)} (${a.live_status})</span></div>`:""}`;
+    box.appendChild(el);
+  }
+}
+refresh(); setInterval(refresh,10000);
+</script>
+</body>
+</html>

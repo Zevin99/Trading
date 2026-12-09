@@ -1,0 +1,16 @@
+{
+  "split": 0.80,
+  "note": "Hand-edited My Funded Perpetuals account list. status = planned|eval|passed|funded|breached|closed. profit/payouts are REAL numbers only — leave 0 until an account actually trades. No funded MFP account existed as of the handoff, so this ships with one planned template.",
+  "accounts": [
+    {
+      "id": "mfp-25k-01",
+      "name": "MFP Elite 25K (planned)",
+      "plan": "elite",
+      "size": 25000,
+      "fee": 0.0003,
+      "status": "planned",
+      "profit": 0.0,
+      "payouts": 0.0
+    }
+  ]
+}

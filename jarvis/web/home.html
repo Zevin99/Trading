@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis — Prop Farm Control</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#131a22; --line:#223042; --ink:#e6edf3; --dim:#8aa0b4;
+          --up:#2ecc71; --down:#e74c3c; --gold:#f1c40f; --accent:#4aa3ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:20px 28px; border-bottom:1px solid var(--line);
+           display:flex; align-items:center; gap:16px; }
+  h1 { font-size:20px; margin:0; letter-spacing:.5px; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--line);
+          color:var(--dim); }
+  .pill.on { color:var(--up); border-color:var(--up); }
+  .pill.halt { color:var(--down); border-color:var(--down); }
+  a { color:var(--accent); text-decoration:none; }
+  main { max-width:960px; margin:0 auto; padding:28px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .card h3 { margin:0 0 4px; font-size:14px; }
+  .card .label { color:var(--dim); font-size:12px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px;
+         background:var(--down); }
+  .dot.up { background:var(--up); }
+  .big { font-size:30px; font-weight:600; margin:6px 0; }
+  .muted { color:var(--dim); }
+  .row { display:flex; justify-content:space-between; padding:3px 0; }
+  footer { max-width:960px; margin:0 auto; padding:0 28px 40px; color:var(--dim); font-size:12px; }
+  .banner { background:#1a2330; border:1px solid var(--line); border-radius:10px;
+            padding:10px 14px; margin-bottom:20px; color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS</h1>
+  <span id="farm-pill" class="pill">loading…</span>
+  <span id="brain-pill" class="pill">brain</span>
+  <span style="flex:1"></span>
+  <a href="/console">Voice console →</a>
+</header>
+<main>
+  <div class="banner">
+    Paper-trading farm. Nothing trades real money by default. Jarvis answers and reports;
+    it never starts a live trade or trips a kill switch from this page.
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="label">Payouts (withdrawable, across accounts)</div>
+    <div id="payouts" class="big">—</div>
+    <div class="muted" id="payout-note">Profit is shown as payouts per account, not raw P&amp;L.</div>
+  </div>
+
+  <h3 class="muted" style="margin:0 0 10px">Components</h3>
+  <div id="components" class="grid"></div>
+</main>
+<footer>
+  Localhost only · <a href="/api/status">/api/status</a> · <a href="/healthz">/healthz</a>
+  — control actions are CLI-only: <code>jarvis.py halt / resume / start / stop</code>.
+</footer>
+
+<script>
+const money = v => (v === null || v === undefined) ? "—"
+  : "$" + Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+
+async function refresh() {
+  let s;
+  try { s = await (await fetch("/api/status")).json(); }
+  catch (e) { document.getElementById("farm-pill").textContent = "offline"; return; }
+
+  const fp = document.getElementById("farm-pill");
+  fp.textContent = `${s.up}/${s.total} up` + (s.halted ? " · HALTED" : "");
+  fp.className = "pill " + (s.halted ? "halt" : (s.up === s.total ? "on" : ""));
+
+  const bp = document.getElementById("brain-pill");
+  bp.textContent = "brain: " + s.brain;
+  bp.className = "pill " + (s.brain === "claude" ? "on" : "");
+
+  document.getElementById("payouts").textContent = money(s.payouts.payouts_total);
+
+  const box = document.getElementById("components");
+  box.innerHTML = "";
+  for (const c of s.components) {
+    const d = document.createElement("div");
+    d.className = "card";
+    d.innerHTML = `<h3><span class="dot ${c.up?'up':''}"></span>${c.name}</h3>
+      <div class="label">${c.label}</div>
+      <div class="row"><span class="muted">port</span><span>${c.port ?? "—"}</span></div>
+      <div class="row"><span class="muted">state</span><span>${c.up?"up":"down"}${c.halted?" · HALT":""}</span></div>
+      <div class="row"><span class="muted">source</span><span>${c.source}</span></div>`;
+    box.appendChild(d);
+  }
+}
+refresh();
+setInterval(refresh, 5000);
+</script>
+</body>
+</html>

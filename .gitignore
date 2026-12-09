@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Secrets / keys (NEVER commit)
+anthropic_key.txt
+.env
+*.key
+*_selectors.json
+
+# Runtime state the servers write (keep the *.sample / seed files)
+jarvis/run/*.log
+jarvis/run/*.jsonl
+jarvis/run/*.pid
+**/runtime/logs/*.log
+**/runtime/TRADING_HALTED
+kalshi-sports-bot/runtime/*.json
+kalshi-sports-bot/runtime/*.db
+**/*.out
+
+# Live/paper state written at runtime (seeds are committed explicitly)
+crypto-perps-bot/state/*.json
+!crypto-perps-bot/state/*.sample.json
+farm/state/*.json
+!farm/state/*.sample.json
+
+# Market data (large; not shipped)
+data/
+*.parquet
+
+# Logs anywhere
+*.log
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Browser profiles (Vest CDP, etc.)
+vest_profile/
+vest_chrome/

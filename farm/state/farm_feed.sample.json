@@ -1,0 +1,17 @@
+{
+  "account": "DEMO9715213",
+  "instrument": "MNQ DEC26",
+  "plan": "MFFU 25K (paper/sim)",
+  "starting_balance": 25000.0,
+  "balance": 25000.0,
+  "high_water": 25000.0,
+  "target": 26250.0,
+  "trailing_floor": 24000.0,
+  "day_pnl": 0.0,
+  "trades": 0,
+  "payouts": 0.0,
+  "strategy": "idle",
+  "events": [],
+  "updated": "2026-12-08T20:36:00",
+  "note": "Real paper state carried over from the 2026-12-08 handoff: $25,000, 0 trades, $0 payouts, strategy idle. No NinjaTrader live feed is attached in this repo."
+}
