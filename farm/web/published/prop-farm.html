@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Prop Farm</title>
+<meta name="claude:search" content="The Prop Farm is a 3D low-poly farm for a paper-trading prop-firm plan: each trading-eval account is a crop bed that grows from a tilled seedbed to a gold/green glowing crop as it passes and pays out, around a barn, silo and windmill. A HUD shows the harvest (total payouts and your split), active evals and backtest milestones, with a scrolling ticker of farm events. Pan/zoom/tap a bed to inspect it. It mirrors a self-hosted executor read-only and never places trades. Pairs with the Jarvis ops console.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&display=swap">
+<style>
+:root{--bg:#f4efe8;--card:#fff;--tx:#241c17;--mu:#7a6d62;--bd:#e6dccf;--ac:#c8452b;--up:#12794a;--dn:#c0392b;--wn:#b7791f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17110f;--card:#241b18;--tx:#f3ebe2;--mu:#a2948a;--bd:#3a2e29;--ac:#ff6a3d;--up:#3ecf8e;--dn:#ff6b5e;--wn:#f0b429;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17110f;--card:#241b18;--tx:#f3ebe2;--mu:#a2948a;--bd:#3a2e29;--ac:#ff6a3d;--up:#3ecf8e;--dn:#ff6b5e;--wn:#f0b429;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+#hero{position:relative;height:100svh;min-height:520px;overflow:hidden;background:#f2c78f}
+#hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 18% 8%,rgba(255,190,90,.28),transparent 55%),linear-gradient(transparent 70%,rgba(34,14,40,.75))}
+.hud{position:absolute;z-index:2;color:#f6efe6}.g{background:rgba(38,22,40,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.13);border-radius:16px}
+#tl{left:14px;top:calc(12px + env(safe-area-inset-top,0px));max-width:calc(100% - 28px)}#tl .g{padding:10px 16px;display:inline-block}
+h1{margin:0;font:400 34px/1 "Alfa Slab One",Georgia,serif;color:#ff6a3d;letter-spacing:.02em;text-shadow:0 2px 0 #7a1f0c}
+#sub{font-size:12px;opacity:.85;margin-top:4px}.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{font-size:11px;padding:4px 10px;border-radius:99px;background:rgba(38,22,40,.72);border:1px solid rgba(255,255,255,.13);color:#7be0a8}.pill.w{color:#ffcf6b}.pill a{color:inherit;text-decoration:none}
+#tr{right:14px;top:calc(12px + env(safe-area-inset-top,0px));width:230px;padding:12px 14px}
+.lab{font-size:10px;letter-spacing:.14em;color:#ffcf6b;font-weight:700}.big{font:400 36px/1.1 "Alfa Slab One",Georgia,serif;margin:2px 0}
+.sm{font-size:11px;opacity:.85}.sm b{color:#7be0a8}.bar{height:5px;border-radius:4px;background:rgba(255,255,255,.18);margin:8px 0 5px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffcf6b,#c77dff)}
+#bl{left:14px;bottom:44px;display:flex;gap:8px;flex-wrap:wrap;max-width:calc(100% - 28px)}.sc{padding:8px 12px;min-width:104px}.sc .v{font:700 20px/1.2 system-ui}
+.tag{position:absolute;z-index:2;left:0;top:0;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(38,22,40,.82);color:#f6efe6;white-space:nowrap;pointer-events:none;border:1px solid rgba(255,255,255,.15)}
+#tick{position:absolute;left:0;right:0;bottom:0;height:34px;overflow:hidden;z-index:2;background:rgba(24,12,30,.85);color:#e9dccc;font-size:11px;display:flex;align-items:center}
+#tick div{white-space:nowrap;padding-left:100%;animation:mv 70s linear infinite}@keyframes mv{to{transform:translateX(-100%)}}
+#down{position:absolute;z-index:3;left:50%;bottom:40px;transform:translateX(-50%);width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(38,22,40,.8);color:#ffcf6b;font-size:16px;cursor:pointer}
+#chip{position:absolute;z-index:2;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 12px;font-size:12px;display:none}
+@media(max-width:700px){h1{font-size:26px}
+  #tr{top:auto;bottom:150px;width:170px;right:8px;padding:10px 12px}#tr .big{font-size:24px}
+  #bl{left:8px;right:8px;bottom:40px;max-width:none;flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px;-webkit-overflow-scrolling:touch}
+  .sc{flex:0 0 auto}}
+#manage{max-width:1000px;margin:0 auto;padding:26px 16px 50px}h2{font:400 24px "Alfa Slab One",Georgia,serif;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}.warn{border-left:3px solid var(--wn);padding:8px 12px;background:var(--card);border-radius:6px;margin:8px 0;font-size:13px}
+.acct{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd)}.acct.on{background:rgba(200,69,43,.1)}.acct .n{flex:1 1 180px}
+label{display:block;font-size:11px;color:var(--mu)}input,select,button,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:6px 8px}input{width:100%}.acct input{width:90px}
+button.p{background:var(--ac);color:#fff;border:0;cursor:pointer;width:100%;margin-top:8px}button.s{cursor:pointer}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.mu{color:var(--mu)}.leg span{display:inline-block;margin:2px 12px 2px 0;font-size:12px}
+</style></head><body>
+<section id="hero">
+ <div class="hud" id="tl"><div class="g"><h1>PROP FARM</h1><div id="sub"></div></div><div class="pills"><span class="pill">Bot: PropFarmCombo running on NinjaTrader sim</span><span class="pill">Strategy: Combo + ICT OTE · $300/day</span><span class="pill w" id="pBroker">Lucid not connected yet (sim data, ~10 min delay)</span><span class="pill w">Next: a few weeks of clean sim trades</span><span class="pill"><a href="https://claude.ai/artifact/6BEDTaMKzm9ZPYan7LcvjR">🤖 Jarvis console →</a></span></div></div>
+ <div class="hud g" id="tr"><div class="lab">▮ THE HARVEST</div><div class="big" id="hv">$0</div><div class="sm" id="hv2"></div><div class="bar"><i id="hbar" style="width:0"></i></div><div class="sm" id="hv3"></div><div class="sm" id="hv4" style="margin-top:6px;border-top:1px solid rgba(255,255,255,.12);padding-top:6px"></div></div>
+ <div class="hud g" id="chip"></div>
+ <div class="tag" id="t1"></div><div class="tag" id="t2"></div><div class="tag" id="t3"></div>
+ <div class="hud" id="bl"></div><div id="tick"><div id="tk"></div></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const KEY="prop_farm_3d_v3",ST=["planned","eval","passed","ready","funded","breached","closed"];
+const COL={planned:"#94a3b8",eval:"#4ade80",passed:"#f5b301",ready:"#22c55e",funded:"#f5b301",breached:"#ef4444",closed:"#6b7280"};
+const WHAT={planned:"bare tilled bed",eval:"seedlings",passed:"passed: full crop glowing gold",ready:"ready for payout: glowing green",funded:"funded (gold glow after a payout)",breached:"withered",closed:"fallow"};
+const NOEL={style:{},dataset:{},classList:{add(){},remove(){}},addEventListener(){},set innerHTML(v){},get innerHTML(){return""},set textContent(v){},get textContent(){return""},value:"",hidden:true};
+const $=id=>document.getElementById(id)||NOEL;   // parts of the page that were removed become harmless no-ops
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const n0=x=>{const n=Number(x);return Number.isFinite(n)?n:0};
+const usd=(n,d=0)=>(n<0?"−$":"$")+Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const ymd=()=>new Date().toISOString().slice(0,10);
+/* ---- state ---- */
+const PAT=["funded","passed","eval","eval","breached","planned","eval","funded","closed","eval","passed","breached","eval","planned","eval","eval","funded","eval","breached","planned","eval","ready","eval","planned"];
+const demo=()=>{const a=Array.from({length:9},(_,i)=>({id:"50K-"+(i+1),firm:"LucidFlex",plan:"50K · month "+(i+1),book:"Combo+ICT $300/day",fee:115,status:"planned",payouts:0}));
+ const facts=["PLAN 9 × LucidFlex 50K, one bought each month ($1,035 total)","Backtest: each eval passes 72%, typically in ~4.7 months","After passing: 71% get paid, first payout ~7 months after funding","Payouts at the $2,000 max = $1,800 to you, up to 5 per account","Plan backtest: ~4 payouts by month 18 (+$6.2K), ~11 by month 24 (+$18.8K), ~20 by month 36 (+$35K)","Bad case (1 in 10): no payouts, lose the $1,035 in fees","Last 12 months: PF 1.54, +$7,717 on one 50K · Nov 2026: −$408","Bot enabled on NinjaTrader sim Nov 28 2026 · not live yet"];
+ return{acc:a,seq:a.length,split:90,log:facts.map(t=>({text:t,amt:0,day:"plan"}))}};
+let D=null;try{D=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}if(!D||!Array.isArray(D.acc))D=demo();
+if(D.acc.some(a=>a.demo)&&!D.acc.some(a=>a.status==="ready")){const x=[...D.acc].reverse().find(a=>a.demo&&a.status==="passed");if(x)x.status="ready"}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const logEv=(text,amt)=>{D.log.unshift({text,amt:amt||0,day:ymd()});D.log=D.log.slice(0,40)};
+let sel=-1;
+/* ---- 3D ---- */
+let R,S,C,sun,beds,dyn,ring,blades,ok=false,theta=0,phi=.95,dist=46,barnPos;
+const H=(x,z)=>{const r=Math.hypot(x,z),k=Math.min(1,Math.max(0,(r-26)/22));return k*(Math.sin(x*.06+1)*Math.cos(z*.05)*3.2+Math.sin(x*.13+z*.09)*.9+2)};
+let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+const _m={};const M=c=>_m[c]||(_m[c]=new THREE.MeshLambertMaterial({color:c,flatShading:true}));
+function box(w,h,d,c,x,y,z,p){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));o.position.set(x,y,z);o.castShadow=true;(p||S).add(o);return o}
+function world(){
+ const geo=new THREE.PlaneGeometry(150,150,75,75);geo.rotateX(-Math.PI/2);const pos=geo.attributes.position,cols=[],pal=[0x8fa63a,0xb7b53e,0x6f9a3d,0xc9a53c,0x9bb04a];
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,H(x,z));const h=Math.abs(Math.sin(Math.floor(x/7)*12.9+Math.floor(z/7)*78.2)*43758)%1,c=new THREE.Color(Math.hypot(x,z)<30?0x9ab04a:pal[Math.floor(h*pal.length)]);cols.push(c.r,c.g,c.b)}
+ geo.setAttribute("color",new THREE.Float32BufferAttribute(cols,3));geo.computeVertexNormals();const t=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));t.receiveShadow=true;S.add(t);
+ const cv=new THREE.CatmullRomCurve3([[-75,-18],[-45,-8],[-28,-24],[-6,-38],[22,-34],[50,-42],[78,-30]].map(([x,z])=>new THREE.Vector3(x,0,z))),pts=cv.getPoints(90),v=[],ix=[];
+ pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1,nx=-(b.z-a.z)/l,nz=(b.x-a.x)/l;v.push(p.x+nx*1.7,H(p.x,p.z)+.15,p.z+nz*1.7,p.x-nx*1.7,H(p.x,p.z)+.15,p.z-nz*1.7);if(i<pts.length-1)ix.push(2*i,2*i+2,2*i+1,2*i+1,2*i+2,2*i+3)});
+ const rg=new THREE.BufferGeometry();rg.setAttribute("position",new THREE.Float32BufferAttribute(v,3));rg.setIndex(ix);rg.computeVertexNormals();S.add(new THREE.Mesh(rg,new THREE.MeshLambertMaterial({color:0xa9a7a2,side:THREE.DoubleSide})));
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(8.5,40),M(0xb89260));pad.rotation.x=-Math.PI/2;pad.position.y=.06;S.add(pad);
+ const b=new THREE.Group();S.add(b);b.scale.setScalar(1.3);box(3.6,2.4,4.4,0xb8322a,0,1.2,0,b);
+ for(const s of[-1,1]){const r=box(2.4,.18,4.8,0x6b2a1f,s*1.05,2.75,0,b);r.rotation.z=-s*.62}
+ box(1.2,1.6,.1,0xf1e7d6,0,.8,2.25,b);const sl=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,4.4,14),M(0xddd6c6));sl.position.set(3.4,2.2,-.6);sl.castShadow=true;b.add(sl);
+ const dm=new THREE.Mesh(new THREE.SphereGeometry(.9,12,8,0,6.3,0,1.57),M(0xb8322a));dm.position.set(3.4,4.4,-.6);b.add(dm);
+ const w=new THREE.Group();w.position.set(9,0,-6);S.add(w);const tw=new THREE.Mesh(new THREE.CylinderGeometry(.35,.7,4.2,8),M(0xd9c7a3));tw.position.y=2.1;tw.castShadow=true;w.add(tw);
+ blades=new THREE.Group();blades.position.set(0,4.2,.6);w.add(blades);for(let i=0;i<4;i++){const bl=box(.28,3,.06,0xf4efe6,0,0,0,blades);bl.geometry.translate(0,1.5,0);bl.rotation.z=i*Math.PI/2}
+ const tc=[0xe0457b,0xf28c28,0xf2c744,0x6aa84f,0xc0392b,0xff7a9c];
+ for(let i=0;i<130;i++){const a=rnd()*6.283,r=30+rnd()*34,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.abs(x)>74||Math.abs(z)>74)continue;const y=H(x,z),s=.8+rnd()*.9,g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);
+  if(rnd()<.3){const c=new THREE.Mesh(new THREE.ConeGeometry(1.1,3.4,6),M(0x2f5d3a));c.position.y=2.3;c.castShadow=true;g.add(c)}
+  else{const tr=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1.3,5),M(0x6b4a2f));tr.position.y=.65;g.add(tr);const f=new THREE.Mesh(new THREE.IcosahedronGeometry(1.1,0),M(tc[Math.floor(rnd()*tc.length)]));f.position.y=2;f.castShadow=true;g.add(f)}S.add(g)}
+ for(let i=0;i<34;i++){const a=rnd()*6.283,r=32+rnd()*26,x=Math.cos(a)*r,z=Math.sin(a)*r,p=new THREE.Mesh(new THREE.PlaneGeometry(5+rnd()*4,3+rnd()*3),M([0xd9a441,0xb5533c,0x7b6bbf,0x8fb339][Math.floor(rnd()*4)]));p.rotation.set(-1.5708,0,rnd()*3);p.position.set(x,H(x,z)+.08,z);S.add(p)}}
+const slot=i=>{let k=0,l=i,cap;for(;;k++){cap=Math.floor(Math.PI*.8*(11+k*3)/2.5);if(l<cap)break;l-=cap}const r=11+k*3,th=Math.PI*.1+(l+.5)/cap*Math.PI*.8;return[r*Math.cos(th),r*Math.sin(th),th]};
+let BG;const SOIL={planned:0x8a5a3a,eval:0x6b3f2a,passed:0x6b3f2a,funded:0x6b3f2a,breached:0x3b2a22,closed:0x7a7a7a,ready:0x6b3f2a},PL={eval:[.3,0x4ade80],passed:[.95,0xe3a72f],ready:[.95,0x4ade80],funded:[.95,0xe3a72f],breached:[.25,0x5a4630]};
+const glowKind=a=>a.status==="ready"?"green":(a.status==="passed"||(a.status==="funded"&&n0(a.payouts)>0))?"gold":null;
+const _gm={},HALO={},GROWN={},GM=(c,k)=>_gm[c+k]||(_gm[c+k]=new THREE.MeshLambertMaterial({color:c,flatShading:true,emissive:k==="gold"?0xffb020:0x22ff77,emissiveIntensity:.6}));
+function build(){if(!ok)return;BG=BG||{soil:new THREE.BoxGeometry(1.9,.2,1.3),cone:new THREE.ConeGeometry(1,1,5),ball:new THREE.SphereGeometry(.1,6,5),halo:new THREE.CircleGeometry(1.35,32)};
+ for(const[k,c]of[["gold",0xffc23a],["green",0x39ff7a]])HALO[k]=HALO[k]||new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false});
+ while(beds.children.length)beds.remove(beds.children[0]);while(dyn.children.length)dyn.remove(dyn.children[0]);
+ D.acc.forEach((a,i)=>{const[x,z,th]=slot(i),g=new THREE.Group();g.position.set(x,H(x,z),z);g.rotation.y=-(th+Math.PI/2);g.userData.i=i;
+  const so=new THREE.Mesh(BG.soil,M(SOIL[a.status]||0x6b3f2a));so.position.y=.1;so.castShadow=so.receiveShadow=true;g.add(so);let p=PL[a.status];if(a.status==="eval"&&a.prog!=null)p=[.2+.5*a.prog,p[1]];
+  const gk=glowKind(a),cg=new THREE.Group();g.add(cg);
+  if(p)for(const rz of[-.4,0,.4])for(const rx of[-.7,-.23,.23,.7]){const c=new THREE.Mesh(BG.cone,gk?GM(p[1],gk):M(p[1]));c.scale.set(.11,p[0],.11);c.position.set(rx,.2+p[0]/2,rz);if(a.status==="breached")c.rotation.z=(rx+rz)*.8;cg.add(c)}
+  if(gk){const h=new THREE.Mesh(BG.halo,HALO[gk]);h.rotation.x=-Math.PI/2;h.position.y=.23;g.add(h);const key=a.id+":"+gk;if(!GROWN[key]){GROWN[key]=1;cg.userData.grow={t0:performance.now()};cg.scale.y=.15}}
+  if(a.status==="planned"){const s=new THREE.Mesh(BG.ball,M(0xe2e8f0));s.scale.setScalar(1.6);s.position.set(0,.5,0);g.add(s)}beds.add(g)});
+ const tot=D.acc.reduce((s,a)=>s+n0(a.payouts),0),n=Math.min(24,Math.round(tot/100));
+ for(let i=0;i<n;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.6,10),M(0xf5b301));b.rotation.z=1.5708;b.position.set(-4.5+(i%6)*.85,.35+Math.floor(i/6)*.65,5.6);b.castShadow=true;dyn.add(b)}pick()}
+function pick(){if(!ok)return;const g=beds.children.find(o=>o.userData.i===sel);ring.visible=!!g;if(g){ring.position.set(g.position.x,g.position.y+.3,g.position.z);ring.rotation.z=g.rotation.y}}
+function cam(){C.position.set(dist*Math.sin(phi)*Math.sin(theta),2+dist*Math.cos(phi),4+dist*Math.sin(phi)*Math.cos(theta));C.lookAt(0,1,6)}
+const proj=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(C),w=R.domElement.clientWidth,h=R.domElement.clientHeight;return[(v.x*.5+.5)*w,(-v.y*.5+.5)*h,v.z<1]};
+function loop(){blades.rotation.z+=.012;const tm=performance.now(),pulse=Math.sin(tm/420);
+ for(const k in _gm)_gm[k].emissiveIntensity=.45+.35*pulse;for(const k in HALO)HALO[k].opacity=.22+.14*pulse;
+ beds.children.forEach(g=>{const cg=g.children[1],gr=cg&&cg.userData.grow;if(gr&&gr.t0){const s=Math.min(1,(tm-gr.t0)/1400);cg.scale.y=.15+.85*(1-Math.pow(1-s,3));if(s>=1)gr.t0=0}});const[x,y,v]=proj(0,6.5,0);[["t1",-70,-14],["t2",30,6],["t3",-60,30]].forEach(([id,dx,dy])=>{const e=$(id);e.style.display=v?"":"none";e.style.transform=`translate(${(x+dx).toFixed(0)}px,${(y+dy).toFixed(0)}px)`});R.render(S,C);requestAnimationFrame(loop)}
+function init(){try{if(!window.THREE)throw 0;R=new THREE.WebGLRenderer({antialias:true})}catch(e){$("hero").style.background="linear-gradient(#f2c78f,#b57a3a)";return}
+ R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;$("hero").prepend(R.domElement);
+ S=new THREE.Scene();S.background=new THREE.Color(0xf2c78f);S.fog=new THREE.Fog(0xf0c488,70,190);C=new THREE.PerspectiveCamera(45,1,.5,400);
+ S.add(new THREE.HemisphereLight(0xffe2b0,0x6b5a3a,1));sun=new THREE.DirectionalLight(0xffc77a,1.2);sun.position.set(-34,28,22);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=sc.bottom=-55;sc.right=sc.top=55;sc.near=1;sc.far=140;S.add(sun);
+ world();beds=new THREE.Group();dyn=new THREE.Group();S.add(beds,dyn);ring=new THREE.Mesh(new THREE.RingGeometry(1.25,1.45,32),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;S.add(ring);
+ const sz=()=>{const w=$("hero").clientWidth,h=$("hero").clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();dist=w<700?54:40;cam()};new ResizeObserver(sz).observe($("hero"));
+ ok=true;sz();controls();build();requestAnimationFrame(loop)}
+function controls(){const el=R.domElement,P=new Map(),ray=new THREE.Raycaster(),v=new THREE.Vector2();let mv=0;
+ el.addEventListener("pointerdown",e=>{el.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});mv=0});
+ el.addEventListener("pointermove",e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(P.size===1){theta=Math.max(-1.3,Math.min(1.3,theta-dx*.006));phi=Math.max(.35,Math.min(1.35,phi-dy*.005));mv+=Math.abs(dx)+Math.abs(dy)}
+  else if(P.size===2){const o=[...P].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p.x-o.x,p.y-o.y),d1=Math.hypot(e.clientX-o.x,e.clientY-o.y);dist=Math.max(14,Math.min(90,dist*d0/(d1||1)));mv+=9}
+  p.x=e.clientX;p.y=e.clientY;cam()});
+ el.addEventListener("pointerup",e=>{if(P.size===1&&mv<6){const r=el.getBoundingClientRect();v.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(v,C);const h=ray.intersectObjects(beds.children,true)[0];
+  if(h){let o=h.object;while(o&&o.userData.i===undefined)o=o.parent;if(o){sel=o.userData.i;pick();ui()}}}P.delete(e.pointerId)});
+ el.addEventListener("pointercancel",e=>P.delete(e.pointerId));el.addEventListener("wheel",e=>{e.preventDefault();dist=Math.max(14,Math.min(90,dist*(1+Math.sign(e.deltaY)*.08)));cam()},{passive:false})}
+/* ---- UI ---- */
+function ui(){const A=D.acc,paid=A.filter(a=>a.status!=="planned"),seed=paid.reduce((s,a)=>s+n0(a.fee),0),tot=A.reduce((s,a)=>s+n0(a.payouts),0),sp=n0(D.split)/100,N=s=>A.filter(a=>a.status===s).length,pn=A.filter(a=>a.payouts>0).length;
+ $("sub").textContent=new Date().toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+" · 9 × LucidFlex 50K plan · bot on sim";
+ $("hv").textContent=usd(tot);$("hv2").innerHTML=`${pn} payouts · your share <b>${usd(tot*sp,2)}</b>`;$("hbar").style.width=Math.min(100,seed?tot/seed*100:0)+"%";
+ $("hv3").textContent=seed?Math.round(tot/seed*100)+"% of the seed cost back":"No seed spent yet";$("hv4").textContent=`${paid.length} evals planted · ${usd(seed)} of seed`;
+ $("t1").textContent=new Set(A.map(a=>a.book).filter(Boolean)).size+" paper books";$("t2").textContent=usd(tot)+" harvested";$("t3").textContent=paid.length+" evals bought";
+ const today=D.log.filter(l=>l.day===ymd()).reduce((s,l)=>s+n0(l.amt),0),nx=A.find(a=>a.status==="planned");
+ $("bl").innerHTML=(FEED?feedCards():[["BOT","Sim","running since Nov 28"],["GROWING",N("eval"),"active evals"],["FIRST PAYOUT","~15–18 mo","backtest, typical"],["BY YEAR 3","+$35K","typical · bad case −$1,035"],["NEXT UP",nx?esc(nx.id):"none",nx?esc(nx.firm+" "+nx.plan):"nothing planned"]]).map(([k,v,s])=>`<div class="hud g sc" style="position:static"><div class="lab">${k}</div><div class="v">${v}</div><div class="sm">${s}</div></div>`).join("");
+ const ev=((FEED?FEED.events.map(e=>"LIVE "+esc(e.text)):[]).concat(D.log.slice(0,14).map(l=>esc(l.text)))).join("   ·   ")||"Nothing harvested yet";$("tk").innerHTML=ev;execPill();
+ const a=A[sel];$("chip").style.display=a?"block":"none";if(a)$("chip").innerHTML=`<b>${esc(a.id)}</b> ${esc(a.firm)} ${esc(a.plan)} · ${a.status}`;
+ $("demoBar").hidden=!A.some(x=>x.demo);$("legend").innerHTML=ST.map(s=>`<span><i class="dot" style="background:${COL[s]}"></i>${s}: ${WHAT[s]}</span>`).join("");
+ $("list").innerHTML=A.length?A.map((x,i)=>`<div class="acct${i===sel?" on":""}"><span class="n"><button class="s" data-pick="${i}">${esc(x.id)}</button> <span class="dot" style="background:${COL[x.status]}"></span>${esc(x.firm)} ${esc(x.plan)} <span class="mu">${esc(x.book)} · fee ${usd(n0(x.fee))}</span></span>
+ <select data-st="${i}">${ST.map(s=>`<option${s===x.status?" selected":""}>${s}</option>`).join("")}</select><input data-pay="${i}" type="number" min="0" value="${n0(x.payouts)}" aria-label="Payouts"><button class="s" data-del="${i}">Remove</button></div>`).join(""):'<span class="mu">No plots yet.</span>';$("split").value=D.split}
+const commit=()=>{save();build();ui()};
+document.addEventListener("click",e=>{const t=e.target,d=t.dataset||{};if(d.pick!=null){sel=+d.pick;pick();ui()}if(d.del!=null&&D.acc[d.del]){D.acc.splice(+d.del,1);sel=-1;commit()}});
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset||{},a=D.acc[d.st??d.pay];
+ if(d.st!=null&&a&&ST.includes(t.value)){a.status=t.value;if(t.value==="funded")logEv(a.id+" is ripe: "+a.firm+" "+a.plan);else if(t.value==="breached")logEv(a.id+" withered");commit()}
+ if(d.pay!=null&&a){const v=n0(t.value),dl=v-n0(a.payouts);a.payouts=v;if(dl>0)logEv(a.id+" harvested "+usd(dl),dl);commit()}
+ if(t.id==="split"){D.split=Math.max(0,Math.min(100,n0(t.value)));commit()}});
+$("add").onclick=()=>{const f=$("f_firm").value.trim();if(!f)return;D.seq++;D.acc.push({id:"E"+D.seq,firm:f.slice(0,40),plan:$("f_plan").value.slice(0,30),book:$("f_book").value.slice(0,30),fee:n0($("f_fee").value),status:"planned",payouts:0});logEv("E"+D.seq+" planted: "+f);sel=D.acc.length-1;["f_firm","f_plan","f_book"].forEach(k=>$(k).value="");commit()};
+$("clearDemo").onclick=()=>{D.acc=D.acc.filter(a=>!a.demo);D.log=D.log.filter(l=>l.day!=="demo");sel=-1;commit()};
+
+/* ---- Lucid executor feed (read-only: it never sends anything back) ---- */
+let FEED=null,LAST_SIG="";
+function cleanFeed(j){if(!j||typeof j!=="object"||j.no_feed||!j.status)return null;
+ const num=x=>Number.isFinite(Number(x))?Number(x):0,str=(x,n=120)=>String(x??"").slice(0,n),pos={};
+ if(j.positions&&typeof j.positions==="object")for(const k of Object.keys(j.positions).slice(0,10))pos[str(k,12)]=num(j.positions[k]);
+ return{broker:str(j.broker,20),payout_ready:!!j.payout_ready,payouts:Math.max(0,num(j.payouts)),armed:!!j.armed,halted:!!j.halted,halt_reason:str(j.halt_reason),status:str(j.status,40),balance:num(j.balance),equity:num(j.equity),floor:num(j.floor),locked:!!j.locked,target:num(j.target)||1250,start:num(j.start)||25000,profit:num(j.profit),best_day:num(j.best_day),extra_needed:j.extra_needed==null?null:num(j.extra_needed),day:str(j.day,12),day_pnl:num(j.day_pnl),trades_today:num(j.trades_today),positions:pos,updated_epoch:num(j.updated_epoch),events:(Array.isArray(j.events)?j.events:[]).slice(0,15).map(e=>({t:str(e&&e.t,30),event:str(e&&e.event,20),text:str(e&&e.text,160)}))}}
+function feedCards(){const F=FEED,open=Object.values(F.positions).reduce((s,q)=>s+Math.abs(q),0);
+ return[["TODAY",usd(F.day_pnl,2),"live P&L today"],["IN A TRADE",open,"contracts open"],["FLOOR ROOM",usd(F.equity-F.floor),F.locked?"floor locked":"above the max-loss floor"],["LUCID 25K",esc(F.status.replace(/_/g," ").toLowerCase()),F.extra_needed?("needs "+usd(F.extra_needed)+" more profit"):usd(F.profit)+" of "+usd(F.target)]]}
+function applyFeed(j,keep){const f=cleanFeed(j);if(!f)return false;FEED=f;
+ let a=D.acc.find(x=>x.id==="LUCID");if(!a){a={id:"LUCID",firm:"Lucid",plan:"25K Flex",book:"executor",fee:0,status:"eval",payouts:0,live:true};D.acc.unshift(a);if(sel>=0)sel++;LAST_SIG=""}
+ a.payouts=f.payouts;a.status=f.payout_ready?"ready":f.payouts>0?"funded":f.status==="PASSED"?"passed":f.status==="FAILED"?"breached":"eval";a.prog=Math.max(0,Math.min(1,f.profit/f.target));
+ if(keep){try{localStorage.setItem("prop_farm_feed",JSON.stringify(j))}catch(e){}}
+ const sig=a.status+":"+a.prog.toFixed(2)+":"+a.payouts;if(sig!==LAST_SIG){LAST_SIG=sig;commit()}else ui();return true}
+function execPill(){const p=$("pExec");if(!p)return;if(!FEED){p.textContent="Executor: no feed";p.className="pill w";return}
+ const age=FEED.updated_epoch?Date.now()/1000-FEED.updated_epoch:null,stale=age!=null&&age>120;
+ p.textContent=stale?"Executor: feed "+Math.round(age/60)+" min old":FEED.halted?"Executor: HALTED, "+FEED.halt_reason:FEED.armed?"Executor: armed":"Executor: "+FEED.status.replace(/_/g," ").toLowerCase();
+ p.className="pill"+((stale||FEED.halted||!FEED.armed)?" w":"");$("pBroker").textContent="Broker: "+(FEED.broker||"?")}
+async function poll(){try{const r=await fetch("api/farm",{cache:"no-store"});if(r.ok&&(r.headers.get("content-type")||"").includes("json"))applyFeed(await r.json(),false)}catch(e){}}
+function feedMsg(t,ok){const m=$("fd_msg");m.style.color=ok?"var(--up)":"var(--dn)";m.textContent=t}
+function importFeed(txt){try{if(!applyFeed(JSON.parse(txt),true))throw new Error("That file isn’t a farm_feed.json from the executor.");feedMsg("Feed applied (a snapshot from "+(FEED.day||"?")+").",true)}catch(e){feedMsg(/JSON/.test(e.message)?"That isn’t valid JSON.":e.message,false)}}
+$("fd_apply").onclick=()=>importFeed($("fd_json").value);
+$("fd_file").onchange=async e=>{const f=e.target.files[0];if(f)importFeed(await f.text());e.target.value=""};
+try{const j=JSON.parse(localStorage.getItem("prop_farm_feed")||"null");if(j)applyFeed(j,false)}catch(e){}
+setInterval(poll,3000);poll();setInterval(execPill,15000);
+init();ui();
+</script></body></html>

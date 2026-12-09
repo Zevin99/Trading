@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis — Prop Farm Console</title>
+<meta name="claude:search" content="Jarvis is a voice assistant and control-panel page for a paper-trading 'prop farm' of localhost trading bots and dashboards. It shows a farm status board with component up/down pills and a withdrawable-payouts figure, and a chat console where you type or speak and Jarvis answers in a real voice. It mirrors a self-hosted control plane; it answers questions but never places trades. Think J.A.R.V.I.S.-style ops console.">
+<style>
+  :root { --bg:#0b0f14; --panel:#131a22; --line:#223042; --ink:#e6edf3; --dim:#8aa0b4;
+          --up:#2ecc71; --down:#e74c3c; --gold:#f1c40f; --accent:#4aa3ff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; }
+  body { background:var(--bg); color:var(--ink); display:flex; flex-direction:column;
+         font:15px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  header { padding:14px 22px; border-bottom:1px solid var(--line); display:flex;
+           align-items:center; gap:12px; flex-wrap:wrap; }
+  h1 { font-size:19px; margin:0; letter-spacing:1px; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:999px; border:1px solid var(--line);
+          color:var(--dim); cursor:default; }
+  .pill.on { color:var(--up); border-color:var(--up); }
+  .pill.halt { color:var(--down); border-color:var(--down); }
+  .tabs { margin-left:auto; display:flex; gap:6px; }
+  .tab { font:inherit; font-size:13px; background:var(--panel); color:var(--dim);
+         border:1px solid var(--line); border-radius:8px; padding:7px 14px; cursor:pointer; }
+  .tab.active { color:var(--ink); border-color:var(--accent); }
+  main { flex:1; overflow:auto; }
+  .view { display:none; } .view.active { display:block; }
+  /* dashboard */
+  .wrap { max-width:960px; margin:0 auto; padding:24px; }
+  .banner { background:#1a2330; border:1px solid var(--line); border-radius:10px;
+            padding:10px 14px; margin-bottom:20px; color:var(--dim); font-size:13px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .big { font-size:30px; font-weight:600; margin:6px 0; }
+  .muted { color:var(--dim); } .grid { display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:14px; margin-top:14px; }
+  .comp { cursor:pointer; user-select:none; transition:border-color .15s; }
+  .comp:hover { border-color:var(--accent); }
+  .comp h3 { margin:0 0 4px; font-size:14px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:var(--down); }
+  .dot.up { background:var(--up); }
+  .row { display:flex; justify-content:space-between; padding:3px 0; }
+  /* console */
+  #log { max-width:820px; margin:0 auto; padding:20px; }
+  .msg { margin:0 0 14px; } .msg .who { font-size:12px; color:var(--dim); margin-bottom:2px; }
+  .msg .body { white-space:pre-wrap; background:var(--panel); border:1px solid var(--line);
+               border-radius:10px; padding:10px 14px; }
+  .msg.user .body { background:#17212e; }
+  footer { border-top:1px solid var(--line); }
+  form { display:flex; gap:10px; padding:12px 22px; max-width:820px; margin:0 auto; align-items:center; }
+  input[type=text] { flex:1; background:var(--panel); color:var(--ink); border:1px solid var(--line);
+                     border-radius:10px; padding:11px 14px; font:inherit; }
+  button.icon { background:var(--panel); color:var(--ink); border:1px solid var(--line);
+                border-radius:10px; padding:10px 13px; font:inherit; cursor:pointer; }
+  button.icon.live { border-color:var(--up); color:var(--up); }
+  button.send { background:#17293a; color:var(--ink); border:1px solid var(--line);
+                border-radius:10px; padding:11px 16px; font:inherit; cursor:pointer; }
+  .hint { max-width:820px; margin:0 auto; padding:0 22px 12px; color:var(--dim); font-size:12px; }
+  a { color:var(--accent); text-decoration:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS</h1>
+  <span id="farm-pill" class="pill">—</span>
+  <span id="brain-pill" class="pill">brain</span>
+  <div class="tabs">
+    <button class="tab active" data-view="dash">Dashboard</button>
+    <button class="tab" data-view="console">Console</button>
+  </div>
+</header>
+
+<main>
+  <!-- DASHBOARD -->
+  <section id="dash" class="view active">
+    <div class="wrap">
+      <div class="banner">
+        Standalone Jarvis — a shareable mirror of the control plane. A published page can't reach a
+        localhost farm, so the board below is an editable snapshot (click a component to flip it up/down).
+        The console is fully live: it answers in a real voice. It never places trades or trips a kill switch.
+      </div>
+      <div class="card">
+        <div class="muted">Payouts (withdrawable, across accounts)</div>
+        <div id="payouts" class="big">—</div>
+        <div class="muted">Profit is shown as payouts per account, not raw P&amp;L.</div>
+      </div>
+      <h3 class="muted" style="margin:18px 0 0">Components</h3>
+      <div id="components" class="grid"></div>
+    </div>
+  </section>
+
+  <!-- CONSOLE -->
+  <section id="console" class="view">
+    <div id="log">
+      <div class="msg"><div class="who">jarvis</div><div class="body">Hello. Ask me about the farm — status, payouts, what each piece does, the strategy research, the safety rules. Tap the mic to talk, or just type. I answer; I don't trade or trip kill switches from here.</div></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <form id="form">
+    <button type="button" id="mic" class="icon" title="Talk to Jarvis" style="display:none">🎙</button>
+    <input id="text" type="text" placeholder='Ask Jarvis… e.g. "how is the farm?"' autocomplete="off">
+    <button type="button" id="speak" class="icon" title="Speak replies" style="display:none">🔈</button>
+    <button type="submit" class="send">Send</button>
+  </form>
+  <div class="hint" id="hint">Type to chat. Voice and the Claude brain light up when the page connects.</div>
+</footer>
+
+<script>
+// ---------- escape helper ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => (v==null) ? "—" : "$"+Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// ---------- farm snapshot (editable, persisted per-browser) ----------
+const DEFAULT_FARM = {
+  payouts: 0.00,
+  components: [
+    {name:"executor",    label:"Topstep farm executor + 3D farm + Foreman", port:8790, up:true},
+    {name:"crypto_dock", label:"Crypto marina dashboard",                   port:8050, up:true},
+    {name:"kalshi",      label:"Kalshi sports feed",                        port:8060, up:true},
+    {name:"desk",        label:"Command-center desk (MNQ/ICT)",             port:8799, up:true},
+    {name:"crypto",      label:"Crypto perps paper bot",                    port:null, up:false},
+  ],
+};
+let farm;
+try { farm = JSON.parse(localStorage.getItem("jarvis_farm")) || structuredClone(DEFAULT_FARM); }
+catch(e){ farm = structuredClone(DEFAULT_FARM); }
+function saveFarm(){ try { localStorage.setItem("jarvis_farm", JSON.stringify(farm)); } catch(e){} }
+
+let brainMode = "rules";
+function renderDash(){
+  const up = farm.components.filter(c=>c.up).length, tot = farm.components.length;
+  const fp = document.getElementById("farm-pill");
+  fp.textContent = `${up}/${tot} up`;
+  fp.className = "pill " + (up===tot ? "on" : "");
+  document.getElementById("payouts").textContent = money(farm.payouts);
+  const box = document.getElementById("components"); box.innerHTML = "";
+  farm.components.forEach((c,i)=>{
+    const d = document.createElement("div"); d.className = "card comp";
+    d.innerHTML = `<h3><span class="dot ${c.up?'up':''}"></span>${esc(c.name)}</h3>
+      <div class="muted" style="font-size:12px">${esc(c.label)}</div>
+      <div class="row"><span class="muted">port</span><span>${c.port ?? "—"}</span></div>
+      <div class="row"><span class="muted">state</span><span>${c.up?"up":"down"}</span></div>`;
+    d.onclick = ()=>{ farm.components[i].up = !farm.components[i].up; saveFarm(); renderDash(); };
+    box.appendChild(d);
+  });
+}
+function brainPill(){
+  const bp = document.getElementById("brain-pill");
+  bp.textContent = "brain: " + brainMode;
+  bp.className = "pill " + (brainMode==="claude" ? "on" : "");
+}
+renderDash(); brainPill();
+
+// ---------- tabs ----------
+document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));
+  t.classList.add("active");
+  document.getElementById(t.dataset.view).classList.add("active");
+});
+
+// ---------- status text (real snapshot, no fabrication) ----------
+function statusText(){
+  const up = farm.components.filter(c=>c.up).length;
+  let s = `Farm: ${up}/${farm.components.length} up · brain=${brainMode}\n`;
+  s += farm.components.map(c=>`  - ${c.name}: ${c.up?"up":"down"} (${c.label})`).join("\n");
+  s += `\nPayouts total (withdrawable): ${money(farm.payouts)}`;
+  return s;
+}
+
+// ---------- console ----------
+const logEl = document.getElementById("log");
+function add(who, text, cls=""){
+  const d = document.createElement("div"); d.className = "msg "+cls;
+  d.innerHTML = `<div class="who">${esc(who)}</div><div class="body"></div>`;
+  d.querySelector(".body").textContent = text;
+  logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+  // persist (per-browser, best-effort)
+  try {
+    const h = JSON.parse(localStorage.getItem("jarvis_convo")||"[]");
+    h.push({who, text}); localStorage.setItem("jarvis_convo", JSON.stringify(h.slice(-80)));
+  } catch(e){}
+  return d.querySelector(".body");
+}
+// restore history
+try {
+  (JSON.parse(localStorage.getItem("jarvis_convo")||"[]")).forEach(m=>{
+    const d=document.createElement("div"); d.className="msg "+(m.who==="you"?"user":"");
+    d.innerHTML=`<div class="who">${esc(m.who)}</div><div class="body"></div>`;
+    d.querySelector(".body").textContent=m.text; logEl.appendChild(d);
+  });
+  logEl.scrollTop = logEl.scrollHeight;
+} catch(e){}
+
+const TEACH   = /\b(remember|from now on|you should|make sure you|note that)\b/i;
+const CONTROL = /\b(halt|kill switch|stop the|start the|shut ?down|resume|enable|disable|go live|flatten|place (a )?trade|buy|sell)\b/i;
+const SYS = "You are Jarvis, the voice and brain of a localhost paper-trading 'prop farm' — a set of "
+ + "dashboards and paper/dry-run trading bots (Topstep MNQ executor, a crypto 'marina', a Kalshi sports "
+ + "'park', and an MNQ/ICT desk). Answer briefly and honestly. You can explain status, the farm's design, "
+ + "and its strategy research, but you NEVER take actions: farm control is done by deterministic CLI "
+ + "commands, not by you. Report 'profit' as payout numbers per account (withdrawable), not raw P&L. "
+ + "Never invent account data; if a number isn't in the snapshot, say so. This is a shareable mirror page "
+ + "with no live connection to the farm.";
+
+let sampleNs=null, ttsNs=null, dictNs=null, speakOn=false;
+
+function offlineAnswer(text){
+  if (/status|farm|up|down|payout|profit|balance|running|component/i.test(text)) return statusText();
+  return "Brain is in rules mode (the Claude brain hasn't connected). I can report the farm snapshot:\n\n"+statusText();
+}
+
+async function respond(text){
+  text = text.trim(); if(!text) return;
+  add("you", text, "user");
+  // teach-me
+  if (TEACH.test(text)) {
+    try { const r=JSON.parse(localStorage.getItem("jarvis_requests")||"[]");
+      r.push({ts:new Date().toISOString(), request:text}); localStorage.setItem("jarvis_requests", JSON.stringify(r)); } catch(e){}
+    const reply="Logged. I don't rewrite myself live — a reviewed session would read the saved requests and make the change.";
+    add("jarvis · teach", reply); maybeSpeak(reply); return;
+  }
+  // control intent -> refuse (safety)
+  if (CONTROL.test(text)) {
+    const reply="I answer, I don't act on the farm from chat (safety rule). On the real control plane you'd use the CLI: jarvis halt / resume / start / stop. Nothing changed.";
+    add("jarvis · refused", reply); maybeSpeak(reply); return;
+  }
+  // question -> Claude if available, else rules
+  if (sampleNs) {
+    const bubble = add("jarvis · claude", "Thinking…");
+    try {
+      const prompt = `${SYS}\n\nCurrent farm snapshot:\n${statusText()}\n\nQuestion: ${text}`;
+      const res = await sampleNs(prompt, { cache:false, onText:({text})=>{ bubble.textContent=text; logEl.scrollTop=logEl.scrollHeight; } });
+      bubble.textContent = res.text || bubble.textContent;
+      maybeSpeak(bubble.textContent);
+    } catch(e){
+      bubble.textContent = offlineAnswer(text);
+      maybeSpeak(bubble.textContent);
+    }
+  } else {
+    const reply = offlineAnswer(text);
+    add("jarvis · rules", reply); maybeSpeak(reply);
+  }
+}
+
+function maybeSpeak(t){
+  if (speakOn && ttsNs && t) { ttsNs.speak(String(t).slice(0,2000), {voice:"rounded"}).catch(()=>{}); }
+}
+
+document.getElementById("form").addEventListener("submit", e=>{
+  e.preventDefault();
+  const inp=document.getElementById("text");
+  // switch to console view so the answer is visible
+  document.querySelector('.tab[data-view="console"]').click();
+  respond(inp.value); inp.value="";
+});
+
+// ---------- capabilities (resolve late; design for absence) ----------
+const useCap = (window.claude && window.claude.use) ? window.claude.use.bind(window.claude) : async()=>null;
+
+useCap("sample").then(ns=>{ if(ns){ sampleNs=ns; brainMode="claude"; brainPill();
+  document.getElementById("hint").textContent="Claude brain connected. Ask anything about the farm."; }});
+
+useCap("tts").then(ns=>{ if(ns){ ttsNs=ns; const b=document.getElementById("speak"); b.style.display="";
+  b.onclick=()=>{ speakOn=!speakOn; b.classList.toggle("live",speakOn); if(!speakOn) ns.stop&&ns.stop(); }; }});
+
+useCap("dictation").then(ns=>{
+  if(!ns) return;
+  dictNs=ns; const mic=document.getElementById("mic"); mic.style.display="";
+  let listening=false, buf="";
+  const inp=document.getElementById("text");
+  ns.onState && ns.onState(({state})=>{ listening = state==="listening"; mic.classList.toggle("live",listening);
+    mic.textContent = listening ? "●" : "🎙"; });
+  ns.onPartial && ns.onPartial(({text})=>{ inp.value = (buf+" "+text).trim(); });
+  ns.onFinal && ns.onFinal(({text})=>{ buf=(buf+" "+text).trim(); inp.value=buf; });
+  mic.onclick = async ()=>{
+    if (listening) { try { await ns.stop(); } catch(e){}
+      let said=buf.trim(); buf=""; const inp2=document.getElementById("text");
+      said = said.replace(/^\s*(hey|hi|ok)\s+jarvis[,\s]*/i,"").trim();
+      if(said){ document.querySelector('.tab[data-view="console"]').click(); respond(said); inp2.value=""; }
+      return;
+    }
+    buf=""; document.getElementById("text").value="";
+    try { await ns.start(); } catch(e){ /* not_granted: keep typing */ }
+  };
+});
+</script>
+</body>
+</html>
