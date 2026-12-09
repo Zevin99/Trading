@@ -266,13 +266,83 @@ function renderFeed(){
 function postMsg(k,t){D.feed.push({k,t,tm:now()});D.feed=D.feed.slice(-40);renderFeed();save();}
 function renderAll(){renderAgents();renderProject();renderTimeline();renderFeed();}
 
+/* ---------------- Claude brain: real agents ---------------- */
+const useCap=(window.claude&&window.claude.use)?window.claude.use.bind(window.claude):async()=>null;
+let brain=null, busy=false;
+function statusLine(){const pct=Math.round(D.prog*100);
+  return `Project "${D.project}" is at ${pct}%. Farm: harvest $${Math.round(D.harvest||0).toLocaleString()}, ${D.accounts||0} accounts. Everything is paper / dry-run — no real trades.`;}
+const ROLEDESC={jarvis:"the manager who coordinates the team",max:"the execution agent for the Topstep/MNQ eval bot",
+  mia:"the crypto 'marina' paper-trading agent",sam:"the Kalshi sports scout who hunts betting edges",
+  iris:"the risk & QA agent who guards the max-loss floors"};
+async function ask(input,opts){const r=await brain(input,Object.assign({cache:false},opts||{}));return (r&&r.text)||"";}
+function startMsg(k){const m={k,t:"…",tm:now()};D.feed.push(m);D.feed=D.feed.slice(-40);renderFeed();return m;}
+function setMsg(m,t){m.t=t;renderFeed();}
+function nearest(k){k=String(k||"").toLowerCase().replace(/[^a-z]/g,"");if(AMAP[k])return k;
+  const by={developer:"max",engineer:"max",executor:"max",execution:"max",trader:"mia",marina:"mia",crypto:"mia",
+    scout:"sam",sports:"sam",kalshi:"sam",analyst:"sam",research:"sam",risk:"iris",qa:"iris",compliance:"iris",manager:"jarvis"};
+  for(const w in by){if(k.indexOf(w)>=0)return by[w];}return "max";}
+function parsePlan(raw){const s=raw.indexOf("["),e=raw.lastIndexOf("]");if(s<0||e<=s)return null;
+  try{const arr=JSON.parse(raw.slice(s,e+1));if(!Array.isArray(arr))return null;
+    return arr.filter(x=>x&&x.task).map(x=>({agent:nearest(x.agent),task:String(x.task).slice(0,130)})).slice(0,4);}catch(e){return null;}}
+function defaultPlan(task){return [{agent:"max",task:"Draft the execution approach for: "+task},
+  {agent:"iris",task:"Risk-check the approach and set the max-loss floor"},
+  {agent:"mia",task:"Check whether the crypto book is affected"}];}
+async function runRealTask(task){
+  busy=true;
+  try{
+    D.project=task;D.prog=0.05;AMAP.jarvis.status="Working";AMAP.jarvis.sub="planning: "+task.slice(0,26);renderAll();save();
+    postMsg("jarvis",'On it — breaking down "'+task+'". 🎄');
+    let plan=null,denied=false;
+    try{ const raw=await ask(
+      `You are Jarvis, manager of a paper-trading "prop farm" team (bots only; the team NEVER places real trades). `+
+      `Teammates: max (Executor — MNQ/Topstep eval), mia (Marina — crypto paper book), sam (Scout — Kalshi sports edges), iris (Risk/QA — floors & drawdown). `+
+      `${statusLine()} The user's task: "${task}". Break it into 2-4 concrete subtasks and assign each to one teammate. `+
+      `Reply with ONLY a JSON array like [{"agent":"max","task":"..."}] and nothing else.`, {modelTier:"quick"});
+      plan=parsePlan(raw); }
+    catch(e){ if(e&&e.code==="not_granted"){denied=true;brain=null;} }
+    if(denied){ scriptedTask(task); return; }
+    if(!plan||!plan.length) plan=defaultPlan(task);
+    D.tasks=plan.map(p=>({t:p.task,s:"go",k:p.agent})).concat([{t:task,s:"go"}]).slice(0,8);renderAll();save();
+    const results=[];let done=0;
+    await Promise.all(plan.map(async p=>{
+      const a=AMAP[p.agent]||AMAP.max; a.status="Working"; a.sub=p.task.slice(0,34); renderAgents();
+      const m=startMsg(a.k);
+      try{ const txt=await ask(
+        `You are ${a.name}, ${ROLEDESC[a.k]}, on a paper-trading "prop farm" team. You NEVER place real trades or move money — you analyze, plan and report only. `+
+        `${statusLine()} The team's task: "${task}". Jarvis assigned you: "${p.task}". `+
+        `Do the thinking and report back what you found or did in ONE or TWO sentences, concrete and in character. Any numbers are sim / paper estimates.`,
+        {modelTier:"quick",onText:({text})=>setMsg(m,text)});
+        setMsg(m,txt||m.t); results.push({name:a.name,text:txt}); }
+      catch(e){ setMsg(m,"(couldn't reach the brain this time)"); }
+      a.status="Idle"; a.sub=pick(SUBS[a.k]||["standing by"]); done++;
+      D.prog=Math.min(0.92,0.12+0.8*done/plan.length);
+      const row=D.tasks.find(t=>t.k===p.agent&&t.s==="go"); if(row)row.s="done";
+      renderAll();save();
+    }));
+    AMAP.jarvis.status="Working";renderAgents();
+    try{ const w=await ask(
+      `You are Jarvis, the manager. The team just finished work on "${task}". Their reports:\n`+
+      results.map(r=>"- "+r.name+": "+r.text).join("\n")+
+      `\nGive ONE warm, brief sentence wrapping up for the channel.`, {modelTier:"quick"});
+      postMsg("jarvis",w||"Good work, team — all wrapped up. 🎄"); }
+    catch(e){ postMsg("jarvis","Good work, team — all wrapped up. 🎄"); }
+    AMAP.jarvis.status="Idle";AMAP.jarvis.sub="watching the whole farm";
+    D.prog=1; const main=D.tasks.find(t=>t.t===task); if(main)main.s="done"; renderAll();save();
+  } finally { busy=false; }
+}
+useCap("sample").then(ns=>{ if(ns){ brain=ns;
+  const ct=$("conntext"); if(ct&&ct.textContent.indexOf("Claude")<0) ct.textContent=ct.textContent+" · Claude brain on";
+  $("brandsub").textContent="live AI agents · the Prop Farm"; } });
+
 /* seed feed if empty */
 if(!D.feed.length){ CHATTER.slice(0,5).forEach(([k,t])=>D.feed.push({k,t,tm:now()})); }
 
 /* ---------------- interactions ---------------- */
 $("hide").onclick=()=>{document.body.classList.toggle("clean");
   $("hide").textContent=document.body.classList.contains("clean")?"Show panels":"Hide panels";};
-function giveTask(txt){
+function giveTask(txt){ txt=(txt||"").trim(); if(!txt||busy) return;
+  if(brain) runRealTask(txt); else scriptedTask(txt); }
+function scriptedTask(txt){
   txt=(txt||"").trim();if(!txt)return;
   D.project=txt;D.prog=Math.min(D.prog,0.08);
   D.tasks.unshift({t:txt,s:"go"});D.tasks=D.tasks.slice(0,8);
@@ -290,6 +360,7 @@ $("task").addEventListener("keydown",e=>{if(e.key==="Enter"){giveTask($("task").
 
 /* ---------------- simulation loop ---------------- */
 function tick(){
+  if(busy)return;              // real agents are working — don't fight them
   // drift a random agent's status + subtitle
   const a=pick(AGENTS);
   const roll=Math.random();
@@ -300,7 +371,7 @@ function tick(){
   if(D.prog>=1 && D.tasks[0] && D.tasks[0].s!=="done"){ D.tasks[0].s="done"; postMsg("jarvis","Project complete. Harvest secured. 🎉"); }
   renderAgents();renderProject();renderTimeline();save();
 }
-function chat(){ const [k,t]=pick(CHATTER); postMsg(k,t); }
+function chat(){ if(busy)return; const [k,t]=pick(CHATTER); postMsg(k,t); }
 setInterval(tick,2800);
 setInterval(chat,5200);
 
