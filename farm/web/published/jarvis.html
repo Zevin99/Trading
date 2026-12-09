@@ -91,7 +91,7 @@
   <!-- CONSOLE -->
   <section id="console" class="view">
     <div id="log">
-      <div class="msg"><div class="who">jarvis</div><div class="body">Hello. Ask me about the farm — status, payouts, what each piece does, the strategy research, the safety rules. Tap the mic to talk, or just type. I answer; I don't trade or trip kill switches from here.</div></div>
+      <div class="msg"><div class="who">jarvis</div><div class="body">Hello. Ask me about the farm — status, payouts, what each piece does, the strategy research, the safety rules. Tap the mic to talk, or just type. Want the whole crew on something? Tap 👥 Team or say "delegate: …" and watch Max, Mia, Sam and Iris plan it out and report back. I answer and coordinate; I don't trade or trip kill switches from here.</div></div>
     </div>
   </section>
 </main>
@@ -99,11 +99,12 @@
 <footer>
   <form id="form">
     <button type="button" id="mic" class="icon" title="Talk to Jarvis" style="display:none">🎙</button>
-    <input id="text" type="text" placeholder='Ask Jarvis… e.g. "how is the farm?"' autocomplete="off">
+    <input id="text" type="text" placeholder='Ask Jarvis… or a task for the team' autocomplete="off">
     <button type="button" id="speak" class="icon" title="Speak replies" style="display:none">🔈</button>
+    <button type="button" id="team" class="icon" title="Delegate this to the whole team">👥</button>
     <button type="submit" class="send">Send</button>
   </form>
-  <div class="hint" id="hint">Type to chat. Voice and the Claude brain light up when the page connects.</div>
+  <div class="hint" id="hint">Type to chat, or tap 👥 to hand the typed task to the team. Voice and the Claude brain light up when the page connects.</div>
 </footer>
 
 <script>
@@ -193,8 +194,9 @@ try {
   logEl.scrollTop = logEl.scrollHeight;
 } catch(e){}
 
-const TEACH   = /\b(remember|from now on|you should|make sure you|note that)\b/i;
-const CONTROL = /\b(halt|kill switch|stop the|start the|shut ?down|resume|enable|disable|go live|flatten|place (a )?trade|buy|sell)\b/i;
+const TEACH    = /\b(remember|from now on|you should|make sure you|note that)\b/i;
+const CONTROL  = /\b(halt|kill switch|stop the|start the|shut ?down|resume|enable|disable|go live|flatten|place (a )?trade|buy|sell)\b/i;
+const DELEGATE = /^\s*(delegate|have the team|get the team|assign (the )?team|put the team|tell the team|team[:,])\b/i;
 const SYS = "You are Jarvis, the voice and brain of a localhost paper-trading 'prop farm' — a set of "
  + "dashboards and paper/dry-run trading bots (Topstep MNQ executor, a crypto 'marina', a Kalshi sports "
  + "'park', and an MNQ/ICT desk). Answer briefly and honestly. You can explain status, the farm's design, "
@@ -225,6 +227,11 @@ async function respond(text){
     const reply="I answer, I don't act on the farm from chat (safety rule). On the real control plane you'd use the CLI: jarvis halt / resume / start / stop. Nothing changed.";
     add("jarvis · refused", reply); maybeSpeak(reply); return;
   }
+  // delegate intent -> hand the whole task to the team
+  if (DELEGATE.test(text)) {
+    const task = text.replace(DELEGATE, "").replace(/^[\s:,–-]+/, "").trim() || text;
+    return teamFlow(task);
+  }
   // question -> Claude if available, else rules
   if (sampleNs) {
     const bubble = add("jarvis · claude", "Thinking…");
@@ -247,12 +254,99 @@ function maybeSpeak(t){
   if (speakOn && ttsNs && t) { ttsNs.speak(String(t).slice(0,2000), {voice:"rounded"}).catch(()=>{}); }
 }
 
+// ---------- the team (delegate a task, watch them plan -> work -> report) ----------
+const TEAM = [
+  {k:"jarvis", name:"Jarvis", role:"manager who coordinates the team"},
+  {k:"max",    name:"Max",    role:"execution agent for the Topstep / MNQ eval bot"},
+  {k:"mia",    name:"Mia",    role:"crypto 'marina' paper-trading agent"},
+  {k:"sam",    name:"Sam",    role:"Kalshi sports scout who hunts betting edges"},
+  {k:"iris",   name:"Iris",   role:"risk & QA agent who guards the max-loss floors"},
+];
+const TMAP = {}; TEAM.forEach(a=>TMAP[a.k]=a);
+function nearestAgent(k){
+  k = String(k||"").toLowerCase().replace(/[^a-z]/g,""); if (TMAP[k]) return k;
+  const by = {developer:"max",engineer:"max",executor:"max",execution:"max",topstep:"max",mnq:"max",
+    trader:"mia",marina:"mia",crypto:"mia",scout:"sam",sports:"sam",kalshi:"sam",analyst:"sam",research:"sam",
+    risk:"iris",qa:"iris",compliance:"iris",manager:"jarvis"};
+  for (const w in by){ if (k.indexOf(w)>=0) return by[w]; } return "max";
+}
+function parsePlan(raw){
+  const s=raw.indexOf("["), e=raw.lastIndexOf("]"); if (s<0||e<=s) return null;
+  try{ const arr=JSON.parse(raw.slice(s,e+1)); if(!Array.isArray(arr)) return null;
+    return arr.filter(x=>x&&x.task).map(x=>({agent:nearestAgent(x.agent),task:String(x.task).slice(0,140)})).slice(0,4);
+  }catch(e){ return null; }
+}
+function defaultPlan(task){ return [
+  {agent:"max",  task:"Draft the execution approach for: "+task},
+  {agent:"iris", task:"Risk-check the approach and set the max-loss floor"},
+  {agent:"mia",  task:"Check whether the crypto book is affected"} ]; }
+
+let teamBusy=false;
+function runTeam(task){ task=(task||"").trim(); if(!task) return;
+  document.querySelector('.tab[data-view="console"]').click();
+  add("you", task, "user"); teamFlow(task); }
+async function teamFlow(task){
+  task=(task||"").trim(); if(!task||teamBusy) return;
+  if (CONTROL.test(task)) {
+    const r="That's a control action — the team only plans and reports, it never trips the farm from chat. On the real control plane you'd use the CLI (jarvis halt / resume). Nothing changed.";
+    add("jarvis · refused", r); maybeSpeak(r); return;
+  }
+  if (!sampleNs) {
+    const r="To brief the team I need the Claude brain connected (the pill up top lights up as brain: claude). Until then I can still answer questions about the farm snapshot.";
+    add("jarvis · rules", r); maybeSpeak(r); return;
+  }
+  teamBusy=true;
+  const hintEl=document.getElementById("hint"), oldHint=hintEl.textContent; hintEl.textContent="The team is working on your task…";
+  try{
+    add("jarvis", 'On it — briefing the team on "'+task+'". 🎄');
+    let plan=null;
+    try{
+      const raw = await sampleNs(
+        `${SYS}\n\nYou are coordinating your teammates: max (Executor — MNQ/Topstep eval), mia (Marina — crypto paper book), `+
+        `sam (Scout — Kalshi sports edges), iris (Risk/QA — floors & drawdown).\nCurrent farm snapshot:\n${statusText()}\n\n`+
+        `The user's task: "${task}". Break it into 2-4 concrete subtasks and assign each to ONE teammate. `+
+        `Reply with ONLY a JSON array like [{"agent":"max","task":"..."}] and nothing else.`,
+        { cache:false, modelTier:"quick" });
+      plan = parsePlan(raw.text||"");
+    }catch(e){}
+    if (!plan || !plan.length) plan = defaultPlan(task);
+
+    const results=[];
+    for (const p of plan) {
+      const a = TMAP[p.agent] || TMAP.max;
+      const bubble = add(a.name+" · claude", "…");
+      try{
+        const res = await sampleNs(
+          `You are ${a.name}, the ${a.role}, on a paper-trading 'prop farm' team. You NEVER place real trades or move money — `+
+          `you analyze, plan and report only. Farm snapshot:\n${statusText()}\n\nThe team's task: "${task}". Jarvis assigned you: "${p.task}". `+
+          `Do the thinking and report back what you found or did in ONE or TWO sentences, concrete and in character. Any numbers are sim / paper estimates.`,
+          { cache:false, modelTier:"quick", onText:({text})=>{ bubble.textContent=text; logEl.scrollTop=logEl.scrollHeight; } });
+        bubble.textContent = res.text || bubble.textContent;
+        results.push({name:a.name, text:bubble.textContent});
+      }catch(e){ bubble.textContent="(couldn't reach the brain this time)"; }
+    }
+
+    try{
+      const w = await sampleNs(
+        `${SYS}\n\nThe team just finished work on "${task}". Their reports:\n`+
+        results.map(r=>"- "+r.name+": "+r.text).join("\n")+
+        `\nGive ONE warm, brief sentence wrapping up for the channel.`, { cache:false, modelTier:"quick" });
+      const wt = w.text || "Good work, team — all wrapped up. 🎄"; add("jarvis", wt); maybeSpeak(wt);
+    }catch(e){ add("jarvis", "Good work, team — all wrapped up. 🎄"); }
+  } finally { teamBusy=false; document.getElementById("hint").textContent=oldHint; }
+}
+
 document.getElementById("form").addEventListener("submit", e=>{
   e.preventDefault();
   const inp=document.getElementById("text");
   // switch to console view so the answer is visible
   document.querySelector('.tab[data-view="console"]').click();
   respond(inp.value); inp.value="";
+});
+document.getElementById("team").addEventListener("click", ()=>{
+  const inp=document.getElementById("text"); const t=inp.value.trim();
+  if(!t){ inp.focus(); inp.placeholder="Type a task for the team first…"; return; }
+  runTeam(t); inp.value="";
 });
 
 // ---------- capabilities (resolve late; design for absence) ----------

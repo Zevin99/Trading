@@ -3,6 +3,7 @@
 Routes:
   GET  /                 landing page (web/home.html)
   GET  /console          voice console (web/console.html)
+  GET  /office           3D Agent Office, live farm data (web/office.html)
   GET  /api/status       farm status JSON (real data only)
   GET  /api/history      last conversation turns
   POST /api/ask          {"text": "..."} -> brain answer (never acts)
@@ -62,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
             self._file("home.html", "text/html; charset=utf-8")
         elif self.path.rstrip("/") == "/console":
             self._file("console.html", "text/html; charset=utf-8")
+        elif self.path.rstrip("/") == "/office":
+            self._file("office.html", "text/html; charset=utf-8")
         elif self.path == "/api/status":
             self._send(200, status.summary(cfg))
         elif self.path == "/api/history":

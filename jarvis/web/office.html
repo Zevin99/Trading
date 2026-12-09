@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent Office — The Prop Farm</title>
+<meta name="claude:search" content="Agent Office is a cozy Christmas-Eve 3D dollhouse office where a team of AI agents works a task: a snowy night forest with lit trees, an open-roof office with desks, a conference table and little agent characters that show Name and status (Thinking / Working / Idle). A left panel shows team stats, the current project with a progress bar, a box to give the team a new task, the agent activity list and a task timeline; a right panel is the live Agent Communication feed. It is wired to the Prop Farm: the agents are the farm's trading systems and the project/progress come from the farm's accounts. POV: you give your AI agents a task on Christmas Eve.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+:root{--ink:#eef1fb;--dim:#9aa0bf;--pan:rgba(20,18,34,.72);--pan2:rgba(28,25,46,.82);--bd:rgba(255,255,255,.12);
+  --ac:#8b5cf6;--gold:#f5b301;--green:#3ecf8e;--blue:#60a5fa;--pink:#ec4899;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#0b0a16;color:var(--ink);overflow:hidden;
+  font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#bg,#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+#stage{touch-action:none;cursor:grab}#stage:active{cursor:grabbing}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-100%);background:rgba(14,12,26,.82);border:1px solid var(--bd);
+  border-radius:999px;padding:3px 9px;font-size:11px;font-weight:600;white-space:nowrap;display:flex;gap:6px;align-items:center;
+  backdrop-filter:blur(4px);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.lbl .d{width:7px;height:7px;border-radius:50%}
+/* caption */
+#cap{position:fixed;top:18px;left:338px;right:330px;text-align:center;z-index:4;pointer-events:none;
+  font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(18px,2.3vw,30px);color:#fff;
+  text-shadow:0 2px 12px rgba(0,0,0,.7)}
+/* panels */
+.panel{position:fixed;z-index:5;background:var(--pan);border:1px solid var(--bd);border-radius:16px;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+#left{left:14px;top:14px;bottom:14px;width:316px;padding:14px;overflow:auto}
+#right{right:14px;top:58px;width:300px;max-height:min(66vh,560px);padding:12px 14px;overflow:auto}
+body.clean .panel{display:none}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#a78bfa,#7c3aed);
+  display:grid;place-items:center;font-weight:800;color:#fff;font-size:14px;box-shadow:0 4px 14px rgba(124,58,237,.5)}
+.brand h1{font:600 16px/1 Fraunces,Georgia,serif;margin:0}
+.brand .s{font-size:11px;color:var(--dim)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{font-size:11px;padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:rgba(255,255,255,.04);
+  color:var(--dim);text-decoration:none}.tab.on{background:var(--ac);border-color:transparent;color:#fff}
+.tab.on2{color:#cbb8ff;border-color:rgba(139,92,246,.5)}
+.conn{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--green);margin-bottom:12px}
+.conn .d{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:9px 11px}
+.stat .k{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.stat .v{font:600 23px/1.1 Fraunces,Georgia,serif;margin-top:3px}
+.sec{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:14px 0 8px}
+.proj{background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:11px}
+.proj .t{font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}
+.proj .t .p{color:var(--ac)}
+.bar{height:7px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),#c77dff);transition:width .6s}
+.newt{display:flex;gap:8px;margin-top:8px}
+.newt input{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--bd);border-radius:10px;color:var(--ink);
+  padding:9px 11px;font:inherit}
+.newt input::placeholder{color:#6f7599}
+.btn{background:var(--ac);border:0;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px/1 system-ui;cursor:pointer}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--bd)}
+.ag{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.ag:last-child{border-bottom:0}
+.av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#10101a;font-size:12px}
+.ag .nm{font-weight:600}.ag .rl{color:var(--dim);font-weight:400}
+.ag .sub{font-size:11px;color:var(--dim);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:170px}
+.badge{margin-left:auto;font-size:10px;padding:3px 9px;border-radius:999px;border:1px solid var(--bd);color:var(--dim);flex:none}
+.badge.work{color:var(--green);border-color:rgba(62,207,142,.5);background:rgba(62,207,142,.1)}
+.badge.think{color:var(--gold);border-color:rgba(245,179,1,.4);background:rgba(245,179,1,.08)}
+.tl .row{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:12px}
+.tl .dot{width:9px;height:9px;border-radius:50%;flex:none;background:#5a5f80}
+.tl .dot.done{background:var(--green)}.tl .dot.go{background:var(--gold)}
+.tl .row.done span{color:var(--dim);text-decoration:line-through}
+/* right feed */
+.rhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.rhead .t{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.msg{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.msg:last-child{border-bottom:0}
+.msg .h{display:flex;justify-content:space-between;gap:8px;font-size:11px}
+.msg .au{font-weight:700}.msg .tm{color:#6f7599}
+.msg .bx{margin-top:2px}
+/* top-right controls */
+#ctl{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:8px}
+#ctl .btn{padding:7px 12px;font-size:12px}
+@media(max-width:860px){
+  #left{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:46vh}
+  #right{left:8px;right:8px;top:52px;width:auto;max-height:30vh}
+  #cap{left:8px;right:8px;top:auto;bottom:calc(46vh + 14px);font-size:clamp(20px,6vw,30px)}
+}
+a{color:inherit}
+</style></head><body>
+<canvas id="bg"></canvas>
+<canvas id="stage"></canvas>
+<div id="labels"></div>
+<div id="cap">POV: you give your AI agents a task on Christmas&nbsp;Eve</div>
+
+<div id="ctl">
+  <button class="btn ghost" id="hide">Hide panels</button>
+</div>
+
+<!-- LEFT -->
+<aside class="panel" id="left">
+  <div class="brand"><div class="logo">AI</div>
+    <div><h1>Agent Office</h1><div class="s" id="brandsub">the Prop Farm night shift</div></div></div>
+  <div class="tabs">
+    <span class="tab on">Overview</span>
+    <a class="tab on2" id="lfarm" href="http://127.0.0.1:8790/">Prop Farm ↗</a>
+    <a class="tab on2" id="ljarvis" href="/console">Jarvis ↗</a>
+  </div>
+  <div class="conn"><span class="d"></span><span id="conntext">connected to the Prop Farm</span></div>
+
+  <div class="grid2">
+    <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/5</div></div>
+    <div class="stat"><div class="k">Ongoing tasks</div><div class="v" id="s-ongoing" style="color:var(--gold)">0</div></div>
+    <div class="stat"><div class="k">Completed</div><div class="v" id="s-done" style="color:var(--blue)">0</div></div>
+    <div class="stat"><div class="k">Project progress</div><div class="v" id="s-prog" style="color:var(--ac)">0%</div></div>
+  </div>
+
+  <div class="proj">
+    <div class="t"><span id="p-name">—</span><span class="p" id="p-pct">0%</span></div>
+    <div class="bar"><i id="p-bar"></i></div>
+    <div class="newt">
+      <input id="task" placeholder='Give the team a task… e.g. "Pass the 50K eval"'>
+      <button class="btn" id="start">Start</button>
+    </div>
+  </div>
+
+  <div class="sec">Agent activity</div>
+  <div id="agents"></div>
+
+  <div class="sec">Task timeline</div>
+  <div class="tl" id="timeline"></div>
+</aside>
+
+<!-- RIGHT -->
+<aside class="panel" id="right">
+  <div class="rhead"><div class="t">Agent communication</div><div class="t" id="inchan">5 in channel</div></div>
+  <div id="feed"></div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now=()=>{const d=new Date();let h=d.getHours(),m=d.getMinutes();const ap=h<12?"AM":"PM";h=h%12||12;return h+":"+String(m).padStart(2,"0")+" "+ap;};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+/* localhost build: data comes from the Jarvis server (/api/status, /api/ask) */
+
+/* ---------------- agents (the farm's systems) ---------------- */
+const AGENTS=[
+  {k:"jarvis",name:"Jarvis",role:"Manager",  col:0xf59e0b,css:"#f59e0b",pos:[-2.4,1.0],sub:"watching the whole farm",status:"Working"},
+  {k:"max",   name:"Max",   role:"Executor", col:0x60a5fa,css:"#60a5fa",pos:[-5.2,-3.0],sub:"MNQ eval on the sim",status:"Working"},
+  {k:"mia",   name:"Mia",   role:"Marina",   col:0x2dd4bf,css:"#2dd4bf",pos:[2.6,1.0], sub:"crypto paper book",status:"Thinking"},
+  {k:"sam",   name:"Sam",   role:"Scout",    col:0xec4899,css:"#ec4899",pos:[5.2,-3.0],sub:"Kalshi sports scan",status:"Thinking"},
+  {k:"iris",  name:"Iris",  role:"Risk / QA",col:0x8b5cf6,css:"#8b5cf6",pos:[5.6,3.0], sub:"checking the floors",status:"Idle"},
+];
+const AMAP={};AGENTS.forEach(a=>AMAP[a.k]=a);
+const SUBS={
+  jarvis:["watching the whole farm","holding until the payout rule hits","nothing goes live from chat","reviewing the morning plan"],
+  max:["MNQ eval on the sim","+$180 on the day so far","waiting for the OTE entry","flat into the news"],
+  mia:["crypto paper book","no edge — staying flat","rebalanced, flat to close","watching funding rates"],
+  sam:["Kalshi sports scan","+EV on an NFL under","de-vigging the consensus","no edge in the NBA slate"],
+  iris:["checking the floors","all accounts inside the floor","logging the risk report","max-loss buffer healthy"],
+};
+const CHATTER=[
+  ["max","MNQ eval is green — up $180 on the sim day."],
+  ["mia","Crypto marina is quiet; no edge, staying flat."],
+  ["sam","Found a +EV under in the NFL slate, logging it."],
+  ["iris","Risk check: every account is inside the max-loss floor."],
+  ["jarvis","Payout threshold isn't hit yet — we hold."],
+  ["max","Coffee break — back in a minute."],
+  ["mia","Rebalanced the paper book, flat into the close."],
+  ["jarvis","Nice work team. Nothing goes live without the CLI."],
+  ["sam","De-vigged the consensus; edge is thin tonight."],
+  ["iris","Floor buffer looks healthy across the farm."],
+  ["max","OTE entry filled on the sim, risk is one point."],
+  ["jarvis","Merry Christmas, team — keep it paper until it's proven."],
+];
+
+/* ---------------- state ---------------- */
+const KEY="agent_office_v1";
+const DEFAULT=()=>({project:"Pass the 9× LucidFlex 50K plan",prog:0.26,
+  tasks:[
+    {t:"Topstep MNQ eval — grow to payout",s:"go"},
+    {t:"Crypto marina — keep accounts funded",s:"go"},
+    {t:"Kalshi park — scan NFL / NBA / NHL / EPL",s:"todo"},
+    {t:"Desk — morning plan & risk report",s:"done"},
+    {t:"Hang the Christmas lights on the farm",s:"done"},
+  ],
+  feed:[], harvest:0, accounts:0});
+let D;try{D=Object.assign(DEFAULT(),JSON.parse(localStorage.getItem(KEY)||"{}"));}catch(e){D=DEFAULT();}
+if(!Array.isArray(D.tasks)||!D.tasks.length)D.tasks=DEFAULT().tasks;
+if(!Array.isArray(D.feed))D.feed=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D));}catch(e){}};
+
+/* ---------------- UI render ---------------- */
+function statusClass(s){return s==="Working"?"work":s==="Thinking"?"think":"";}
+function renderAgents(){
+  const box=$("agents");box.innerHTML="";
+  AGENTS.forEach(a=>{
+    const el=document.createElement("div");el.className="ag";
+    el.innerHTML=`<div class="av" style="background:${a.css}">${a.name[0]}</div>
+      <div style="min-width:0"><div><span class="nm">${esc(a.name)}</span> <span class="rl">· ${esc(a.role)}</span></div>
+      <div class="sub">${esc(a.sub)}</div></div>
+      <span class="badge ${statusClass(a.status)}">${a.status==="Working"?"● Working":a.status}</span>`;
+    box.appendChild(el);
+  });
+  const active=AGENTS.filter(a=>a.status==="Working").length;
+  $("s-active").textContent=active+"/"+AGENTS.length;
+  $("inchan").textContent=AGENTS.length+" in channel";
+}
+function renderProject(){
+  const pct=Math.round(D.prog*100);
+  $("p-name").textContent=D.project;$("p-pct").textContent=pct+"%";$("p-bar").style.width=pct+"%";
+  $("s-prog").textContent=pct+"%";
+  const done=D.tasks.filter(t=>t.s==="done").length,go=D.tasks.filter(t=>t.s==="go").length;
+  $("s-done").textContent=done;$("s-ongoing").textContent=go;
+}
+function renderTimeline(){
+  const box=$("timeline");box.innerHTML="";
+  D.tasks.forEach(t=>{
+    const r=document.createElement("div");r.className="row"+(t.s==="done"?" done":"");
+    r.innerHTML=`<span class="dot ${t.s==="done"?"done":t.s==="go"?"go":""}"></span><span>${esc(t.t)}</span>`;
+    box.appendChild(r);
+  });
+}
+function renderFeed(){
+  const box=$("feed");box.innerHTML="";
+  D.feed.slice(-14).reverse().forEach(m=>{
+    const a=AMAP[m.k]||{name:m.k,css:"#9aa0bf"};
+    const el=document.createElement("div");el.className="msg";
+    el.innerHTML=`<div class="h"><span class="au" style="color:${a.css}">${esc(a.name)}</span><span class="tm">${esc(m.tm)}</span></div>
+      <div class="bx">${esc(m.t)}</div>`;
+    box.appendChild(el);
+  });
+}
+function postMsg(k,t){D.feed.push({k,t,tm:now()});D.feed=D.feed.slice(-40);renderFeed();save();}
+function renderAll(){renderAgents();renderProject();renderTimeline();renderFeed();}
+
+/* ---------------- Claude brain: real agents ---------------- */
+let brain=null, busy=false;
+function statusLine(){const pct=Math.round(D.prog*100);
+  return `Project "${D.project}" is at ${pct}%. Farm: harvest $${Math.round(D.harvest||0).toLocaleString()}, ${D.accounts||0} accounts. Everything is paper / dry-run — no real trades.`;}
+const ROLEDESC={jarvis:"the manager who coordinates the team",max:"the execution agent for the Topstep/MNQ eval bot",
+  mia:"the crypto 'marina' paper-trading agent",sam:"the Kalshi sports scout who hunts betting edges",
+  iris:"the risk & QA agent who guards the max-loss floors"};
+async function ask(input,opts){const text=typeof input==="string"?input:JSON.stringify(input);
+  const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+  if(!r.ok)throw new Error("ask "+r.status);const j=await r.json();
+  if(opts&&opts.onText&&j.reply)opts.onText({text:j.reply});
+  return j.reply||"";}
+function startMsg(k){const m={k,t:"…",tm:now()};D.feed.push(m);D.feed=D.feed.slice(-40);renderFeed();return m;}
+function setMsg(m,t){m.t=t;renderFeed();}
+function nearest(k){k=String(k||"").toLowerCase().replace(/[^a-z]/g,"");if(AMAP[k])return k;
+  const by={developer:"max",engineer:"max",executor:"max",execution:"max",trader:"mia",marina:"mia",crypto:"mia",
+    scout:"sam",sports:"sam",kalshi:"sam",analyst:"sam",research:"sam",risk:"iris",qa:"iris",compliance:"iris",manager:"jarvis"};
+  for(const w in by){if(k.indexOf(w)>=0)return by[w];}return "max";}
+function parsePlan(raw){const s=raw.indexOf("["),e=raw.lastIndexOf("]");if(s<0||e<=s)return null;
+  try{const arr=JSON.parse(raw.slice(s,e+1));if(!Array.isArray(arr))return null;
+    return arr.filter(x=>x&&x.task).map(x=>({agent:nearest(x.agent),task:String(x.task).slice(0,130)})).slice(0,4);}catch(e){return null;}}
+function defaultPlan(task){return [{agent:"max",task:"Draft the execution approach for: "+task},
+  {agent:"iris",task:"Risk-check the approach and set the max-loss floor"},
+  {agent:"mia",task:"Check whether the crypto book is affected"}];}
+async function runRealTask(task){
+  busy=true;
+  try{
+    D.project=task;D.prog=0.05;AMAP.jarvis.status="Working";AMAP.jarvis.sub="planning: "+task.slice(0,26);renderAll();save();
+    postMsg("jarvis",'On it — breaking down "'+task+'". 🎄');
+    let plan=null,denied=false;
+    try{ const raw=await ask(
+      `You are Jarvis, manager of a paper-trading "prop farm" team (bots only; the team NEVER places real trades). `+
+      `Teammates: max (Executor — MNQ/Topstep eval), mia (Marina — crypto paper book), sam (Scout — Kalshi sports edges), iris (Risk/QA — floors & drawdown). `+
+      `${statusLine()} The user's task: "${task}". Break it into 2-4 concrete subtasks and assign each to one teammate. `+
+      `Reply with ONLY a JSON array like [{"agent":"max","task":"..."}] and nothing else.`, {modelTier:"quick"});
+      plan=parsePlan(raw); }
+    catch(e){ if(e&&e.code==="not_granted"){denied=true;brain=null;} }
+    if(denied){ postMsg("jarvis","Lost the brain connection — try the task again in a moment."); return; }
+    if(!plan||!plan.length) plan=defaultPlan(task);
+    D.tasks=plan.map(p=>({t:p.task,s:"go",k:p.agent})).concat([{t:task,s:"go"}]).slice(0,8);renderAll();save();
+    const results=[];let done=0;
+    await Promise.all(plan.map(async p=>{
+      const a=AMAP[p.agent]||AMAP.max; a.status="Working"; a.sub=p.task.slice(0,34); renderAgents();
+      const m=startMsg(a.k);
+      try{ const txt=await ask(
+        `You are ${a.name}, ${ROLEDESC[a.k]}, on a paper-trading "prop farm" team. You NEVER place real trades or move money — you analyze, plan and report only. `+
+        `${statusLine()} The team's task: "${task}". Jarvis assigned you: "${p.task}". `+
+        `Do the thinking and report back what you found or did in ONE or TWO sentences, concrete and in character. Any numbers are sim / paper estimates.`,
+        {modelTier:"quick",onText:({text})=>setMsg(m,text)});
+        setMsg(m,txt||m.t); results.push({name:a.name,text:txt}); }
+      catch(e){ setMsg(m,"(couldn't reach the brain this time)"); }
+      a.status="Idle"; a.sub=pick(SUBS[a.k]||["standing by"]); done++;
+      D.prog=Math.min(0.92,0.12+0.8*done/plan.length);
+      const row=D.tasks.find(t=>t.k===p.agent&&t.s==="go"); if(row)row.s="done";
+      renderAll();save();
+    }));
+    AMAP.jarvis.status="Working";renderAgents();
+    try{ const w=await ask(
+      `You are Jarvis, the manager. The team just finished work on "${task}". Their reports:\n`+
+      results.map(r=>"- "+r.name+": "+r.text).join("\n")+
+      `\nGive ONE warm, brief sentence wrapping up for the channel.`, {modelTier:"quick"});
+      postMsg("jarvis",w||"Good work, team — all wrapped up. 🎄"); }
+    catch(e){ postMsg("jarvis","Good work, team — all wrapped up. 🎄"); }
+    AMAP.jarvis.status="Idle";AMAP.jarvis.sub="watching the whole farm";
+    D.prog=1; const main=D.tasks.find(t=>t.t===task); if(main)main.s="done"; renderAll();save();
+  } finally { busy=false; }
+}
+/* seed feed with one honest system line (real events arrive from the farm poll) */
+if(!D.feed.length){ D.feed.push({k:"jarvis",t:"Connecting to the live farm… real agent status and events will appear here.",tm:now()}); }
+
+/* ---------------- interactions ---------------- */
+$("hide").onclick=()=>{document.body.classList.toggle("clean");
+  $("hide").textContent=document.body.classList.contains("clean")?"Show panels":"Hide panels";};
+function giveTask(txt){ txt=(txt||"").trim(); if(!txt||busy) return;
+  if(brain){ runRealTask(txt); }
+  else { postMsg("jarvis","Live farm state is shown above. To brief the team I need a Claude key on the server — set ANTHROPIC_API_KEY (or jarvis/anthropic_key.txt), then restart Jarvis."); }
+}
+$("start").onclick=()=>{giveTask($("task").value);$("task").value="";};
+$("task").addEventListener("keydown",e=>{if(e.key==="Enter"){giveTask($("task").value);$("task").value="";}});
+
+/* ---------------- live farm poll (real data only, never fabricated) ---------------- */
+const COMP2AGENT={executor:"max",desk:"iris",kalshi:"sam",crypto_dock:"mia",crypto:"mia"};
+let prevSnap=null;
+const numOrNull=v=>typeof v==="number"&&isFinite(v)?v:null;
+function subFor(key,c){
+  const d=(c&&c.data)||{};
+  if(!c||!c.up) return (c&&c.halted)?"halted (kill switch)":"offline";
+  if(key==="max"){ const bal=numOrNull(d.balance),dp=numOrNull(d.day_pnl);
+    let s=(bal!=null?("$"+Math.round(bal).toLocaleString()):"")+(dp!=null?(" · day "+(dp>=0?"+":"−")+"$"+Math.abs(Math.round(dp))):"");
+    if(d.strategy)s+=" · "+d.strategy; return s.trim()||"running"; }
+  if(key==="sam"){ const n=(d.edges||d.opportunities||d.picks||[]).length; return n?(n+" edge"+(n>1?"s":"")+" found"):"scanning the slate"; }
+  if(key==="mia"){ const n=(d.accounts||[]).length; return n?(n+" account"+(n>1?"s":"")+" on the book"):"paper book flat"; }
+  if(key==="iris"){ return "risk feed up"; }
+  return c.label||"up";
+}
+async function pollFarm(){
+  let s; try{ s=await (await fetch("/api/status",{cache:"no-store"})).json(); }
+  catch(e){ $("conntext").textContent="farm server offline — run: jarvis serve"; brain=null; return; }
+  brain = (s.brain==="claude") ? (brain||true) : null;
+  const pay=s.payouts||{}; D.harvest=pay.payouts_total||0; D.accounts=(pay.accounts||[]).length;
+  $("conntext").textContent="live · "+s.up+"/"+s.total+" up"+(s.halted?" · HALTED":"")+" · brain "+s.brain
+    +(pay.payouts_total!=null?(" · harvest $"+Math.round(pay.payouts_total).toLocaleString()):"");
+  $("brandsub").textContent=brain?"live AI agents · the Prop Farm":"live farm state · the Prop Farm";
+  const byName={}; (s.components||[]).forEach(c=>byName[c.name]=c);
+  if(!busy){
+    AGENTS.forEach(a=>{
+      if(a.k==="jarvis"){ a.status=(s.up>0&&!s.halted)?"Working":s.halted?"Halted":"Idle"; a.sub=s.up+"/"+s.total+" up · brain "+s.brain; return; }
+      const cn=Object.keys(COMP2AGENT).find(k=>COMP2AGENT[k]===a.k&&byName[k]);
+      const c=cn?byName[cn]:null;
+      a.status = !c?"Idle":c.halted?"Halted":c.up?"Working":"Idle";
+      a.sub = subFor(a.k,c);
+    });
+    const ex=byName.executor&&byName.executor.data;
+    if(ex){ const st=numOrNull(ex.starting_balance),bal=numOrNull(ex.balance),tg=numOrNull(ex.target);
+      if(st!=null&&bal!=null&&tg!=null&&tg>st){ D.prog=Math.max(0,Math.min(1,(bal-st)/(tg-st)));
+        D.project="Eval: "+(ex.account||"account")+" — $"+Math.round(bal).toLocaleString()+" / $"+Math.round(tg).toLocaleString(); } }
+    if((pay.accounts||[]).length){
+      D.tasks=pay.accounts.slice(0,6).map(a=>({t:(a.label||a.source)+(a.payouts>0?(" — $"+Math.round(a.payouts)+" paid"):(a.status?(" — "+a.status):"")), s:(a.payouts>0?"done":"go")}));
+    }
+  }
+  emitDeltas(s);
+  prevSnap=s; renderAll();save();
+}
+function emitDeltas(s){
+  if(!prevSnap)return;
+  const prev={}; (prevSnap.components||[]).forEach(c=>prev[c.name]=c);
+  (s.components||[]).forEach(c=>{ const p=prev[c.name]; if(!p)return; const ag=COMP2AGENT[c.name]||"jarvis";
+    if(c.up&&!p.up) postMsg(ag,c.label+" is back up.");
+    if(!c.up&&p.up) postMsg(ag,c.label+" went down.");
+    if(c.halted&&!p.halted) postMsg(ag,"Kill switch ON — "+c.label+" halted.");
+    if(!c.halted&&p.halted) postMsg(ag,"Kill switch cleared — "+c.label+" resumed.");
+  });
+  const a=s.payouts&&s.payouts.payouts_total, b=prevSnap.payouts&&prevSnap.payouts.payouts_total;
+  if(typeof a==="number"&&typeof b==="number"&&a>b) postMsg("jarvis","Payout booked: +$"+Math.round(a-b).toLocaleString()+" (harvest $"+Math.round(a).toLocaleString()+").");
+}
+pollFarm(); setInterval(pollFarm,4000);
+
+/* ---------------- background night forest + snow (always on) ---------------- */
+(function(){
+  const cv=$("bg"),x=cv.getContext("2d");let W,H,DPR,trees=[],flakes=[],t0=0;
+  function size(){DPR=Math.min(devicePixelRatio||1,2);W=cv.width=innerWidth*DPR;H=cv.height=innerHeight*DPR;build();}
+  function build(){
+    trees=[];const rows=3;
+    for(let r=0;r<rows;r++){const y=H*(0.52+r*0.12);const n=6+r*3;
+      for(let i=0;i<n;i++){const px=(i/(n-1))*W + (Math.random()-.5)*W*0.08;
+        const sc=(0.6+r*0.5)*(0.8+Math.random()*0.4);trees.push({x:px,y,sc,r, lights:Math.random()<0.7});}}
+    flakes=[];const fn=Math.round(W*H/ (18000*DPR));
+    for(let i=0;i<fn;i++)flakes.push({x:Math.random()*W,y:Math.random()*H,r:(1+Math.random()*2.2)*DPR,
+      s:(0.3+Math.random()*0.8)*DPR,d:Math.random()*6.28});
+  }
+  function tree(tr,tm){
+    const x0=tr.x,base=tr.y,w=34*tr.sc*DPR,h=90*tr.sc*DPR,layers=4;
+    x.fillStyle="#0e1626";
+    for(let l=0;l<layers;l++){const ly=base-(l*h*0.26);const lw=w*(1-l*0.17);
+      x.beginPath();x.moveTo(x0,ly-h*0.4);x.lineTo(x0-lw/2,ly);x.lineTo(x0+lw/2,ly);x.closePath();x.fill();}
+    // snow caps
+    x.fillStyle="rgba(230,238,255,.5)";
+    for(let l=0;l<layers;l++){const ly=base-(l*h*0.26);const lw=w*(1-l*0.17);
+      x.beginPath();x.moveTo(x0,ly-h*0.4);x.lineTo(x0-lw*0.28,ly-h*0.18);x.lineTo(x0+lw*0.28,ly-h*0.18);x.closePath();x.fill();}
+    if(tr.lights){for(let i=0;i<7;i++){const ly=base-Math.random()*h*0.9;const lx=x0+(Math.random()-.5)*w*0.8;
+      const tw=0.5+0.5*Math.sin(tm*2+tr.x+i);x.fillStyle=`rgba(255,${180+Math.floor(tw*60)},${90+Math.floor(tw*40)},${0.5+tw*0.5})`;
+      x.beginPath();x.arc(lx,ly,1.7*DPR*tr.sc,0,7);x.fill();}}
+  }
+  function frame(tm){tm*=0.001;
+    const g=x.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,"#120f24");g.addColorStop(0.45,"#17132e");g.addColorStop(0.75,"#1b1830");g.addColorStop(1,"#0b0a16");
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    // moon glow
+    const mg=x.createRadialGradient(W*0.8,H*0.2,0,W*0.8,H*0.2,H*0.5);
+    mg.addColorStop(0,"rgba(180,170,230,.22)");mg.addColorStop(1,"rgba(180,170,230,0)");
+    x.fillStyle=mg;x.fillRect(0,0,W,H);
+    x.fillStyle="#eef0ff";x.globalAlpha=.9;x.beginPath();x.arc(W*0.8,H*0.18,22*DPR,0,7);x.fill();x.globalAlpha=1;
+    // ground
+    x.fillStyle="#e9edfb";x.fillRect(0,H*0.82,W,H*0.18);
+    x.fillStyle="rgba(200,210,240,.5)";x.fillRect(0,H*0.82,W,2*DPR);
+    // trees back-to-front
+    trees.sort((a,b)=>a.y-b.y).forEach(tr=>tree(tr,tm));
+    // snow
+    x.fillStyle="rgba(255,255,255,.9)";
+    for(const f of flakes){f.y+=f.s;f.x+=Math.sin(tm+f.d)*0.4*DPR;if(f.y>H){f.y=-5;f.x=Math.random()*W;}
+      x.beginPath();x.arc(f.x,f.y,f.r,0,7);x.fill();}
+    requestAnimationFrame(frame);
+  }
+  addEventListener("resize",size);size();requestAnimationFrame(frame);
+})();
+
+/* ---------------- advanced 3D dollhouse office (graceful fallback) ---------------- */
+(function(){
+  if(!window.THREE){ return; } // fallback: background + panels only
+  const T=THREE, labels=$("labels");
+  let R;
+  try{ R=new T.WebGLRenderer({canvas:$("stage"),alpha:true,antialias:true}); }catch(e){ return; }
+  try{
+  R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  R.shadowMap.enabled=true; R.shadowMap.type=T.PCFSoftShadowMap;
+  R.outputEncoding=T.sRGBEncoding; R.toneMapping=T.ACESFilmicToneMapping; R.toneMappingExposure=1.18;
+  const S=new T.Scene(); S.fog=new T.Fog(0x0e0b1c,30,78);
+  const C=new T.PerspectiveCamera(40,1,0.1,400);
+
+  // cinematic vignette over the scene (under the UI)
+  const vg=document.createElement("div");
+  vg.style.cssText="position:fixed;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 240px 70px rgba(6,4,14,.78)";
+  document.body.appendChild(vg);
+
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  /* ---- procedural textures ---- */
+  function ctex(w,h,draw,rep){const cv=document.createElement("canvas");cv.width=w;cv.height=h;const g=cv.getContext("2d");draw(g,w,h);
+    const t=new T.CanvasTexture(cv);t.encoding=T.sRGBEncoding;t.anisotropy=4;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
+  const woodTex=ctex(256,256,(g,w,h)=>{g.fillStyle="#6a4a30";g.fillRect(0,0,w,h);
+    for(let y=0;y<h;y+=32){g.fillStyle=`rgb(${90+(Math.random()*30|0)},${60+(Math.random()*22|0)},${38+(Math.random()*16|0)})`;g.fillRect(0,y,w,30);
+      g.strokeStyle="rgba(28,16,8,.6)";g.lineWidth=2;g.beginPath();g.moveTo(0,y+31);g.lineTo(w,y+31);g.stroke();
+      for(let i=0;i<3;i++){g.strokeStyle="rgba(40,24,12,.22)";g.lineWidth=1;const yy=y+5+i*9;g.beginPath();g.moveTo(0,yy);g.bezierCurveTo(w*.3,yy-2,w*.6,yy+3,w,yy+1);g.stroke();}}},[4,3]);
+  const wallTex=ctex(256,256,(g,w,h)=>{g.fillStyle="#2c2439";g.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.03})`;g.fillRect(Math.random()*w,Math.random()*h,1,1);}
+    g.fillStyle="#211a2d";g.fillRect(0,h-34,w,34);},[3,1]);
+  const rugTex=ctex(128,128,(g,w,h)=>{g.fillStyle="#b5674a";g.fillRect(0,0,w,h);
+    g.strokeStyle="#d8a07c";g.lineWidth=7;g.strokeRect(10,10,w-20,h-20);g.strokeStyle="#8a4631";g.lineWidth=3;g.strokeRect(24,24,w-48,h-48);
+    for(let i=0;i<12;i++){g.fillStyle="#e4c39b";g.beginPath();g.arc(rnd(26,w-26),rnd(26,h-26),3,0,7);g.fill();}});
+  const screenTex=hue=>ctex(160,112,(g,w,h)=>{g.fillStyle="#0c1120";g.fillRect(0,0,w,h);g.fillStyle=hue;g.fillRect(0,0,w,15);
+    g.fillStyle="#17233c";g.fillRect(8,24,w-16,13);g.fillRect(8,42,w*0.5,9);
+    for(let i=0;i<7;i++){g.fillStyle=i%2?"#3ecf8e":hue;const bh=rnd(8,40);g.fillRect(12+i*20,h-12-bh,12,bh);}
+    g.strokeStyle="#2e4e86";g.lineWidth=1.5;g.beginPath();g.moveTo(8,66);for(let i=0;i<10;i++)g.lineTo(8+i*16,66-rnd(0,22));g.stroke();});
+  const windowTex=ctex(200,200,(g,w,h)=>{const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,"#182a52");sky.addColorStop(.6,"#243a63");sky.addColorStop(1,"#31527c");
+    g.fillStyle=sky;g.fillRect(0,0,w,h);g.fillStyle="#eef0ff";g.beginPath();g.arc(w*0.72,h*0.26,14,0,7);g.fill();
+    g.fillStyle="#0f1b30";for(let i=0;i<9;i++){const bx=i*26-10,bh=rnd(30,80);g.beginPath();g.moveTo(bx,h);g.lineTo(bx+13,h-bh);g.lineTo(bx+26,h);g.closePath();g.fill();}
+    for(let i=0;i<70;i++){g.fillStyle="rgba(255,255,255,.85)";g.fillRect(Math.random()*w,Math.random()*h*0.8,1.6,1.6);}});
+  const boardTex=ctex(220,140,(g,w,h)=>{g.fillStyle="#eef0e6";g.fillRect(0,0,w,h);g.fillStyle="#2b6cb0";g.font="bold 15px sans-serif";g.fillText("PROJECT BOARD",10,20);
+    g.strokeStyle="#c0392b";g.lineWidth=2;g.strokeRect(10,30,80,34);g.strokeStyle="#2e7d32";g.strokeRect(100,30,80,34);
+    g.fillStyle="#b7791f";for(let i=0;i<3;i++)g.fillRect(12,78+i*16,rnd(40,180),8);g.strokeStyle="#444";g.beginPath();g.moveTo(92,47);g.lineTo(100,47);g.stroke();});
+
+  /* ---- glow sprites (fake bloom) ---- */
+  const GLOWS=[];
+  const glowTex=ctex(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"rgba(255,255,255,1)");r.addColorStop(.3,"rgba(255,255,255,.55)");r.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=r;g.fillRect(0,0,64,64);});
+  function glow(color,size,x,y,z,p){const s=new T.Sprite(new T.SpriteMaterial({map:glowTex,color:color,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.95}));
+    s.scale.set(size,size,1);s.position.set(x,y,z);(p||S).add(s);GLOWS.push({s,b:.95,ph:Math.random()*6.28});return s;}
+
+  /* ---- mesh helpers ---- */
+  const mat=o=>new T.MeshStandardMaterial(o);
+  const boxG=(w,h,d)=>new T.BoxGeometry(w,h,d);
+  function part(geo,material,x,y,z,parent,cast){const m=new T.Mesh(geo,material);m.position.set(x||0,y||0,z||0);m.castShadow=cast!==false;m.receiveShadow=true;(parent||S).add(m);return m;}
+
+  /* ---- lighting ---- */
+  S.add(new T.HemisphereLight(0x5a6cab,0x120f1e,0.55));
+  const moon=new T.DirectionalLight(0xaec3ff,0.8);moon.position.set(-14,20,-6);moon.castShadow=true;
+  moon.shadow.mapSize.set(2048,2048);const mc=moon.shadow.camera;mc.left=mc.bottom=-20;mc.right=mc.top=20;mc.near=1;mc.far=72;moon.shadow.bias=-0.0004;S.add(moon);
+  const room=new T.PointLight(0xffb86b,0.6,48,2);room.position.set(0,6.4,1);S.add(room);
+  [[-4.5,-1],[4.5,-1],[0,2.4]].forEach(([px,pz])=>{const pl=new T.PointLight(0xffc27a,0.5,16,2);pl.position.set(px,4.2,pz);S.add(pl);
+    part(new T.CylinderGeometry(0.04,0.04,0.7,6),mat({color:0x222222}),px,4.65,pz,S,false);
+    part(new T.ConeGeometry(0.4,0.3,16),mat({color:0x2a2a33,emissive:0xffb060,emissiveIntensity:0.6}),px,4.15,pz,S,false);
+    glow(0xffc27a,1.7,px,4.0,pz);});
+
+  /* ---- room shell ---- */
+  part(boxG(18,0.4,12),mat({map:woodTex,roughness:0.85}),0,-0.2,0.5);
+  part(boxG(80,0.3,80),mat({color:0xdfe6ff,roughness:1,emissive:0x2a3350,emissiveIntensity:0.14}),0,-0.36,0,S,false);
+  part(boxG(8,0.06,5),mat({map:rugTex,roughness:0.95}),0,0.04,1,S,false);
+  part(boxG(18,6,0.3),mat({map:wallTex,roughness:0.9}),0,2.8,-5.5);
+  part(boxG(0.3,6,12),mat({map:wallTex,roughness:0.9}),-9,2.8,0.5);
+
+  // window on back wall (glows)
+  (function(){const g=new T.Group();S.add(g);
+    part(boxG(5.4,3,0.12),mat({map:windowTex,emissive:0xffffff,emissiveMap:windowTex,emissiveIntensity:0.6,roughness:1}),-3,3.2,-5.33,g,false);
+    part(boxG(5.8,0.18,0.22),mat({color:0x15121d}),-3,4.75,-5.3,g,false);part(boxG(5.8,0.18,0.22),mat({color:0x15121d}),-3,1.65,-5.3,g,false);
+    [-5.7,-3,-0.3].forEach(fx=>part(boxG(0.16,3.2,0.22),mat({color:0x15121d}),fx,3.2,-5.3,g,false));
+    const wl=new T.PointLight(0x9fb6ff,0.45,22);wl.position.set(-3,3.2,-4.4);g.add(wl);glow(0x9fb6ff,3.4,-3,3.2,-5.2,g);})();
+  // whiteboard
+  part(boxG(0.1,1.5,2.2),mat({map:boardTex,emissive:0xffffff,emissiveMap:boardTex,emissiveIntensity:0.14,roughness:1}),-8.82,3,-1.5,S,false);
+
+  /* ---- fairy lights along wall tops ---- */
+  const bulbCols=[0xffd27a,0xff6b6b,0x6ad0ff,0x7cf29a,0xffb0e6];
+  const bulbGeo=new T.SphereGeometry(0.06,6,5);let bi=0;
+  const bulb=(x,y,z,c)=>{part(bulbGeo,mat({color:c,emissive:c,emissiveIntensity:1.6,roughness:.4}),x,y,z,S,false);glow(c,0.55,x,y,z);};
+  for(let x=-8.4;x<=8.4;x+=0.8) bulb(x,5.1+Math.sin(x*1.6)*0.12,-5.33,bulbCols[bi++%bulbCols.length]);
+  for(let z=-5;z<=5.5;z+=0.8) bulb(-8.85,5.1+Math.sin(z*1.6)*0.12,z,bulbCols[bi++%bulbCols.length]);
+
+  /* ---- furniture ---- */
+  function table(cx,cz,w,d){part(boxG(w,0.16,d),mat({map:woodTex,roughness:0.55}),cx,1.05,cz);
+    [[-(w/2-0.2),-(d/2-0.2)],[w/2-0.2,-(d/2-0.2)],[-(w/2-0.2),d/2-0.2],[w/2-0.2,d/2-0.2]].forEach(([dx,dz])=>part(boxG(0.14,1.05,0.14),mat({color:0x2a1d14}),cx+dx,0.52,cz+dz));}
+  table(0,1,5,2.2);
+  function chair(cx,cz,rot){const g=new T.Group();g.position.set(cx,0,cz);g.rotation.y=rot||0;S.add(g);const m=mat({color:0x1c1c26,roughness:0.6});
+    part(boxG(0.7,0.1,0.7),m,0,0.5,0,g);part(boxG(0.7,0.8,0.1),m,0,0.9,-0.3,g);
+    [[-.28,-.28],[.28,-.28],[-.28,.28],[.28,.28]].forEach(([dx,dz])=>part(boxG(0.08,0.5,0.08),m,dx,0.25,dz,g));}
+  chair(-1.6,2.15,Math.PI);chair(0,2.15,Math.PI);chair(1.6,2.15,Math.PI);chair(-1.6,-0.15,0);chair(1.6,-0.15,0);
+  function laptop(cx,cz,rot,hue){const g=new T.Group();g.position.set(cx,1.14,cz);g.rotation.y=rot||0;S.add(g);
+    part(boxG(0.6,0.02,0.4),mat({color:0x15151c}),0,0,0,g,false);
+    const scr=part(boxG(0.6,0.4,0.02),mat({map:screenTex(hue),emissive:0xffffff,emissiveMap:screenTex(hue),emissiveIntensity:0.95,roughness:1}),0,0.2,-0.2,g,false);scr.rotation.x=-0.32;
+    glow(hue,0.5,0,0.4,-0.18,g);}
+  laptop(-1.2,1.3,Math.PI,"#5aa0ff");laptop(1.0,0.7,0,"#35c08a");
+  function desk(dx){const g=new T.Group();g.position.set(dx,0,-4.4);S.add(g);
+    part(boxG(2.6,0.12,1.2),mat({map:woodTex,roughness:0.55}),0,0.95,0,g);
+    [[-1.1,-0.4],[1.1,-0.4],[-1.1,0.4],[1.1,0.4]].forEach(([lx,lz])=>part(boxG(0.1,0.95,0.1),mat({color:0x2a1d14}),lx,0.47,lz,g));
+    part(boxG(0.1,0.5,0.1),mat({color:0x111111}),0,1.3,-0.2,g,false);
+    part(boxG(1.3,0.8,0.06),mat({map:screenTex("#5aa0ff"),emissive:0xffffff,emissiveMap:screenTex("#5aa0ff"),emissiveIntensity:0.95,roughness:1}),0,1.7,-0.25,g,false);
+    glow(0x5aa0ff,1.0,0,1.7,-0.18,g);
+    part(boxG(0.8,0.04,0.3),mat({color:0x17171f}),0,1.03,0.3,g,false);
+    part(new T.CylinderGeometry(0.08,0.08,0.16,10),mat({color:0xcc4433}),0.7,1.1,0.2,g,false);}
+  desk(-5.5);desk(5.5);
+  // bookshelf with colored spines
+  (function(){const g=new T.Group();g.position.set(-8.55,0,2.8);S.add(g);part(boxG(0.5,2.8,3),mat({color:0x4a3426,roughness:0.85}),0,1.4,0,g);
+    const cols=[0xcc4b3a,0x3a6ea5,0xd8a63a,0x4a9e6a,0x9a6ab0];
+    for(let s=0;s<3;s++)for(let i=0;i<9;i++)part(boxG(0.3,rnd(0.4,0.56),0.12),mat({color:cols[(i+s)%cols.length]}),0.06,0.66+s*0.82,-1.2+i*0.28,g,false);})();
+  // sofa
+  (function(){const g=new T.Group();g.position.set(-5.4,0,3.4);g.rotation.y=0.18;S.add(g);const m=mat({color:0x3a3550,roughness:0.9});
+    part(boxG(2.6,0.4,1.1),m,0,0.45,0,g);part(boxG(2.6,0.7,0.3),m,0,0.8,-0.5,g);part(boxG(0.3,0.6,1.1),m,-1.3,0.7,0,g);part(boxG(0.3,0.6,1.1),m,1.3,0.7,0,g);
+    part(boxG(0.5,0.4,0.6),mat({color:0xcc5a4a}),-0.7,0.75,0.1,g,false);part(boxG(0.5,0.4,0.6),mat({color:0x4a9e6a}),0.7,0.75,0.1,g,false);})();
+  // plants
+  function plant(x,z){const g=new T.Group();g.position.set(x,0,z);S.add(g);part(new T.CylinderGeometry(0.22,0.28,0.4,12),mat({color:0x8a5a3a}),0,0.2,0,g);
+    for(let i=0;i<5;i++){const f=part(new T.ConeGeometry(0.22,0.8,6),mat({color:0x2f6d3a,roughness:0.8}),rnd(-0.1,0.1),0.75,rnd(-0.1,0.1),g);f.rotation.z=rnd(-0.3,0.3);}}
+  plant(-7.6,-4.2);plant(7.9,4.3);
+
+  /* ---- christmas tree ---- */
+  (function(){const g=new T.Group();g.position.set(7,0,3.6);S.add(g);
+    part(new T.CylinderGeometry(0.18,0.22,0.6,10),mat({color:0x5a3a22}),0,0.3,0,g);
+    const green=mat({color:0x1f6d42,roughness:0.85});
+    for(let l=0;l<5;l++)part(new T.ConeGeometry(1.25-l*0.2,1.05,10),green,0,0.85+l*0.6,0,g);
+    part(new T.OctahedronGeometry(0.24),mat({color:0xffe08a,emissive:0xffc040,emissiveIntensity:1.4}),0,3.95,0,g,false);glow(0xffd36a,2.3,0,3.95,0,g);
+    const bb=[0xff5a5a,0xffd34d,0x6ad0ff,0xff9cce,0x8affb0];
+    for(let i=0;i<42;i++){const tp=i/42,yy=0.9+tp*2.8,rr=1.2*(1-tp)+0.14,a=i*2.3,c=bb[i%bb.length];
+      if(i%2)part(new T.SphereGeometry(0.09,8,6),mat({color:c,emissive:c,emissiveIntensity:0.5,roughness:0.3}),Math.cos(a)*rr,yy,Math.sin(a)*rr,g,false);
+      else{part(bulbGeo,mat({color:c,emissive:c,emissiveIntensity:1.5}),Math.cos(a)*rr,yy,Math.sin(a)*rr,g,false);glow(c,0.45,Math.cos(a)*rr,yy,Math.sin(a)*rr,g);}}
+    const tl=new T.PointLight(0xffd090,0.9,12,2);tl.position.set(0,2,0);g.add(tl);
+    const pc=[0xcc4b3a,0x3a6ea5,0xd8a63a,0x4a9e6a];
+    for(let i=0;i<4;i++){const px=rnd(-1.1,1.1),pz=rnd(-1.1,1.1),s=rnd(0.3,0.5),col=pc[i%4];
+      part(boxG(s,s,s),mat({color:col,roughness:0.6}),px,s/2,pz,g);
+      part(boxG(s*1.02,s*1.02,0.05),mat({color:0xffe9a8,emissive:0xffe9a8,emissiveIntensity:0.2}),px,s/2,pz,g,false);
+      part(boxG(0.05,s*1.02,s*1.02),mat({color:0xffe9a8,emissive:0xffe9a8,emissiveIntensity:0.2}),px,s/2,pz,g,false);}})();
+
+  /* ---- agents ---- */
+  const COAT={jarvis:0x7b3f2a,max:0x2f6d42,mia:0x2b6cb0,sam:0xb0415a,iris:0x5a3f8a};
+  const ROT={max:Math.PI,sam:Math.PI};
+  AGENTS.forEach(a=>{const g=new T.Group();g.position.set(a.pos[0],0,a.pos[1]);g.rotation.y=ROT[a.k]||0;S.add(g);
+    const coat=COAT[a.k]||0x3a3a4c,cm=mat({color:coat,roughness:0.8});
+    part(new T.CylinderGeometry(0.13,0.13,0.5,8),mat({color:0x23232e}),-0.15,0.25,0,g);
+    part(new T.CylinderGeometry(0.13,0.13,0.5,8),mat({color:0x23232e}),0.15,0.25,0,g);
+    part(new T.CylinderGeometry(0.32,0.42,0.9,12),cm,0,0.95,0,g);
+    part(new T.CylinderGeometry(0.1,0.1,0.7,8),cm,-0.42,0.95,0,g).rotation.z=0.3;
+    part(new T.CylinderGeometry(0.1,0.1,0.7,8),cm,0.42,0.95,0,g).rotation.z=-0.3;
+    part(new T.TorusGeometry(0.26,0.07,8,16),mat({color:a.col,emissive:a.col,emissiveIntensity:0.15}),0,1.42,0,g,false).rotation.x=Math.PI/2;
+    part(new T.SphereGeometry(0.3,20,16),mat({color:0xf0c9a0,roughness:0.6}),0,1.72,0,g);
+    part(new T.SphereGeometry(0.035,6,6),mat({color:0x16131a}),-0.1,1.76,0.26,g,false);
+    part(new T.SphereGeometry(0.035,6,6),mat({color:0x16131a}),0.1,1.76,0.26,g,false);
+    part(new T.ConeGeometry(0.33,0.52,14),mat({color:0xcf2f2f,roughness:0.7}),0.02,2.15,0,g,false).rotation.z=-0.16;
+    part(new T.TorusGeometry(0.3,0.08,8,18),mat({color:0xf5f5f5}),0,1.95,0,g,false).rotation.x=Math.PI/2;
+    part(new T.SphereGeometry(0.1,8,6),mat({color:0xffffff}),0.16,2.4,0,g,false);
+    a._g=g;a._ph=Math.random()*6.28;
+    const lab=document.createElement("div");lab.className="lbl";labels.appendChild(lab);a._lab=lab;});
+
+  /* ---- 3D snow ---- */
+  const SN=620,sp=new Float32Array(SN*3);
+  for(let i=0;i<SN;i++){sp[i*3]=rnd(-22,22);sp[i*3+1]=rnd(0,20);sp[i*3+2]=rnd(-18,16);}
+  const sgeo=new T.BufferGeometry();sgeo.setAttribute("position",new T.BufferAttribute(sp,3));
+  const snow=new T.Points(sgeo,new T.PointsMaterial({color:0xffffff,size:0.2,map:glowTex,alphaTest:0.01,transparent:true,opacity:0.85,depthWrite:false,sizeAttenuation:true}));S.add(snow);
+
+  /* ---- camera + controls ---- */
+  let theta=0.82,phi=0.9,dist=27,target=new T.Vector3(0,1.2,0.4),drag=null,auto=true;
+  function cam(){C.position.set(target.x+dist*Math.sin(phi)*Math.sin(theta),target.y+dist*Math.cos(phi),target.z+dist*Math.sin(phi)*Math.cos(theta));C.lookAt(target);}
+  const st=$("stage");
+  st.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,th:theta,ph:phi};auto=false;st.setPointerCapture(e.pointerId);});
+  st.addEventListener("pointermove",e=>{if(!drag)return;theta=drag.th-(e.clientX-drag.x)*0.006;phi=Math.max(0.55,Math.min(1.28,drag.ph-(e.clientY-drag.y)*0.004));});
+  st.addEventListener("pointerup",()=>drag=null);st.addEventListener("pointercancel",()=>drag=null);
+  st.addEventListener("wheel",e=>{e.preventDefault();dist=Math.max(14,Math.min(40,dist*(e.deltaY<0?0.92:1.08)));},{passive:false});
+  st.addEventListener("dblclick",()=>{theta=0.82;phi=0.9;dist=27;auto=true;});
+  function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix();}
+  addEventListener("resize",resize);resize();
+  function projLabels(){const w=innerWidth,h=innerHeight;AGENTS.forEach(a=>{if(!a._g||!a._lab)return;
+    const v=new T.Vector3(a._g.position.x,2.7,a._g.position.z).project(C);const vis=v.z<1;a._lab.style.display=vis?"":"none";if(!vis)return;
+    a._lab.style.left=((v.x*0.5+0.5)*w).toFixed(0)+"px";a._lab.style.top=((-v.y*0.5+0.5)*h).toFixed(0)+"px";
+    const sc=a.status==="Working"?"#3ecf8e":a.status==="Thinking"?"#f5b301":"#8a90b0";
+    a._lab.innerHTML=`<span class="d" style="background:${sc}"></span><b>${esc(a.name)}</b> · ${esc(a.status)}`;});}
+  let tt=0;
+  function loop(){tt+=0.016;if(auto&&!drag)theta+=0.0012;
+    for(let i=0;i<SN;i++){sp[i*3+1]-=0.03+(i%5)*0.004;sp[i*3]+=Math.sin(tt+i)*0.004;if(sp[i*3+1]<0){sp[i*3+1]=20;sp[i*3]=rnd(-22,22);sp[i*3+2]=rnd(-18,16);}}
+    sgeo.attributes.position.needsUpdate=true;
+    for(let i=0;i<GLOWS.length;i++){const G=GLOWS[i];G.s.material.opacity=G.b*(0.7+0.3*Math.sin(tt*2.4+G.ph));}
+    AGENTS.forEach(a=>{if(!a._g)return;const amp=a.status==="Working"?0.1:a.status==="Thinking"?0.05:0.025;
+      a._g.position.y=Math.abs(Math.sin(tt*(a.status==="Working"?3:1.6)+a._ph))*amp;});
+    cam();projLabels();R.render(S,C);requestAnimationFrame(loop);}
+  cam();loop();
+  }catch(e){ /* any 3D failure -> background + panels remain */ console.warn("3D disabled:",e&&e.message); }
+})();
+
+/* first paint (pollFarm already self-starts above) */
+renderAll();
+</script>
+</body></html>
