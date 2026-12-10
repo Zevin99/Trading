@@ -17,6 +17,7 @@ Usage:
   jarvis.py watch [--once]              periodic status poll
   jarvis.py selftest                    sanity checks; touches nothing
   jarvis.py call <e164> [purpose] [--confirm]   fenced phone agent (inert by default)
+  jarvis.py call-me ["purpose"] [--confirm]     call your own phone (JARVIS_PHONE_ME)
 
 Safety: start commands are paper/dry-run; a bot's own live flags are never passed
 from here. The LLM answers; deterministic rules act.
@@ -128,6 +129,13 @@ def cmd_call(cfg, args):
     print(("  ok  " if ok else " FAIL ") + msg)
 
 
+def cmd_call_me(cfg, args):
+    pos = [a for a in args if not a.startswith("--")]
+    purpose = " ".join(pos)
+    ok, msg = phone.call_me(purpose, confirm="--confirm" in args)
+    print(("  ok  " if ok else " FAIL ") + msg)
+
+
 def cmd_selftest(cfg, args):
     from core import selftest
     rc = selftest.run(cfg)
@@ -140,6 +148,7 @@ COMMANDS = {
     "halt": cmd_halt, "resume": cmd_resume, "ask": cmd_ask,
     "history": cmd_history, "requests": cmd_requests, "brain": cmd_brain,
     "watch": cmd_watch, "selftest": cmd_selftest, "call": cmd_call,
+    "call-me": cmd_call_me,
 }
 
 
