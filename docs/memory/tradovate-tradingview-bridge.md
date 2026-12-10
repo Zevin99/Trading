@@ -54,7 +54,32 @@ bundle + cached token.
 Topstep trailing drawdown. NOT deployable; needs a better, intraday strategy before
 it's worth saving to the account or going near live.
 
-**Next:** pick the data path (enable CME data vs develop on QQQ proxy), iterate a
+**Strategy R&D so far (2026-12-10) — develop-on-QQQ-proxy path chosen, trend/momentum:**
+All numbers net of modeled commission; judge the proxy by PF / win% / DD%, not $.
+- MNQ daily, EMA 9/21 + ATR exits (2019-26, 60 trades): PF 0.996, net ~-$125, DD 16%. Breakeven/losing.
+- QQQ 15m, trend-pullback long+gated-short, ATR stop/target (2025-26, 349 trades):
+  PF 0.77, net -18.5%, win 29%, DD 21%. Losing; both sides; commission drag from overtrading.
+- QQQ 1h, LONG-ONLY, pullback-reclaim entry + 2.5xATR TRAILING stop (2021-26, 147 trades):
+  PF 1.19, net +18.6%, win 37%, avg win/loss 2.05, **DD 9.9%**. First positive one, BUT
+  buy&hold was +95% same window (massively underperforms), Sharpe ~0, and 9.9% DD still
+  blows a ~5% Topstep trailing limit. Not deployable.
+
+**Conclusion:** infrastructure is done and solid; no strategy with real edge found yet.
+Naive trend/momentum entries don't clear costs + the funded-account DD rule. More blind
+MCP backtesting risks overfitting (and the TV daily quota is ~exhausted). Best paths:
+(a) wire a strategy the user ALREADY trusts/tested on TradingView into the bridge (it's
+strategy-agnostic), or (b) resume rigorous R&D later (walk-forward / out-of-sample,
+realistic MNQ costs+slippage, size to the $ trailing-DD rule). Do NOT go live until a
+strategy passes on demo first.
+
+**NY-open ORB (user thesis 2026-12-10: "NY session open is the best time to trade"):**
+Designed and saved to `farm/pine/mnq_ny_open_orb.pine` — opening range 09:30-10:00 ET,
+breakout 10:00-11:30 ET in the EMA200 regime direction, 2xATR trailing stop, ONE trade/
+day, flat by close. NOT YET BACKTESTED: TradingView daily tool quota was exhausted before
+the first run (resets next day; AI Add-on raises it). FIRST THING NEXT SESSION: backtest
+this on NASDAQ:QQQ 15m (and 5m if history allows), report PF/win/DD, then iterate.
+
+**Next:** run the ORB backtest (quota permitting), iterate a
 strategy that survives the funded-account drawdown rule, then: save Pine to TV ->
 user creates the webhook alert -> run the bridge on demo -> watch the first fills ->
 only then discuss live.

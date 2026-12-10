@@ -1,0 +1,77 @@
+//@version=6
+// MNQ NY-Open Opening-Range Breakout (ORB) — for the TradingView -> Tradovate bridge.
+//
+// Thesis (user, 2026-12-10): the New York session open is the best time to trade.
+// Build the opening range 09:30-10:00 ET, take the breakout 10:00-11:30 ET in the
+// direction of the EMA200 regime, trail with ATR, ONE trade per day, flat by close.
+//
+// Develop/backtest on NASDAQ:QQQ (intraday proxy; this TV connection has no CME
+// intraday data), then run the SAME script on CME_MINI:MNQ1! for live alerts.
+//
+// Webhook: set the "Webhook secret" input to match TV_WEBHOOK_SECRET on the bridge,
+// then create ONE alert on this strategy (on tradingview.com — MCP can't make webhook
+// alerts): condition = this strategy, "Any alert() function call" / order fills,
+// Webhook URL = your tunnel to the bridge, Message = {{strategy.order.alert_message}}.
+//
+// NOT YET BACKTESTED — TradingView daily quota was exhausted before the first run.
+strategy("MNQ NY-Open ORB", overlay=true, initial_capital=50000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.01, process_orders_on_close=true, calc_on_every_tick=false)
+
+atrL     = input.int(14, "ATR length")
+atrTrail = input.float(2.0, "Trail xATR")
+useReg   = input.bool(true, "Regime filter EMA200")
+qty      = input.int(1, "Contracts (live)")
+sym      = input.string("MNQ", "Broker symbol")
+secret   = input.string("", "Webhook secret")
+
+orWin    = not na(time(timeframe.period, "0930-1000", "America/New_York"))
+entryWin = not na(time(timeframe.period, "1000-1130", "America/New_York"))
+isEod    = not na(time(timeframe.period, "1545-1600", "America/New_York"))
+
+reg  = ta.ema(close, 200)
+atrV = ta.atr(atrL)
+
+var float orH = na
+var float orL = na
+var bool traded = false
+
+orStart = orWin and not orWin[1]
+if orStart
+    orH := high
+    orL := low
+    traded := false
+else if orWin
+    orH := math.max(orH, high)
+    orL := math.min(orL, low)
+
+xUpOR = ta.crossover(close, orH)
+xDnOR = ta.crossunder(close, orL)
+longOK  = entryWin and not traded and not na(orH) and strategy.position_size == 0 and (not useReg or close > reg)
+shortOK = entryWin and not traded and not na(orL) and strategy.position_size == 0 and (not useReg or close < reg)
+longSig  = longOK and xUpOR
+shortSig = shortOK and xDnOR
+
+f_msg(a) => '{"secret":"' + secret + '","action":"' + a + '","symbol":"' + sym + '","qty":' + str.tostring(qty) + ',"strategy":"mnq-orb"}'
+
+if longSig
+    strategy.entry("L", strategy.long, alert_message=f_msg("long"))
+    traded := true
+if shortSig
+    strategy.entry("S", strategy.short, alert_message=f_msg("short"))
+    traded := true
+
+var float trail = na
+if strategy.position_size > 0
+    s = close - atrV * atrTrail
+    trail := na(trail) ? s : math.max(trail, s)
+    strategy.exit("Lx", from_entry="L", stop=trail, alert_message=f_msg("flat"))
+else if strategy.position_size < 0
+    s = close + atrV * atrTrail
+    trail := na(trail) ? s : math.min(trail, s)
+    strategy.exit("Sx", from_entry="S", stop=trail, alert_message=f_msg("flat"))
+else
+    trail := na
+
+if isEod and strategy.position_size != 0
+    strategy.close_all(alert_message=f_msg("flat"))
+
+plot(reg, "regime", color.new(color.gray, 0))
