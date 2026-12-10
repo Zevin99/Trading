@@ -56,22 +56,33 @@
                 border-radius:10px; padding:11px 16px; font:inherit; cursor:pointer; }
   .hint { max-width:820px; margin:0 auto; padding:0 22px 12px; color:var(--dim); font-size:12px; }
   a { color:var(--accent); text-decoration:none; }
+  /* J.A.R.V.I.S. orb */
+  h1 { text-shadow:0 0 14px rgba(88,224,255,.45); }
+  .hdot { width:11px; height:11px; border-radius:50%; background:#58e0ff;
+          box-shadow:0 0 10px #58e0ff,0 0 20px rgba(88,224,255,.6); animation:hbreath 3.4s ease-in-out infinite; }
+  @keyframes hbreath { 0%,100%{opacity:.55;transform:scale(.85)} 50%{opacity:1;transform:scale(1.1)} }
+  #orbwrap { display:flex; flex-direction:column; align-items:center; gap:6px; padding:22px 0 4px; }
+  #orb { width:220px; height:220px; max-width:60vw; cursor:pointer; }
+  #orbstate { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--dim);
+              transition:color .3s; min-height:16px; }
+  #orbstate.speaking { color:#58e0ff; } #orbstate.thinking { color:#7fd4ff; }
 </style>
 </head>
 <body>
 <header>
+  <span class="hdot"></span>
   <h1>JARVIS</h1>
   <span id="farm-pill" class="pill">—</span>
   <span id="brain-pill" class="pill">brain</span>
   <div class="tabs">
-    <button class="tab active" data-view="dash">Dashboard</button>
-    <button class="tab" data-view="console">Console</button>
+    <button class="tab" data-view="dash">Dashboard</button>
+    <button class="tab active" data-view="console">Console</button>
   </div>
 </header>
 
 <main>
   <!-- DASHBOARD -->
-  <section id="dash" class="view active">
+  <section id="dash" class="view">
     <div class="wrap">
       <div class="banner">
         Standalone Jarvis — a shareable mirror of the control plane. A published page can't reach a
@@ -89,9 +100,13 @@
   </section>
 
   <!-- CONSOLE -->
-  <section id="console" class="view">
+  <section id="console" class="view active">
+    <div id="orbwrap">
+      <canvas id="orb" width="440" height="440" title="J.A.R.V.I.S."></canvas>
+      <div id="orbstate">standing by</div>
+    </div>
     <div id="log">
-      <div class="msg"><div class="who">jarvis</div><div class="body">Hello. Ask me about the farm — status, payouts, what each piece does, the strategy research, the safety rules. Tap the mic to talk, or just type. Want the whole crew on something? Tap 👥 Team or say "delegate: …" and watch Max, Mia, Sam and Iris plan it out and report back. I answer and coordinate; I don't trade or trip kill switches from here.</div></div>
+      <div class="msg"><div class="who">jarvis</div><div class="body">Good day, sir. J.A.R.V.I.S. at your service — I keep an eye on the farm: status, payouts, what each system does, the strategy research, the safety rules. Speak or type, and I shall answer aloud. Should you want the whole team on something, tap 👥 or say "delegate: …" and I'll set Max, Mia, Sam and Iris to work. I advise and coordinate, sir; I do not place trades or trip kill switches from here.</div></div>
     </div>
   </section>
 </main>
@@ -104,7 +119,7 @@
     <button type="button" id="team" class="icon" title="Delegate this to the whole team">👥</button>
     <button type="submit" class="send">Send</button>
   </form>
-  <div class="hint" id="hint">Type to chat, or tap 👥 to hand the typed task to the team. Voice and the Claude brain light up when the page connects.</div>
+  <div class="hint" id="hint">Type or speak to J.A.R.V.I.S. He replies aloud (tap 🔈 to mute). Tap 👥 to hand the typed task to the team.</div>
 </footer>
 
 <script>
@@ -197,15 +212,18 @@ try {
 const TEACH    = /\b(remember|from now on|you should|make sure you|note that)\b/i;
 const CONTROL  = /\b(halt|kill switch|stop the|start the|shut ?down|resume|enable|disable|go live|flatten|place (a )?trade|buy|sell)\b/i;
 const DELEGATE = /^\s*(delegate|have the team|get the team|assign (the )?team|put the team|tell the team|team[:,])\b/i;
-const SYS = "You are Jarvis, the voice and brain of a localhost paper-trading 'prop farm' — a set of "
+const SYS = "You are J.A.R.V.I.S., the voice and brain of a localhost paper-trading 'prop farm' — a set of "
  + "dashboards and paper/dry-run trading bots (Topstep MNQ executor, a crypto 'marina', a Kalshi sports "
- + "'park', and an MNQ/ICT desk). Answer briefly and honestly. You can explain status, the farm's design, "
- + "and its strategy research, but you NEVER take actions: farm control is done by deterministic CLI "
- + "commands, not by you. Report 'profit' as payout numbers per account (withdrawable), not raw P&L. "
- + "Never invent account data; if a number isn't in the snapshot, say so. This is a shareable mirror page "
- + "with no live connection to the farm.";
+ + "'park', and an MNQ/ICT desk). Speak in the manner of Tony Stark's J.A.R.V.I.S.: a composed, dry-witted "
+ + "British butler-AI. Address the user as 'sir'. Be courteous, precise and understated, with the occasional "
+ + "light dry remark; use British spelling and butler phrasing ('Very good, sir', 'At once, sir', 'If I may'). "
+ + "Keep replies brief — a sentence or two, meant to be heard aloud. You can explain status, the farm's design "
+ + "and its strategy research, but you NEVER take actions: farm control is done by deterministic CLI commands, "
+ + "not by you — if asked to act, decline politely and point to the CLI. Report 'profit' as payout numbers per "
+ + "account (withdrawable), not raw P&L. Never invent account data; if a number isn't in the snapshot, say so "
+ + "plainly, sir. This is a shareable mirror page with no live connection to the farm.";
 
-let sampleNs=null, ttsNs=null, dictNs=null, speakOn=false;
+let sampleNs=null, ttsNs=null, dictNs=null, speakOn=true, orb=null;
 
 function offlineAnswer(text){
   if (/status|farm|up|down|payout|profit|balance|running|component/i.test(text)) return statusText();
@@ -234,15 +252,16 @@ async function respond(text){
   }
   // question -> Claude if available, else rules
   if (sampleNs) {
+    orb && orb.set("thinking");
     const bubble = add("jarvis · claude", "Thinking…");
     try {
       const prompt = `${SYS}\n\nCurrent farm snapshot:\n${statusText()}\n\nQuestion: ${text}`;
       const res = await sampleNs(prompt, { cache:false, onText:({text})=>{ bubble.textContent=text; logEl.scrollTop=logEl.scrollHeight; } });
       bubble.textContent = res.text || bubble.textContent;
-      maybeSpeak(bubble.textContent);
+      orb && orb.set("idle"); maybeSpeak(bubble.textContent);
     } catch(e){
       bubble.textContent = offlineAnswer(text);
-      maybeSpeak(bubble.textContent);
+      orb && orb.set("idle"); maybeSpeak(bubble.textContent);
     }
   } else {
     const reply = offlineAnswer(text);
@@ -251,7 +270,7 @@ async function respond(text){
 }
 
 function maybeSpeak(t){
-  if (speakOn && ttsNs && t) { ttsNs.speak(String(t).slice(0,2000), {voice:"rounded"}).catch(()=>{}); }
+  if (speakOn && ttsNs && t) { ttsNs.speak(String(t).slice(0,2000), {voice:"buttery", rate:0.95}).catch(()=>{}); }
 }
 
 // ---------- the team (delegate a task, watch them plan -> work -> report) ----------
@@ -295,10 +314,10 @@ async function teamFlow(task){
     const r="To brief the team I need the Claude brain connected (the pill up top lights up as brain: claude). Until then I can still answer questions about the farm snapshot.";
     add("jarvis · rules", r); maybeSpeak(r); return;
   }
-  teamBusy=true;
+  teamBusy=true; orb && orb.set("thinking");
   const hintEl=document.getElementById("hint"), oldHint=hintEl.textContent; hintEl.textContent="The team is working on your task…";
   try{
-    add("jarvis", 'On it — briefing the team on "'+task+'". 🎄');
+    const brief='Very good, sir — briefing the team on "'+task+'".'; add("jarvis", brief); maybeSpeak(brief);
     let plan=null;
     try{
       const raw = await sampleNs(
@@ -330,10 +349,10 @@ async function teamFlow(task){
       const w = await sampleNs(
         `${SYS}\n\nThe team just finished work on "${task}". Their reports:\n`+
         results.map(r=>"- "+r.name+": "+r.text).join("\n")+
-        `\nGive ONE warm, brief sentence wrapping up for the channel.`, { cache:false, modelTier:"quick" });
-      const wt = w.text || "Good work, team — all wrapped up. 🎄"; add("jarvis", wt); maybeSpeak(wt);
-    }catch(e){ add("jarvis", "Good work, team — all wrapped up. 🎄"); }
-  } finally { teamBusy=false; document.getElementById("hint").textContent=oldHint; }
+        `\nAs J.A.R.V.I.S., give ONE brief, composed sentence wrapping up for the channel, addressed to "sir".`, { cache:false, modelTier:"quick" });
+      const wt = w.text || "All wrapped up, sir — the team has reported in."; orb && orb.set("idle"); add("jarvis", wt); maybeSpeak(wt);
+    }catch(e){ orb && orb.set("idle"); add("jarvis", "All wrapped up, sir — the team has reported in."); }
+  } finally { teamBusy=false; orb && orb.set("idle"); document.getElementById("hint").textContent=oldHint; }
 }
 
 document.getElementById("form").addEventListener("submit", e=>{
@@ -353,10 +372,15 @@ document.getElementById("team").addEventListener("click", ()=>{
 const useCap = (window.claude && window.claude.use) ? window.claude.use.bind(window.claude) : async()=>null;
 
 useCap("sample").then(ns=>{ if(ns){ sampleNs=ns; brainMode="claude"; brainPill();
-  document.getElementById("hint").textContent="Claude brain connected. Ask anything about the farm."; }});
+  document.getElementById("hint").textContent="J.A.R.V.I.S. online, sir. Ask about the farm, or tap 👥 to brief the team. Tap 🔈 to mute."; }});
 
-useCap("tts").then(ns=>{ if(ns){ ttsNs=ns; const b=document.getElementById("speak"); b.style.display="";
-  b.onclick=()=>{ speakOn=!speakOn; b.classList.toggle("live",speakOn); if(!speakOn) ns.stop&&ns.stop(); }; }});
+useCap("tts").then(ns=>{ if(!ns) return; ttsNs=ns;
+  const b=document.getElementById("speak"); b.style.display=""; b.title="Mute J.A.R.V.I.S.";
+  b.textContent = speakOn ? "🔈" : "🔇"; b.classList.toggle("live", speakOn);
+  b.onclick=()=>{ speakOn=!speakOn; b.classList.toggle("live",speakOn); b.textContent=speakOn?"🔈":"🔇";
+    if(!speakOn){ try{ ns.stop&&ns.stop(); }catch(e){} orb&&orb.set("idle"); } };
+  ns.onState && ns.onState(({state})=>{ if(orb) orb.set(state==="speaking" ? "speaking" : "idle"); });
+});
 
 useCap("dictation").then(ns=>{
   if(!ns) return;
@@ -378,6 +402,56 @@ useCap("dictation").then(ns=>{
     try { await ns.start(); } catch(e){ /* not_granted: keep typing */ }
   };
 });
+
+// ---------- J.A.R.V.I.S. orb (arc-reactor visual; reacts to thinking / speaking) ----------
+(function(){
+  const cv=document.getElementById("orb"); if(!cv) return; const g=cv.getContext("2d");
+  const W=cv.width, H=cv.height, cx=W/2, cy=H/2, R=Math.min(W,H)*0.30;
+  const C1="#58e0ff";
+  let state="idle", lvl=0.35, t=0;
+  const target=()=> state==="speaking"?1 : state==="thinking"?0.72 : 0.35;
+  const parts=[]; for(let i=0;i<46;i++) parts.push({a:Math.random()*6.28, r:R*(1.05+Math.random()*0.5), s:0.002+Math.random()*0.01, z:Math.random()});
+  function ring(rad,start,len,w,alpha,rot){
+    g.beginPath(); g.arc(cx,cy,rad,rot+start,rot+start+len); g.lineWidth=w;
+    g.strokeStyle="rgba(88,224,255,"+Math.max(0,alpha)+")"; g.shadowBlur=14; g.shadowColor=C1; g.stroke(); g.shadowBlur=0;
+  }
+  function frame(){
+    t+=0.016; lvl += (target()-lvl)*0.08;
+    const flick = state==="thinking" ? (0.82+0.18*Math.sin(t*22)) : 1;
+    const pulse = state==="speaking" ? (1+0.12*Math.sin(t*10)+0.06*Math.sin(t*17)) : (1+0.04*Math.sin(t*1.6));
+    g.clearRect(0,0,W,H);
+    let og=g.createRadialGradient(cx,cy,R*0.2,cx,cy,R*2.1);
+    og.addColorStop(0,"rgba(42,168,255,"+(0.22*lvl)+")"); og.addColorStop(1,"rgba(42,168,255,0)");
+    g.fillStyle=og; g.fillRect(0,0,W,H);
+    for(const p of parts){ p.a+=p.s*(1+lvl); const px=cx+Math.cos(p.a)*p.r, py=cy+Math.sin(p.a)*p.r*0.42+Math.sin(t+p.a)*2;
+      g.beginPath(); g.arc(px,py,1.3+p.z*1.4,0,6.28); g.fillStyle="rgba(150,235,255,"+(0.22+0.5*p.z*lvl)+")"; g.fill(); }
+    const spd = state==="thinking"?2.2 : state==="speaking"?1.3 : 0.5, rot=t*spd;
+    ring(R*1.28, 0.2, 2.1, 2, 0.5*flick*lvl+0.15, rot);
+    ring(R*1.28, 3.5, 1.4, 2, 0.4*flick*lvl+0.12, rot);
+    ring(R*1.12, 1-rot*0.6, 2.6, 3, 0.55*flick*lvl+0.2, 0);
+    ring(R*0.95, rot*1.4, 1.1, 4, 0.6*lvl+0.2, 0);
+    g.save(); g.translate(cx,cy); g.rotate(-rot*0.3);
+    for(let i=0;i<40;i++){ const an=i/40*6.28, r0=R*1.4, r1=R*(1.46+(i%5===0?0.05:0));
+      g.beginPath(); g.moveTo(Math.cos(an)*r0,Math.sin(an)*r0); g.lineTo(Math.cos(an)*r1,Math.sin(an)*r1);
+      g.strokeStyle="rgba(88,224,255,"+(0.1+0.25*lvl)+")"; g.lineWidth=i%5===0?2:1; g.stroke(); }
+    g.restore();
+    const cr=R*0.62*pulse;
+    let cg=g.createRadialGradient(cx,cy,0,cx,cy,cr);
+    cg.addColorStop(0,"rgba(255,255,255,"+(0.9*flick)+")");
+    cg.addColorStop(0.25,"rgba(170,240,255,"+(0.85*lvl+0.1)+")");
+    cg.addColorStop(0.6,"rgba(42,168,255,"+(0.5*lvl+0.08)+")");
+    cg.addColorStop(1,"rgba(20,80,160,0)");
+    g.fillStyle=cg; g.beginPath(); g.arc(cx,cy,cr,0,6.28); g.fill();
+    g.beginPath(); g.arc(cx,cy,R*0.1*pulse,0,6.28); g.fillStyle="rgba(255,255,255,"+(0.7+0.3*lvl)+")";
+    g.shadowBlur=20; g.shadowColor=C1; g.fill(); g.shadowBlur=0;
+    requestAnimationFrame(frame);
+  }
+  frame();
+  orb = { set(s){ state=s; const el=document.getElementById("orbstate");
+      if(el){ el.className=s; el.textContent = s==="speaking"?"speaking" : s==="thinking"?"thinking" : "standing by"; } }, el:cv };
+  cv.addEventListener("click",()=>{ const mic=document.getElementById("mic");
+    if(mic && mic.style.display!=="none") mic.click(); else document.getElementById("text").focus(); });
+})();
 </script>
 </body>
 </html>
