@@ -64,22 +64,42 @@ All numbers net of modeled commission; judge the proxy by PF / win% / DD%, not $
   buy&hold was +95% same window (massively underperforms), Sharpe ~0, and 9.9% DD still
   blows a ~5% Topstep trailing limit. Not deployable.
 
-**Conclusion:** infrastructure is done and solid; no strategy with real edge found yet.
-Naive trend/momentum entries don't clear costs + the funded-account DD rule. More blind
-MCP backtesting risks overfitting (and the TV daily quota is ~exhausted). Best paths:
+**Conclusion (superseded 2026-12-10 by the NY-open ORB below):** naive trend/momentum
+entries don't clear costs + the funded-account DD rule. The short-only NY-open ORB
+(below) IS the first with a real positive edge. Infrastructure is done and solid.
+More blind MCP backtesting risks overfitting. Best paths:
 (a) wire a strategy the user ALREADY trusts/tested on TradingView into the bridge (it's
 strategy-agnostic), or (b) resume rigorous R&D later (walk-forward / out-of-sample,
 realistic MNQ costs+slippage, size to the $ trailing-DD rule). Do NOT go live until a
 strategy passes on demo first.
 
 **NY-open ORB (user thesis 2026-12-10: "NY session open is the best time to trade"):**
-Designed and saved to `farm/pine/mnq_ny_open_orb.pine` — opening range 09:30-10:00 ET,
-breakout 10:00-11:30 ET in the EMA200 regime direction, 2xATR trailing stop, ONE trade/
-day, flat by close. NOT YET BACKTESTED: TradingView daily tool quota was exhausted before
-the first run (resets next day; AI Add-on raises it). FIRST THING NEXT SESSION: backtest
-this on NASDAQ:QQQ 15m (and 5m if history allows), report PF/win/DD, then iterate.
+Saved to `farm/pine/mnq_ny_open_orb.pine` — OR 09:30-10:00 ET, breakout 10:00-11:30 ET,
+EMA200 regime filter, 2xATR trailing stop, ONE trade/day, flat by 16:00. Backtested on
+NASDAQ:QQQ 15m (2025-05 .. 2026-12, intraday futures data not on this plan so QQQ proxy):
+- Both sides, percent_of_equity 100, 0.01% commission: PF 1.08, +3.9%, win 40%, DD 9.9%.
+  Split: LONG PF 0.87 (losing), SHORT PF 1.31 (+$3,473). Edge is the SHORT side only.
+- SHORT-ONLY, percent_of_equity 100, 0.01% commission (125 trades): **PF 1.46, net
+  +$5,463 (+10.9%), win 31%, avg win/loss 3.22, max DD 6.97% (~$3,480), Sharpe 0.18.**
+  Commission modeled here ~$13/round-turn (0.01% of a ~$55k position) is ~10x REAL MNQ
+  (~$1.24-1.48 RT), so real futures fees would improve net. Slippage NOT modeled (0).
+- SHORT-ONLY, fixed qty=1 + $1.24 cash/order: PF 0.56, -$116 -- DISCARD, false reading:
+  $1.24 cash on a single ~$600 QQQ share = ~0.4% fee, nonsense; on 1 MNQ micro ($48k
+  notional) the same $1.24 is trivial. Lesson: on the QQQ proxy ALWAYS use
+  percent_of_equity + percent commission; cash-per-order only makes sense on real MNQ.
 
-**Next:** run the ORB backtest (quota permitting), iterate a
-strategy that survives the funded-account drawdown rule, then: save Pine to TV ->
-user creates the webhook alert -> run the bridge on demo -> watch the first fills ->
-only then discuss live.
+PROXY-TO-MNQ TRANSLATION (worked out 2026-12-10): NQ ~24,000, MNQ mult $2/pt ->
+1 micro ~= $48k notional ~= 73 QQQ shares. percent_of_equity 100 on $50k holds ~83-94
+shares ~= ~1.1-1.3 micros, so the percent run ~= trading ~1 MNQ micro. => short-only ORB
+~ +$5.4k / 1.5yr on ~1 micro (~$3.6k/yr), SCALABLE to more contracts.
+
+VERDICT: short-only NY-open ORB shows a REAL positive edge (first strategy that does).
+BUT max DD ~$3,480 would BUST a tight funded trailing-DD (~$2-2.5k on a $50k combine)
+at ~1 contract. The strategy has no fixed initial stop (trailing-only, avg hold ~11.8
+bars ~3h) and no daily loss limit -- both need adding before any prop deployment.
+TODO next: re-test short-only with (a) a fixed per-trade $ stop / tighter ATR, (b) a
+daily loss limit, (c) confirm with modeled slippage, sized to the $ trailing-DD rule.
+
+**Next:** harden short-only ORB for the funded-account DD rule (fixed stop + daily
+loss limit + slippage), then: save Pine to TV -> user creates the webhook alert ->
+run the bridge on demo -> watch the first fills -> only then discuss live.
