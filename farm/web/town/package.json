@@ -1,0 +1,18 @@
+{
+  "name": "agent-town",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Christmas Agent Town - 3D low-poly town for the Prop Farm agents (built off the Agent Office)",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "test": "node build.mjs && node test/agents.cjs /tmp/town-shots/agents && node test/workflow.cjs /tmp/town-shots/wf && node test/ui.cjs /tmp/town-shots/ui"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

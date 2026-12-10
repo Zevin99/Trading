@@ -4,6 +4,7 @@ Routes:
   GET  /                 landing page (web/home.html)
   GET  /console          voice console (web/console.html)
   GET  /office           3D Agent Office, live farm data (web/office.html)
+  GET  /town             Christmas Agent Town (3D island), live farm data (web/town.html)
   GET  /chart            live equity curves (web/chart.html)
   GET  /api/equity       logged equity time series (real points only)
   GET  /api/status       farm status JSON (real data only)
@@ -67,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
             self._file("console.html", "text/html; charset=utf-8")
         elif self.path.rstrip("/") == "/office":
             self._file("office.html", "text/html; charset=utf-8")
+        elif self.path.rstrip("/") == "/town":
+            self._file("town.html", "text/html; charset=utf-8")
         elif self.path.rstrip("/") == "/chart":
             self._file("chart.html", "text/html; charset=utf-8")
         elif self.path == "/api/equity":

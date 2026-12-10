@@ -51,3 +51,7 @@ Thumbs.db
 # Browser profiles (Vest CDP, etc.)
 vest_profile/
 vest_chrome/
+
+# agent-town build deps
+farm/web/town/node_modules/
+farm/web/town/dist/

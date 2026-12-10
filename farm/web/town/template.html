@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Agent Town — The Prop Farm</title>
+<meta name="claude:search" content="Christmas Agent Town is an interactive 3D low-poly winter diorama where six AI agents (Jarvis, Sam, Max, Mia, Iris, Rudy) live and work: a floating snow island with a frozen pond, snowy pines, candy-cane lamps, six buildings (North Pole HQ, Archive Library, Code Foundry, Wrapping Studio, Cocoa Café, Sleigh Dispatch Tower), GPU snowfall, day / golden hour / cozy night lighting, A* walking agents with footprints, a 'Run Holiday Workflow' pipeline demo ending in a sleigh launch and fireworks, camera presets, follow-agent and sleigh-ride modes, and a command-center HUD with an Agent Inspector.">
+<meta name="description" content="Christmas Agent Town: a floating low-poly winter island where your AI agents commute, work, collaborate and ship gifts on Santa's pipeline. Procedural Three.js, no external assets.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+<style>
+:root{--ink:#eef1fb;--dim:#9aa0bf;--pan:rgba(20,18,34,.72);--pan2:rgba(28,25,46,.82);--bd:rgba(255,255,255,.12);
+  --ac:#8b5cf6;--gold:#f5b301;--green:#3ecf8e;--blue:#60a5fa;--pink:#ec4899;--red:#ff4d6d;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:#0b0a16;color:var(--ink);overflow:hidden;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#stage:active{cursor:grabbing}
+body.nogl #stage{display:none}
+.nogl-msg{display:none;position:fixed;inset:0;place-items:center;text-align:center;padding:30px;font:600 18px Fraunces,Georgia,serif;color:#fff}
+body.nogl .nogl-msg{display:grid}
+/* ── nameplates + speech bubbles (DOM overlay, positioned each frame) ── */
+#labels{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.tag{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:5px;transform-origin:50% 100%;will-change:transform}
+.tag.off{display:none}
+.np{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap;padding:3px 10px 3px 8px;border-radius:999px;
+  background:rgba(14,12,26,.82);border:1px solid var(--bd);border-left:3px solid var(--c);backdrop-filter:blur(5px);box-shadow:0 4px 14px rgba(0,0,0,.45);font-size:11px}
+.np i{width:8px;height:8px;border-radius:50%;background:#cfe3ff;flex:none;transition:background .3s,box-shadow .3s}
+.np b{font-weight:700}.np span{color:var(--dim);font-size:10px}
+.tag.working .np i{background:#34d399;box-shadow:0 0 9px #34d399}
+.tag.collab .np i{background:#fbbf24;box-shadow:0 0 9px #ff4d6d;animation:pulse .8s infinite}
+.tag.thinking .np i{background:#7aa2ff;box-shadow:0 0 9px #7aa2ff}
+@keyframes pulse{50%{transform:scale(1.5)}}
+.bub{display:none;position:relative;max-width:196px;padding:7px 11px;border-radius:13px;font-size:11.5px;line-height:1.35;color:#fff;text-align:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.34);
+  backdrop-filter:blur(9px) saturate(1.3);-webkit-backdrop-filter:blur(9px) saturate(1.3);box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.4);text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.bub.on{display:block;animation:pop .25s ease-out}
+.bub:after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;margin-left:-5px;transform:rotate(45deg);
+  background:rgba(255,255,255,.14);border-right:1px solid rgba(255,255,255,.34);border-bottom:1px solid rgba(255,255,255,.34);backdrop-filter:blur(9px)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.9)}}
+.bub.dots{padding:7px 12px}.bub.dots u{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#fff;animation:dot 1.1s infinite}
+.bub.dots u:nth-child(2){animation-delay:.18s}.bub.dots u:nth-child(3){animation-delay:.36s}
+@keyframes dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+/* caption */
+#cap{position:fixed;top:16px;left:340px;right:332px;text-align:center;z-index:4;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,.65)}
+#cap h2{margin:0;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:clamp(18px,2.3vw,30px);color:#fff}
+#cap .s{margin-top:2px;font-size:12px;color:#e6ebff}
+/* panels */
+.panel{position:fixed;z-index:5;background:var(--pan);border:1px solid var(--bd);border-radius:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 18px 50px rgba(0,0,0,.45)}
+#left{left:14px;top:14px;bottom:14px;width:316px;padding:14px;overflow:auto}
+#right{right:14px;top:56px;bottom:14px;width:312px;padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+body.clean #left,body.clean #right,body.clean #dock,body.clean .panel{display:none!important}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#ef4444,#16a34a);display:grid;place-items:center;font-weight:800;color:#fff;font-size:16px;box-shadow:0 4px 14px rgba(239,68,68,.45)}
+.brand h1{font:600 16px/1 Fraunces,Georgia,serif;margin:0}.brand .s{font-size:11px;color:var(--dim)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{font-size:11px;padding:5px 11px;border-radius:999px;border:1px solid var(--bd);background:rgba(255,255,255,.04);color:var(--dim);text-decoration:none}
+.tab.on{background:var(--ac);border-color:transparent;color:#fff}.tab.on2{color:#cbb8ff;border-color:rgba(139,92,246,.5)}
+.conn{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--green);margin-bottom:12px}
+.conn .d{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+.conn.halt{color:var(--red)}.conn.halt .d{background:var(--red);box-shadow:0 0 8px var(--red)}
+#demo-tag{margin-left:auto;font-size:9px;letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(245,179,1,.5);color:var(--gold);border-radius:999px;padding:1px 7px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:9px 11px}
+.stat .k{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.stat .v{font:600 23px/1.1 Fraunces,Georgia,serif;margin-top:3px}
+.sec{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:14px 0 8px}
+.proj{background:rgba(255,255,255,.04);border:1px solid var(--bd);border-radius:12px;padding:11px}
+.proj .t{font-weight:600;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px}.proj .t .p{color:var(--ac)}
+.bar{height:7px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ef4444,#f5b301,#3ecf8e);transition:width .6s}
+.newt{display:flex;gap:8px;margin-top:8px}
+.newt input{flex:1;min-width:0;background:rgba(0,0,0,.3);border:1px solid var(--bd);border-radius:10px;color:var(--ink);padding:9px 11px;font:inherit}
+.newt input::placeholder{color:#6f7599}
+.btn{background:var(--ac);border:0;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px/1 system-ui;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:default}.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--bd)}
+.btn.wf{width:100%;margin-top:10px;background:linear-gradient(135deg,#dc2626,#16a34a);box-shadow:0 6px 18px rgba(220,38,38,.3)}
+.btn.sm{padding:6px 10px;font-size:11px}
+#stopwf{width:100%;margin-top:6px}
+#steps{margin-top:10px}
+.stp{display:flex;gap:10px;align-items:flex-start;padding:5px 0;opacity:.5;transition:opacity .3s}
+.stp i{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 10px system-ui;font-style:normal;background:rgba(255,255,255,.1);border:1px solid var(--bd)}
+.stp b{font-weight:600;font-size:12px;display:block}.stp span{font-size:10.5px;color:var(--dim)}
+.stp.on{opacity:1}.stp.on i{background:var(--gold);color:#1a1405;border-color:transparent;animation:pulse 1s infinite}.stp.done{opacity:.85}.stp.done i{background:var(--green);color:#052;border-color:transparent}
+.ag{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;border-radius:8px}
+.ag:hover{background:rgba(255,255,255,.04)}.ag.sel{background:rgba(255,255,255,.07)}.ag:last-child{border-bottom:0}
+.av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;color:#10101a;font-size:12px}
+.ag .nm{font-weight:600}.ag .rl{color:var(--dim);font-weight:400}
+.ag .sub{font-size:10.5px;color:var(--dim);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:168px}
+.badge{margin-left:auto;font-size:10px;padding:3px 9px;border-radius:999px;border:1px solid var(--bd);color:var(--dim);flex:none;white-space:nowrap}
+.badge.work{color:var(--green);border-color:rgba(62,207,142,.5);background:rgba(62,207,142,.1)}
+.badge.think{color:#9ec0ff;border-color:rgba(96,165,250,.5);background:rgba(96,165,250,.1)}
+.badge.collab{color:#ffd166;border-color:rgba(255,77,109,.55);background:rgba(255,77,109,.12)}
+.tl .row{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:12px}
+.tl .dot{width:9px;height:9px;border-radius:50%;flex:none;background:#5a5f80}.tl .dot.done{background:var(--green)}.tl .dot.go{background:var(--gold)}
+.tl .row.done span{color:var(--dim);text-decoration:line-through}
+/* right column cards */
+.card{background:rgba(255,255,255,.035);border:1px solid var(--bd);border-radius:12px;flex:none}
+.card>.ch{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;cursor:pointer;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);user-select:none}
+.card>.ch:after{content:"▾";font-size:11px}.card.closed>.ch:after{content:"▸"}
+.card>.cb{padding:2px 12px 12px}.card.closed>.cb{display:none}
+.row2{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.lab{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:10px 0 4px}
+.chip{font:600 11px system-ui;padding:6px 10px;border-radius:999px;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip:hover{background:rgba(255,255,255,.1)}.chip.on{background:var(--ac);border-color:transparent;color:#fff}
+.chip i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px}
+.chip.s-working.on{background:#16a34a}.chip.s-collab.on{background:#d97706}.chip.s-thinking.on{background:#3b6fe0}.chip.s-idle.on{background:#64748b}
+input[type=range]{width:100%;accent-color:#ef4444;margin:2px 0}
+.tg{display:flex;align-items:center;gap:8px;font-size:11.5px;margin:5px 0;color:#d5d9ee}.tg input{accent-color:#16a34a}
+.big{display:flex;align-items:baseline;gap:10px}.big b{font:600 34px/1 Fraunces,Georgia,serif;color:var(--green)}.big span{font-size:10.5px;color:var(--dim)}
+.insh{display:flex;gap:10px;align-items:center;margin:4px 0 8px}.insh .av{width:38px;height:38px;font-size:15px}
+.insh .nm{font:600 15px Fraunces,Georgia,serif}.insh .rl{font-size:10.5px;color:var(--dim);line-height:1.3}
+.kv{display:grid;grid-template-columns:62px 1fr;gap:3px 8px;font-size:11.5px;margin:6px 0}.kv span:nth-child(odd){color:var(--dim)}
+select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--bd);border-radius:9px;color:var(--ink);padding:7px 9px;font:inherit;font-size:12px}
+.sel2{display:flex;gap:6px}.sel2 select{flex:1}
+#ilog{height:150px;overflow:auto;background:#07060f;border:1px solid rgba(62,207,142,.25);border-radius:9px;padding:7px 8px;font:10.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin-top:6px}
+#ilog .ln{display:flex;gap:7px;color:#7de2b0}#ilog time{color:#4e6f62;flex:none}#ilog .ln span{word-break:break-word}
+#ilog .ln.wf{color:#ffd166}#ilog .ln.collab{color:#ff8fb0}#ilog .ln.info{color:#9aa7c8}
+.msg{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}.msg:last-child{border-bottom:0}
+.msg .h{display:flex;justify-content:space-between;gap:8px;font-size:11px}.msg .au{font-weight:700}.msg .tm{color:#6f7599}.msg .bx{margin-top:2px;font-size:12px}
+#feed{max-height:210px;overflow:auto}
+/* top-right controls + dock */
+#ctl{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:8px}#ctl .btn{padding:7px 12px;font-size:12px}
+#mob{display:none}
+#dock{position:fixed;left:342px;right:338px;bottom:14px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;pointer-events:none}
+#dock>*{pointer-events:auto}
+#dock .grp{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;padding:7px;border-radius:14px;background:var(--pan);border:1px solid var(--bd);backdrop-filter:blur(10px)}
+.chip.spec{background:linear-gradient(135deg,rgba(239,68,68,.3),rgba(22,163,74,.3))}.chip.spec.on{background:linear-gradient(135deg,#dc2626,#16a34a)}
+#cap-cam{font-size:10.5px;color:var(--dim);padding:0 6px}
+@media(max-width:860px){
+  #left{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:38vh}
+  #right{display:none;left:8px;right:8px;top:52px;bottom:auto;width:auto;max-height:52vh}body.showright #right{display:flex}
+  #cap{left:12px;right:200px;top:14px;text-align:left}#cap h2{font-size:16px;line-height:1.1}#cap .s{display:none}
+  #right{z-index:8}body.showright #dock{display:none}
+  #dock{left:8px;right:8px;bottom:calc(38vh + 14px)}#mob{display:inline-block}
+}
+a{color:inherit}
+</style></head><body>
+<canvas id="stage"></canvas>
+<div class="nogl-msg"><div>This page needs WebGL to draw the town.<br><small style="font:12px system-ui;color:#9aa0bf">Try a recent Chrome, Firefox, Safari or Edge with hardware acceleration on.</small></div></div>
+<div id="labels"></div>
+
+<div id="cap"><h2>Christmas Agent Town</h2><div class="s" id="capsub">Click an agent to inspect · drag to orbit</div></div>
+<div id="ctl"><button class="btn ghost" id="mob">Controls</button><button class="btn ghost" id="hide">Hide panels</button></div>
+
+<!-- LEFT: command center -->
+<aside class="panel" id="left">
+  <div class="brand"><div class="logo">★</div><div><h1>Agent Town</h1><div class="s" id="brandsub">the Prop Farm night shift</div></div></div>
+  <div class="tabs"><span class="tab on">Command Center</span><a class="tab on2" id="lfarm" href="#">Prop Farm ↗</a><a class="tab on2" href="https://claude.ai/artifact/9YqXXTgzXWJwLqFK398oJC">Agent Office ↗</a></div>
+  <div class="conn" id="conn"><span class="d"></span><span id="conntext">connecting…</span><span id="demo-tag">demo</span></div>
+  <div class="grid2">
+    <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/6</div></div>
+    <div class="stat"><div class="k">Ongoing tasks</div><div class="v" id="s-ongoing" style="color:var(--gold)">0</div></div>
+    <div class="stat"><div class="k">Completed</div><div class="v" id="s-done" style="color:var(--blue)">0</div></div>
+    <div class="stat"><div class="k">Project progress</div><div class="v" id="s-prog" style="color:var(--ac)">0%</div></div>
+  </div>
+  <div class="proj">
+    <div class="t"><span id="p-name">—</span><span class="p" id="p-pct">0%</span></div>
+    <div class="bar"><i id="p-bar"></i></div>
+    <div class="newt"><input id="task" placeholder='Give the team a task…'><button class="btn" id="start">Start</button></div>
+    <button class="btn wf" id="runwf">Run Holiday Workflow</button><button class="btn ghost" id="stopwf" style="display:none">Cancel pipeline</button>
+    <div id="steps"></div>
+  </div>
+  <div class="sec">Agent activity</div><div id="agents"></div>
+  <div class="sec">Task timeline</div><div class="tl" id="timeline"></div>
+</aside>
+
+<!-- RIGHT: town controls · inspector · feed -->
+<aside class="panel" id="right">
+  <div class="card" id="c-town"><div class="ch">Town controls</div><div class="cb">
+    <div class="big"><b id="cnt-active">0</b><span>active tasks<br><em id="cnt-sub" style="font-style:normal"></em></span></div>
+    <div class="lab">Lighting</div>
+    <div class="row2"><button class="chip" data-light="day">Day</button><button class="chip" data-light="golden">Golden Hour</button><button class="chip" data-light="night">Cozy Night</button></div>
+    <div class="lab">Weather</div>
+    <div class="row2"><button class="chip" data-snow="clear">Clear</button><button class="chip" data-snow="flurries">Light Flurries</button><button class="chip" data-snow="blizzard">Blizzard</button></div>
+    <div class="lab">Snow intensity</div><input type="range" id="snowK" min="0" max="100" value="30">
+    <div class="lab">Wind</div><input type="range" id="windK" min="0" max="200" value="100">
+    <div class="lab">Simulation speed</div>
+    <div class="row2"><button class="chip" data-speed="1">1×</button><button class="chip" data-speed="2">2×</button><button class="chip" data-speed="5">5×</button></div>
+    <label class="tg"><input type="checkbox" id="tgBloom" checked>Glow (bloom)</label>
+    <label class="tg"><input type="checkbox" id="tgSteps" checked>Footprints in the snow</label>
+    <label class="tg"><input type="checkbox" id="tgRoof" checked>See inside the focused building</label>
+    <label class="tg"><input type="checkbox" id="tgAuto" checked>Director camera during the workflow</label>
+    <label class="tg"><input type="checkbox" id="tgDrift" checked>Demo behaviour (agents change state on their own)</label>
+  </div></div>
+
+  <div class="card" id="c-insp"><div class="ch">Agent inspector</div><div class="cb">
+    <div class="row2" id="ichips"></div>
+    <div class="insh"><div class="av" id="i-av"></div><div><div class="nm" id="i-name"></div><div class="rl" id="i-role"></div></div><span class="badge" id="i-state"></span></div>
+    <div class="kv"><span>Task</span><span id="i-task"></span><span>Location</span><span id="i-loc"></span></div>
+    <div class="lab">Trigger state</div>
+    <div class="row2" id="i-states"><button class="chip s-working" data-state="working">Working</button><button class="chip s-collab" data-state="collab">Collaborating</button><button class="chip s-thinking" data-state="thinking">Thinking</button><button class="chip s-idle" data-state="idle">Idle</button></div>
+    <div class="lab">Send to</div>
+    <div class="sel2"><select id="loc"></select><button class="btn sm" id="loc-go">Go</button><button class="btn sm ghost" id="i-follow">Follow</button></div>
+    <div class="lab">Event log</div><div id="ilog"></div>
+  </div></div>
+
+  <div class="card" id="c-feed"><div class="ch"><span>Agent communication</span><span id="inchan" style="margin-left:auto;margin-right:8px">6 in channel</span></div><div class="cb"><div id="feed"></div></div></div>
+</aside>
+
+<!-- camera dock -->
+<div id="dock">
+  <div class="grp" id="dock-presets"></div>
+  <div class="grp"><button class="chip spec" id="cam-follow">Follow Agent</button><button class="chip spec" id="cam-sleigh">Sleigh Ride</button><span id="cap-cam"></span></div>
+</div>
+
+<script>/*__BUNDLE__*/</script>
+</body></html>
