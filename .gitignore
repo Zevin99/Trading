@@ -11,6 +11,10 @@ anthropic_key.txt
 .env
 *.key
 *_selectors.json
+# Tradovate credential bundle + cached access tokens (secrets)
+**/tradovate_creds.json
+!**/tradovate_creds.sample.json
+**/runtime/tradovate_token.json
 
 # Runtime state the servers write (keep the *.sample / seed files)
 jarvis/run/*.log

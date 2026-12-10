@@ -1,0 +1,9 @@
+{
+  "_comment": "Copy this to tradovate_creds.json (gitignored) on YOUR machine and fill it in. Never paste these values in chat or commit them. Point the bot at it with TRADOVATE_CREDS_FILE=/abs/path/to/tradovate_creds.json. What Tradovate/NinjaTrader calls an 'API Key' is this whole bundle.",
+  "name": "your-tradovate-username",
+  "password": "your-tradovate-password",
+  "appId": "JarvisFarm",
+  "appVersion": "1.0",
+  "cid": "your-api-key-cid",
+  "sec": "your-api-key-secret"
+}
