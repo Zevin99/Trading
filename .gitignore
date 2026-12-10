@@ -55,3 +55,6 @@ vest_chrome/
 # agent-town build deps
 farm/web/town/node_modules/
 farm/web/town/dist/
+
+# day-trader-skill runtime output (plan/orders/alerts/config live here)
+trader/
