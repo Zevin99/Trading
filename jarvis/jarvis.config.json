@@ -48,7 +48,8 @@
       "kind": "bot",
       "cwd": "crypto-perps-bot",
       "cmd": ["python", "mfp_bot.py", "paper", "--loop"],
-      "halt_file": "crypto-perps-bot/runtime/TRADING_HALTED"
+      "halt_file": "crypto-perps-bot/runtime/TRADING_HALTED",
+      "state_file": "crypto-perps-bot/state/mfp_live.json"
     }
   },
   "groups": {

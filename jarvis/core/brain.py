@@ -53,7 +53,7 @@ def status_text(cfg, summ=None):
 
 def offline_answer(cfg, text, summ):
     """Deterministic, knowledgeable answer when there is no Claude key."""
-    return knowledge.smart_answer(text, status_text(cfg, summ))
+    return knowledge.smart_answer(cfg, text, status_text(cfg, summ))
 
 
 def ask(cfg, text):
@@ -80,7 +80,7 @@ def ask(cfg, text):
     # 3) questions -> Claude (rich farm brief as context) if a key exists, else smart rules
     if agent.key_present():
         try:
-            reply = agent.ask(text, context=knowledge.farm_brief(status_text(cfg, summ)),
+            reply = agent.ask(text, context=knowledge.farm_brief(cfg, status_text(cfg, summ)),
                               system=JARVIS_SYSTEM)
             mode = "claude"
         except Exception as exc:

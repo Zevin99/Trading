@@ -5,6 +5,8 @@ gives the CLAUDE brain real expertise about THIS farm. Every fact here is honest
 sourced from the farm's own backtests/research (docs/memory/). Jarvis ANSWERS; it never
 acts — control stays in control.py.
 """
+import json
+import os
 
 COMPONENTS = {
     "executor": "Topstep/prop futures executor + 3D farm + Foreman (:8790).",
@@ -71,9 +73,76 @@ DEPLOY = (
 )
 
 
-def farm_brief(status_text):
-    """Rich context string for the Claude brain: live status + curated farm knowledge."""
-    out = ["== LIVE STATUS ==", status_text, "", "== COMPONENTS =="]
+def _read_json(path):
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def live_risk(cfg):
+    """Live per-account risk numbers read from farm state. Honest: omit what's unknown."""
+    acc = {}
+    crypto = cfg.components.get("crypto") if getattr(cfg, "components", None) else None
+    state_dir = None
+    if crypto and getattr(crypto, "state_file", None):
+        state_dir = os.path.dirname(crypto.state_file)
+    elif crypto and getattr(crypto, "cwd", None):
+        state_dir = os.path.join(crypto.cwd, "state")
+    live = _read_json(os.path.join(state_dir, "mfp_live.json")) if state_dir else None
+    if live and isinstance(live.get("risk"), dict):
+        r = live["risk"]
+        e, df = r.get("equity"), r.get("daily_floor")
+        fl, tl = r.get("floor_level"), r.get("target_level")
+        acc["perps"] = {
+            "status": live.get("status"), "equity": e, "pnl": r.get("pnl"),
+            "day_pnl": r.get("day_pnl"), "updated": live.get("updated"),
+            "room_to_daily_stop": round(e - df, 2) if e is not None and df is not None else None,
+            "room_to_floor": round(e - fl, 2) if e is not None and fl is not None else None,
+            "room_to_target": round(tl - e, 2) if e is not None and tl is not None else None,
+        }
+    elif live:
+        acc["perps"] = {"status": live.get("status"), "note": "running; no risk block yet"}
+    fplan = _read_json(os.path.join(getattr(cfg, "farm_root", "."), "farm", "state", "tradovate_plan.json"))
+    if fplan:
+        acc["futures"] = {"status": fplan.get("status"), "note": "plan preview only (no live equity feed yet)"}
+    return acc
+
+
+def live_risk_text(cfg):
+    """Human-readable live risk with distances to each limit. Never invents numbers."""
+    acc = live_risk(cfg)
+    lines = ["Live account risk (real numbers from farm state):"]
+    p = acc.get("perps")
+    if p and "room_to_daily_stop" in p and p.get("equity") is not None:
+        lines.append(
+            f"- Perps (MFP) [{p['status']}]: equity ${p['equity']:,.0f}, P&L {p['pnl']:+.0f}, "
+            f"today {p['day_pnl']:+.0f}. Room to the 2.5% daily stop ${p['room_to_daily_stop']:,.0f}; "
+            f"to the 5% floor ${p['room_to_floor']:,.0f}; to the +10% target ${p['room_to_target']:,.0f} "
+            f"(as of {p.get('updated')}).")
+    elif p:
+        lines.append(f"- Perps (MFP) [{p.get('status')}]: {p.get('note')}")
+    else:
+        lines.append("- Perps (MFP): not running / no state yet — start it with "
+                     "`python mfp_bot.py paper` (or via the farm).")
+    f = acc.get("futures")
+    if f:
+        st = f.get("status")
+        note = (f"[{st}] " if st else "") + (f.get("note") or "") + ". "
+    else:
+        note = "no live account connected yet (demo not running). "
+    lines.append(f"- Futures (MFFU 25K): {note}"
+                 "Rules: $600 daily pause, $1,000 EOD trailing DD, +$1,500 target (see farm/DEPLOY_MFFU25K.md).")
+    return "\n".join(lines)
+
+
+def farm_brief(cfg, status_text):
+    """Rich context string for the Claude brain: live status + live risk + curated knowledge."""
+    out = ["== LIVE STATUS ==", status_text, "", "== LIVE ACCOUNT RISK ==",
+           live_risk_text(cfg), "", "== COMPONENTS =="]
     out += [f"- {k}: {v}" for k, v in COMPONENTS.items()]
     out += ["", "== FUNDED ACCOUNTS =="] + [f"- {v}" for v in ACCOUNTS.values()]
     out += ["", "== STRATEGIES (honest, backtested) =="]
@@ -103,12 +172,12 @@ def _strategies():
     return "\n".join(lines)
 
 
-def _risk(status_text):
-    return (f"Risk & drawdown:\n• {ACCOUNTS['mffu25k']}\n\n• {ACCOUNTS['mfp']}\n\n{SAFETY}\n\n"
-            f"{status_text}")
+def _risk(cfg, status_text):
+    return (f"{live_risk_text(cfg)}\n\nRules:\n• {ACCOUNTS['mffu25k']}\n\n"
+            f"• {ACCOUNTS['mfp']}\n\n{SAFETY}")
 
 
-def smart_answer(text, status_text):
+def smart_answer(cfg, text, status_text):
     """Deterministic intent router — the offline brain. Returns a plain-text answer."""
     low = (text or "").lower()
 
@@ -129,8 +198,10 @@ def smart_answer(text, status_text):
         return _strategies()
 
     if has("risk", "drawdown", "draw down", "safe", "floor", "daily loss", "limit",
-           "blow", "rules", "target", "trailing"):
-        return _risk(status_text)
+           "blow", "rules", "target", "trailing", "how close", "how much room", "room left",
+           "left today", "near my", "where am i", "my pnl", "my p&l", "daily limit",
+           "how am i doing", "close to"):
+        return _risk(cfg, status_text)
 
     if has("deploy", "go live", "how do i", "set up", "setup", "webhook", "bridge",
            "start trading", "run it live"):
