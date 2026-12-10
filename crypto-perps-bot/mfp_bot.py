@@ -24,7 +24,7 @@ Endpoints (per the notes):
 Markets BTC/ETH, long/flat/short on a daily trend vote.
 
 Usage:
-  python mfp_bot.py paper [--loop] [--interval 120] [--equity 25000] [--reset]  # SAFE
+  python mfp_bot.py paper [--loop] [--interval 120] [--equity 25000] [--offline] [--reset]  # SAFE sim
   python mfp_bot.py plan  [--markets BTC,ETH] [--equity 25000]
   python mfp_bot.py selftest
   python mfp_bot.py run --live --i-understand          # needs an MFP key (see below)
@@ -162,7 +162,7 @@ class MFPClient:
         return self._call("POST", "/orders", body)
 
 
-def build_plan(markets, equity, cfg=None):
+def build_plan(markets, equity, cfg=None, allow_network=True):
     cfg = cfg or DEFAULT_RISK
     floor = equity * (1 - cfg["floor_pct"])          # static floor
     daily_stop = equity * cfg["daily_pct"]           # daily stop budget
@@ -170,7 +170,7 @@ def build_plan(markets, equity, cfg=None):
     legs = []
     per = equity * cfg.get("gross_pct", 0.12) / max(1, len(markets))   # low vol per the EV notes
     for m in markets:
-        closes, src = F.daily_closes(m)
+        closes, src = F.daily_closes(m, allow_network=allow_network)
         vote = F.trend_vote(closes, 50)
         legs.append({"market": m, "vote": vote,
                      "side": "long" if vote > 0 else "short" if vote < 0 else "flat",
@@ -235,6 +235,67 @@ def flatten_run(client, sess):
     return out
 
 
+# ----------------------------------------------------------------- paper simulator
+PAPER_FILE = "mfp_paper.json"
+PAPER_FEE = 0.0003  # 3 bps per side on traded notional
+
+
+def fresh_paper(start_equity):
+    return {"start_equity": float(start_equity), "realized": 0.0, "positions": {},
+            "last_px": {}, "fills": 0, "price_source": None, "created": F.now_iso()}
+
+
+def load_paper(start_equity):
+    p = F.read_state(PAPER_FILE)
+    if not isinstance(p, dict) or "start_equity" not in p:
+        p = fresh_paper(start_equity)
+    p.setdefault("positions", {})
+    p.setdefault("last_px", {})
+    return p
+
+
+def paper_equity(paper):
+    """(equity, unrealized) marking open positions at the last seen price."""
+    unreal = 0.0
+    for m, pos in paper["positions"].items():
+        px = paper["last_px"].get(m, pos["entry_px"])
+        unreal += pos["notional"] * (px / pos["entry_px"] - 1.0)
+    return paper["start_equity"] + paper["realized"] + unreal, unreal
+
+
+def paper_mark(paper, markets, allow_network=True):
+    """Refresh last_px for every market we hold or might trade."""
+    for m in sorted(set(list(markets) + list(paper["positions"].keys()))):
+        px, src = F.spot_price(m, last=paper["last_px"].get(m), allow_network=allow_network)
+        paper["last_px"][m] = px
+        paper["price_source"] = src
+
+
+def paper_target(paper, market, target_notional, price):
+    """Move a position toward target signed notional; realize the old leg, book commission."""
+    pos = paper["positions"].get(market)
+    cur = pos["notional"] if pos else 0.0
+    if abs(target_notional - cur) < 1e-9:
+        return
+    if pos:  # realize the existing leg at the mark before re-entering
+        paper["realized"] += pos["notional"] * (price / pos["entry_px"] - 1.0)
+    paper["realized"] -= abs(target_notional - cur) * PAPER_FEE
+    paper["fills"] += 1
+    if abs(target_notional) < 1e-9:
+        paper["positions"].pop(market, None)
+    else:
+        paper["positions"][market] = {"notional": round(target_notional, 2), "entry_px": price}
+
+
+def paper_flatten(paper):
+    """Realize and close every open position at the last mark."""
+    for m, pos in list(paper["positions"].items()):
+        px = paper["last_px"].get(m, pos["entry_px"])
+        paper["realized"] += pos["notional"] * (px / pos["entry_px"] - 1.0)
+        paper["fills"] += 1
+    paper["positions"] = {}
+
+
 def cmd_plan(argv):
     cfg = risk_config(argv)
     markets = F.arg_val(argv, "--markets", "BTC,ETH").upper().split(",")
@@ -264,6 +325,25 @@ def cmd_selftest(argv):
         ("floor beats daily at deep loss", evaluate_risk(23000.0, sess, cfg)["action"] == "floor_halt"),
         ("extract_equity reads nested", _extract_equity({"data": {"balance": "123.5"}}) == 123.5),
     ]
+    # paper simulator math (deterministic: prices injected, no network)
+    pp = fresh_paper(25000.0)
+    pp["last_px"]["BTC"] = 100.0
+    paper_target(pp, "BTC", 1000.0, 100.0)                 # long $1000 @100
+    pp["last_px"]["BTC"] = 110.0                            # +10% move
+    eq, unreal = paper_equity(pp)
+    checks.append(("paper long marks +10% -> +100 unreal", abs(unreal - 100.0) < 1e-6))
+    checks.append(("paper equity = start + unreal - fee",
+                   abs(eq - (25000.0 + 100.0 - 1000.0 * PAPER_FEE)) < 1e-6))
+    paper_flatten(pp)                                       # realize the +100
+    eq2, unreal2 = paper_equity(pp)
+    checks.append(("paper flatten realizes, no open pos",
+                   not pp["positions"] and abs(unreal2) < 1e-9 and abs(eq2 - eq) < 1e-6))
+    ps = fresh_paper(1000.0)
+    ps["last_px"]["ETH"] = 50.0
+    paper_target(ps, "ETH", -500.0, 50.0)                  # short $500 @50
+    ps["last_px"]["ETH"] = 45.0                             # -10% move -> short profits
+    _, us = paper_equity(ps)
+    checks.append(("paper short profits when price falls", abs(us - 50.0) < 1e-6))
     ok = sum(c[1] for c in checks)
     for name, good in checks:
         print(f"  [{'PASS' if good else 'FAIL'}] {name}")
@@ -272,36 +352,62 @@ def cmd_selftest(argv):
 
 
 def cmd_paper(argv):
-    """Safe farm mode: compute the plan + risk gate and publish mfp_live.json; place NOTHING."""
+    """SAFE paper simulator: holds positions, marks them to live (or synthetic) spot each
+    tick, moves a simulated equity, and enforces the same risk gates as live. Places NOTHING.
+
+    --equity seeds the starting balance; --offline forces synthetic prices (no network);
+    --reset clears the sim and the session anchors. The moving equity is logged to the
+    chart (mfp_equity.jsonl) and gated by the floor / daily-stop / target rules."""
     cfg = risk_config(argv)
     markets = F.arg_val(argv, "--markets", "BTC,ETH").upper().split(",")
-    equity = F.arg_val(argv, "--equity", 25000.0, float)
+    start_equity = F.arg_val(argv, "--equity", 25000.0, float)
     interval = F.arg_val(argv, "--interval", 120, int)
     loop = "--loop" in argv
+    allow_net = "--offline" not in argv
     if "--reset" in argv:
-        save_session({})  # cleared; load_session re-seeds from equity
+        save_session({})
+        F.write_state(PAPER_FILE, fresh_paper(start_equity))
     while True:
-        if F.halted():
-            F.write_state("mfp_live.json", {"status": "halted", "note": "kill switch present", "updated": F.now_iso()})
-            print(f"[{F.now_iso()}] HALTED — paper loop idle.")
+        paper = load_paper(start_equity)
+        if F.halted():                              # kill switch: flatten the sim, idle
+            paper_flatten(paper)
+            F.write_state(PAPER_FILE, paper)
+            F.write_state("mfp_live.json", {"status": "halted", "note": "kill switch present",
+                                            "updated": F.now_iso()})
+            print(f"[{F.now_iso()}] HALTED — paper sim flat and idle.")
         else:
+            paper_mark(paper, markets, allow_network=allow_net)
+            equity, _ = paper_equity(paper)
             sess = load_session(equity)
             risk = evaluate_risk(equity, sess, cfg)
-            plan = build_plan(markets, equity, cfg)
+            plan = build_plan(markets, start_equity, cfg, allow_network=allow_net)   # size off the starting budget
             status = "paper" if risk["action"] == "trade" else risk["action"]
-            if risk["action"] != "trade":           # gate tripped -> show the account flat
+            if risk["action"] == "trade":
+                for leg in plan["legs"]:
+                    paper_target(paper, leg["market"], leg["target_notional"],
+                                 paper["last_px"][leg["market"]])
+            else:                                   # gate tripped -> flatten, show flat
+                paper_flatten(paper)
                 for leg in plan["legs"]:
                     leg["side"] = "flat"
                     leg["target_notional"] = 0.0
+            equity, unreal = paper_equity(paper)    # re-mark after fills
+            risk = evaluate_risk(equity, sess, cfg)
             save_session(sess)
+            F.write_state(PAPER_FILE, paper)
+            book = {"positions": paper["positions"], "unrealized": round(unreal, 2),
+                    "realized": round(paper["realized"], 2), "fills": paper["fills"],
+                    "price_source": paper["price_source"]}
             F.write_state("mfp_live.json", {"status": status, "updated": F.now_iso(),
-                                            "risk": risk, **plan})
+                                            "risk": risk, "paper": book, **plan})
             F.append_history("mfp_equity.jsonl", {"t": F.now_iso(), "equity": risk["equity"],
                                                   "pnl": risk["pnl"], "day_pnl": risk["day_pnl"],
                                                   "status": status})
             legs = " ".join(f"{l['market']}:{l['side']}" for l in plan["legs"])
-            print(f"[{F.now_iso()}] {status} {legs} equity={equity:.0f} "
-                  f"pnl={risk['pnl']:+.0f} day={risk['day_pnl']:+.0f}")
+            print(f"[{F.now_iso()}] {status} {legs} equity={equity:.2f} "
+                  f"pnl={risk['pnl']:+.2f} day={risk['day_pnl']:+.2f} "
+                  f"(real {paper['realized']:+.2f} / unreal {unreal:+.2f}, "
+                  f"{paper['price_source']})")
         if not loop or F.halted():
             break
         time.sleep(interval)

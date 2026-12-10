@@ -130,6 +130,35 @@ def daily_closes(symbol, n=400, allow_network=True):
     return _synth_daily(symbol, n), "synthetic"
 
 
+_COINBASE_TICKER = "https://api.exchange.coinbase.com/products/{pid}/ticker"
+_PID_MAP = {"BTC": "BTC-USD", "ETH": "ETH-USD", "SOL": "SOL-USD", "DOGE": "DOGE-USD",
+            "LTC": "LTC-USD", "BCH": "BCH-USD", "LINK": "LINK-USD", "ADA": "ADA-USD"}
+_START_PX = {"BTC": 95000, "ETH": 3300, "SOL": 180, "DOGE": 0.33,
+             "LTC": 95, "BCH": 480, "LINK": 22, "ADA": 0.9}
+
+
+def spot_price(symbol, last=None, allow_network=True, timeout=2.0):
+    """Return (price, source). The live ticker if reachable, otherwise a small synthetic
+    random walk from `last` (or a seed price) so paper sims keep moving while offline.
+    source is 'coinbase' or 'synthetic' — always tagged, never silently faked."""
+    sym = symbol.upper()
+    if allow_network:
+        try:
+            pid = _PID_MAP.get(sym, f"{sym}-USD")
+            req = urllib.request.Request(_COINBASE_TICKER.format(pid=pid),
+                                         headers={"User-Agent": "farmlib/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                d = json.loads(resp.read().decode("utf-8"))
+            p = float(d.get("price"))
+            if p > 0:
+                return round(p, 6), "coinbase"
+        except Exception:
+            pass
+    base = float(last) if last else float(_START_PX.get(sym, 100.0))
+    px = max(1e-6, base * math.exp(random.gauss(0.0, 0.01)))
+    return round(px, 6), "synthetic"
+
+
 # ---------------------------------------------------------------- signals
 def ema(series, span):
     if not series:
