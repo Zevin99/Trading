@@ -1,0 +1,5 @@
+{
+  "_comment": "Copy to mfp_creds.json (gitignored) on YOUR machine and fill in. Never paste these in chat or commit them. Point the bot at it with FP_CREDS_FILE=/abs/path/to/mfp_creds.json. A fp_test_ key uses the My Funded Perpetuals sandbox; fp_live_ uses live.",
+  "api_key": "fp_test_your_key_here",
+  "account_id": "your-account-id-or-null"
+}

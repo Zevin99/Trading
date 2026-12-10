@@ -44,10 +44,10 @@
       "state_file": "farm/state/farm_feed.json"
     },
     "crypto": {
-      "label": "Crypto perps paper bot",
+      "label": "My Funded Perpetuals bot (paper)",
       "kind": "bot",
       "cwd": "crypto-perps-bot",
-      "cmd": ["python", "perps_bot.py", "paper", "--loop"],
+      "cmd": ["python", "mfp_bot.py", "paper", "--loop"],
       "halt_file": "crypto-perps-bot/runtime/TRADING_HALTED"
     }
   },

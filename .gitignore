@@ -15,6 +15,9 @@ anthropic_key.txt
 **/tradovate_creds.json
 !**/tradovate_creds.sample.json
 **/runtime/tradovate_token.json
+# My Funded Perpetuals API key (secret)
+**/mfp_creds.json
+!**/mfp_creds.sample.json
 
 # Runtime state the servers write (keep the *.sample / seed files)
 jarvis/run/*.log

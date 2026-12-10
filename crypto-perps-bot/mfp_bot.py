@@ -14,10 +14,15 @@ Risk guards (Elite plan): 5% STATIC floor (flatten+halt), 2.5% daily stop (insid
 +10% target. Markets BTC/ETH, long/flat/short on a daily trend vote.
 
 Usage:
+  python mfp_bot.py paper [--loop] [--interval 120]    # SAFE: no key, writes mfp_live.json
   python mfp_bot.py plan [--markets BTC,ETH] [--equity 25000]
   python mfp_bot.py selftest
-  python mfp_bot.py run --live --i-understand          # needs FP_API_KEY
-Env: FP_API_KEY (fp_live_… / fp_test_…), FP_ACCOUNT_ID
+  python mfp_bot.py run --live --i-understand          # needs an MFP key (see below)
+
+Credentials (NEVER in chat or git) come from the LOCAL environment only:
+  FP_CREDS_FILE  path to a gitignored JSON {"api_key":"fp_test_…","account_id":"…"}
+  or env vars    FP_API_KEY (fp_live_… / fp_test_…), FP_ACCOUNT_ID
+A fp_test_ key routes to the sandbox host; fp_live_ to the live host.
 """
 import json
 import os
@@ -33,6 +38,19 @@ def _base(key):
     if key.startswith("fp_test_"):
         return "https://sandbox.myfundedperpetuals.com/v1"
     return "https://developers.myfundedperpetuals.com/v1"
+
+
+def load_key():
+    """Return (api_key, account_id) from a local gitignored file or env. Never logged."""
+    path = os.environ.get("FP_CREDS_FILE")
+    if path and os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                c = json.load(fh)
+            return (str(c.get("api_key", "")).strip(), c.get("account_id"))
+        except Exception:
+            pass
+    return (os.environ.get("FP_API_KEY", "").strip(), os.environ.get("FP_ACCOUNT_ID"))
 
 
 class MFPClient:
@@ -97,7 +115,8 @@ def cmd_selftest(argv):
         ("floor is 95% of equity", abs(plan["static_floor"] - 23750.0) < 1e-6),
         ("target is 10%", abs(plan["target_usd"] - 2500.0) < 1e-6),
         ("votes in {-1,0,1}", all(l["vote"] in (-1, 0, 1) for l in plan["legs"])),
-        ("base url by key prefix", _base("fp_test_x").startswith("https://sandbox")),
+        ("sandbox base by test prefix", _base("fp_test_x").startswith("https://sandbox")),
+        ("live base by live prefix", _base("fp_live_x").startswith("https://developers")),
     ]
     ok = sum(c[1] for c in checks)
     for name, good in checks:
@@ -106,20 +125,42 @@ def cmd_selftest(argv):
     return 0 if ok == len(checks) else 1
 
 
+def cmd_paper(argv):
+    """Safe farm mode: compute the plan and publish mfp_live.json; place NOTHING."""
+    import time
+    markets = F.arg_val(argv, "--markets", "BTC,ETH").upper().split(",")
+    equity = F.arg_val(argv, "--equity", 25000.0, float)
+    interval = F.arg_val(argv, "--interval", 120, int)
+    loop = "--loop" in argv
+    while True:
+        if F.halted():
+            F.write_state("mfp_live.json", {"status": "halted", "note": "kill switch present", "updated": F.now_iso()})
+            print(f"[{F.now_iso()}] HALTED — paper loop idle.")
+        else:
+            plan = build_plan(markets, equity)
+            F.write_state("mfp_live.json", {"status": "paper", "updated": F.now_iso(), **plan})
+            legs = " ".join(f"{l['market']}:{l['side']}" for l in plan["legs"])
+            print(f"[{F.now_iso()}] paper {legs} equity={equity:.0f}")
+        if not loop or F.halted():
+            break
+        time.sleep(interval)
+    return 0
+
+
 def cmd_run(argv):
     if not F.live_confirmed(argv):
         print("refused: run/live needs BOTH --live and --i-understand. Nothing sent.")
         return 2
-    key = os.environ.get("FP_API_KEY", "").strip()
+    key, account_id = load_key()
     if not key:
-        print("refused: FP_API_KEY not set. Nothing sent.")
+        print("refused: no MFP API key (set FP_API_KEY or FP_CREDS_FILE). Nothing sent.")
         return 2
     markets = F.arg_val(argv, "--markets", "BTC,ETH").upper().split(",")
     equity = F.arg_val(argv, "--equity", 25000.0, float)
     if F.halted():
         print("HALTED (runtime/TRADING_HALTED present) — refusing to trade.")
         return 2
-    client = MFPClient(key, os.environ.get("FP_ACCOUNT_ID"))
+    client = MFPClient(key, account_id)
     plan = build_plan(markets, equity)
     results = []
     for leg in plan["legs"]:
@@ -135,9 +176,9 @@ def cmd_run(argv):
 
 
 def main(argv):
-    cmd = argv[0] if argv else "plan"
-    return {"plan": cmd_plan, "selftest": cmd_selftest, "run": cmd_run}.get(
-        cmd, lambda a: print(__doc__))(argv[1:] if cmd in ("plan", "selftest", "run") else argv)
+    cmd = argv[0] if argv else "paper"
+    handlers = {"paper": cmd_paper, "plan": cmd_plan, "selftest": cmd_selftest, "run": cmd_run}
+    return handlers.get(cmd, lambda a: print(__doc__))(argv[1:] if cmd in handlers else argv)
 
 
 if __name__ == "__main__":
