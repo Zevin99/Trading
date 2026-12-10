@@ -130,3 +130,42 @@ tradingview.com (MCP can't, needs their 2FA) -> run `farm/tradovate_webhook.py` 
 Tradovate DEMO -> paper-trade live for a few weeks, watch real fills -> only then discuss
 live sizing to the $ trailing-DD rule. Alternatives: (a) user enables CME intraday data
 so we can backtest/walk-forward MNQ properly; (b) wire a strategy the user already trusts.
+
+=== 2026-12-10 cont'd: "find an insanely good strategy" + "EOD prop firm payout in a month" ===
+
+RSI-2 MEAN REVERSION (Connors) -- THE robust edge, found + validated:
+Long only; buy when close > SMA200 (uptrend) AND RSI(2) < 10 (oversold dip); exit when
+close > SMA5 or RSI bounce, max-hold 10 bars. Canonical params, NOT tuned. Daily bars.
+- AMEX:SPY 1993-2026 (33yr, 264 trades): PF 2.41, win 75.8%, maxDD 17.1%, +340%.
+- NASDAQ:QQQ 1999-2026 (27yr, 214 trades): PF 2.07, win 70.0%, maxDD 20.9%, +210%.
+- QQQ OUT-OF-SAMPLE 2016-2026 only (92 trades): PF 2.07, win 66%, maxDD 11.2%, +54%.
+=> Genuinely robust across 2 instruments, 3 decades, and a held-out recent window.
+Rationale: short-term panic dips inside a long uptrend snap back. REAL edge.
+Saved to farm/pine/rsi2_meanrev_daily.pine.
+CAVEATS: trades only ~8x/yr (in cash ~90% of time); raw return trails buy&hold; no hard
+stop so tail risk = buying a dip that becomes a crash (largest SPY loss ~$19k). Strength
+is risk-adjusted QUALITY + high win rate, not raw return. Leverage (futures) on this edge
+is the honest way to raise return -- NOT curve-fitting.
+
+THE EOD-PROP CONFLICT (key strategic finding): RSI-2 HOLDS 4-5 DAYS THROUGH THE CLOSE, so
+it is DISQUALIFIED by any prop rule requiring flat-by-EOD / no overnight (near-universal
+for funded futures). Tried to port it intraday to satisfy EOD:
+- INTRADAY RSI-2 MR, QQQ 15m, flat-by-EOD, 542 trades: PF 0.88, win 59%, Sharpe -0.42,
+  -8.9%. LOSING. Structural, not fixable: intraday reversions are too small to beat
+  cost + stop asymmetry (avg win $102 < avg loss $168). MR needs multi-day holds.
+=> Saved nothing; dead end by design.
+
+HONEST SYNTHESIS for EOD-prop + 1-month payout:
+- Robust edges (RSI-2) REQUIRE overnight -> incompatible with EOD-flat prop.
+- Intraday/flat-by-EOD edges found are WEAK/STREAKY: short-only NY-open ORB PF 1.46
+  (best, but 31% win = losing streaks threaten trailing-DD), ICT short PF 1.1-1.33,
+  intraday MR losing. None is safe to bet a funded account + fee on under a 1-month clock.
+- A 1-month prop payout is a VARIANCE bet, not a backtest deliverable. Do not fake it.
+- ORB does ONE trade/day -> daily loss is naturally capped at one stop (prop-friendly on
+  the DAILY limit); streakiness hits the TRAILING DD instead. Sizing to hit ~$3k target
+  in ~20 trades forces ~3-4 micros, which pushes one stop toward the daily limit = tight.
+- Least-bad EOD-prop path: harden short-only ORB (fixed stop + daily-loss-limit gate),
+  tiny size, demo-first, accept it is probabilistic. Safer alt if OWN capital (not prop):
+  deploy RSI-2 overnight edge (farm/pine/rsi2_meanrev_daily.pine) -- far more robust.
+- Data wall persists: MNQ intraday AND (as of this run) MNQ daily both returned 0 bars;
+  QQQ/SPY proxies only. No slippage modeled -> real intraday results will be WORSE.
