@@ -1,0 +1,27 @@
+{
+  "symbol": "MNQ=F",
+  "data_symbol": "NQ=F",
+  "point_value": 2.0,
+  "tick": 0.25,
+  "tick_value": 0.5,
+  "or_minutes": 15,
+  "session": "RTH",
+  "account": {
+    "name": "Topstep 50K combine",
+    "size": 50000,
+    "profit_target": 3000,
+    "trailing_drawdown": 2000,
+    "state_file": "farm/state/tradovate.json"
+  },
+  "max_loss_per_trade_usd": 200,
+  "max_contracts": 5,
+  "max_daily_loss_usd": 600,
+  "max_trades_per_day": 3,
+  "min_reward_risk": 1.0,
+  "no_entries_before": "09:45",
+  "no_entries_after": "15:30",
+  "flat_by": "15:55",
+  "paper": true,
+  "route": "Topstep / Tradovate (manual — this tool never places an order)",
+  "halt_file": "runtime/TRADING_HALTED"
+}

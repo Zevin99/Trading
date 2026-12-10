@@ -22,3 +22,28 @@ python3 .claude/skills/trader-scanner/scan.py orb --at 10:15
 - Keys/emails live in env vars or the gitignored `trader/config.json`, never committed.
 
 Upstream tests (offline, 315): clone the upstream repo and run `python3 -m unittest discover -s tests`.
+
+## MNQ-only day trading
+
+Per the trading focus, day trading is narrowed to **MNQ** (Micro E-mini
+Nasdaq-100 futures, CME; $2.00/point, 0.25 tick). The equity scanner/budget/
+risk/broker skills don't fit a futures contract, so a dedicated module wraps the
+parts that do:
+
+- `.claude/skills/mnq-daytrade/` — `mnq.py` (`signal`/`plan`/`odds`/`size`/`run`),
+  `mnq.config.json` (copy into `trader/`), `SKILL.md`, `test_mnq.py`.
+- Reuses `trader-entry` + `trader-exit` for the signal/plan and the
+  `trader-timemachine` engine for the odds; adds MNQ contract sizing + Topstep
+  risk (trailing drawdown, daily-loss stop) aligned with the farm's 50K combine.
+- Data: `MNQ=F` (or `NQ=F`, cleaner) from Yahoo; 09:30 ET RTH opening range.
+- Paper by default, honours `runtime/TRADING_HALTED`, never places an order —
+  futures route through Topstep/Tradovate by hand.
+
+```bash
+python3 .claude/skills/mnq-daytrade/mnq.py run                 # during RTH: signal->plan->odds->size
+python3 .claude/skills/mnq-daytrade/mnq.py run --plan-ahead --entry N --or-high N --or-low N
+python3 .claude/skills/mnq-daytrade/test_mnq.py               # 9 offline tests
+```
+
+Network: the market-data hosts live on the personal `trading-data` cloud
+environment (Yahoo, Nasdaq, SEC, House Clerk, Stooq, NYSE), not the Default.
