@@ -169,3 +169,30 @@ HONEST SYNTHESIS for EOD-prop + 1-month payout:
   deploy RSI-2 overnight edge (farm/pine/rsi2_meanrev_daily.pine) -- far more robust.
 - Data wall persists: MNQ intraday AND (as of this run) MNQ daily both returned 0 bars;
   QQQ/SPY proxies only. No slippage modeled -> real intraday results will be WORSE.
+
+=== 2026-12-10 cont'd: target account = MyFundedFutures (MFFU) BUILDER 25K ===
+Verified rules (web, Dec 2026 — confirm on help.myfundedfutures.com before buying):
+- Account $25k; eval profit target $1,500; MAX LOSS $1,000 END-OF-DAY TRAILING (moves only
+  at close, locks once +$100); min 1 trading day; daily loss $600 SOFT PAUSE (official page;
+  a "Legacy No DLL" variant has none); no consistency rule on Builder; funded after 5th sim
+  payout, 80/20, daily payouts. Cost ~$105/mo.
+- FLAT BY 4:10pm ET REQUIRED (auto-liquidation at 16:10; no holding through the daily close;
+  half-day holidays have NO auto-close -> flatten manually). => intraday only. RSI-2 OUT.
+Design implication: forgiving = EOD drawdown (intraday swings don't count) + $600 soft pause
++ modest ~$75/day target. TIGHT = the $1,000 trailing DD.
+Hardened ORB attempt (short, ONE/day, FIXED 1xATR stop + 2xATR target, flat 15:55, QQQ 15m,
+104 trades): PF 0.93, -$360, win 28%, DD 5.9%. LOSING. Fixed stop+target KILLS the edge --
+the ORB short only works via the TRAILING stop that lets rare winners run (avg win/loss 3.2),
+which makes equity LUMPY.
+DECISIVE DD-FIT MATH: the working ORB-short-trailing had max DD ~$3,480 at ~1.2 micro-equiv
+=> ~$2,900 per 1 MNQ micro. The MFFU 25k limit is $1,000. Even at the MINIMUM size (1 micro)
+the edge's natural drawdown is ~3x the limit -> it CANNOT be sized to fit the 25k trailing DD.
+HONEST VERDICT: no intraday, flat-by-close edge found today fits the MFFU Builder 25k $1,000
+trailing DD at a pass-in-a-month confidence. Lumpy edge (ORB) busts the DD at min size;
+smooth variants (fixed-stop ORB, intraday MR) lose. Constructive options for the user:
+(1) bigger Builder (100k ~$3,000 DD) fits the ORB short at 1 micro far better;
+(2) use the ORB alerts as a DISCRETIONARY assist, not full auto, with tight manual risk;
+(3) paper-trade the trailing ORB short on Tradovate DEMO first (free) before spending the
+$105 eval; (4) accept a 1-month payout is unlikely and build for the longer run.
+Do NOT burn more proxy backtests reshaping the ORB -- that is curve-fitting; the edge/DD
+mismatch is structural.
