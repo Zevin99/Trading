@@ -296,6 +296,9 @@ def cmd_paper(argv):
             save_session(sess)
             F.write_state("mfp_live.json", {"status": status, "updated": F.now_iso(),
                                             "risk": risk, **plan})
+            F.append_history("mfp_equity.jsonl", {"t": F.now_iso(), "equity": risk["equity"],
+                                                  "pnl": risk["pnl"], "day_pnl": risk["day_pnl"],
+                                                  "status": status})
             legs = " ".join(f"{l['market']}:{l['side']}" for l in plan["legs"])
             print(f"[{F.now_iso()}] {status} {legs} equity={equity:.0f} "
                   f"pnl={risk['pnl']:+.0f} day={risk['day_pnl']:+.0f}")

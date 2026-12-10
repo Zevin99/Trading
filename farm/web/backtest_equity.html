@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest equity curves — honest</title>
+<style>
+ :root{--bg:#0b0f14;--panel:#131a22;--line:#223042;--ink:#e6edf3;--dim:#8aa0b4;--accent:#4aa3ff;--warn:#f5a623;}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+ .wrap{max-width:960px;margin:0 auto;padding:22px}
+ h1{font-size:19px;margin:0 0 4px}
+ .sub{color:var(--dim);font-size:13px;margin-bottom:16px}
+ .banner{background:#1a1205;border:1px solid var(--warn);border-radius:10px;padding:11px 14px;margin:0 0 16px;font-size:13px;color:#ffd48a}
+ .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+ .tab{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:13px}
+ .tab.on{border-color:var(--accent);color:#fff}
+ .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+ canvas{width:100%;height:360px;display:block}
+ .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--dim)}
+ .legend span{display:inline-flex;align-items:center;gap:6px}
+ .dot{width:10px;height:3px;border-radius:2px;display:inline-block}
+ table{width:100%;border-collapse:collapse;font-size:13px}
+ td,th{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+ th{color:var(--dim);font-weight:600}
+ .warn{color:#ffd48a;font-size:13px;margin-top:10px;padding:10px 12px;background:#1a1205;border-radius:8px;border:1px solid #3a2c0a}
+ .foot{color:var(--dim);font-size:12px;margin-top:18px}
+ label.norm{color:var(--dim);font-size:12px;display:inline-flex;gap:6px;align-items:center;cursor:pointer;margin-left:auto}
+ .tabs{align-items:center}
+</style></head><body><div class="wrap">
+<h1>Backtest equity curves</h1>
+<div class="sub">Reconstructed from the real TradingView trade logs — run 2026-12-10. Every point is an actual closed-trade row from the log.</div>
+<div class="banner"><b>Read this first.</b> These are <b>backtests on proxies</b>, not live results and not real MNQ. The farm's live P&amp;L is still $0 (0 trades). The one curve that clears MFFU's flat-by-close rule (the ORB short) has a natural drawdown bigger than the 25K account's $1,000 limit. Treat these as research, not a promise.</div>
+<div class="tabs" id="tabs"></div>
+<div class="card">
+ <canvas id="c"></canvas>
+ <div class="legend" id="legend"></div>
+</div>
+<div class="card">
+ <table id="stats"></table>
+ <div class="warn" id="warn"></div>
+</div>
+<div class="foot">Backtests use percent-of-equity sizing with 0.01% commission on the dates shown. RSI-2 curves are sampled from the returned trade log (earliest years summarized at the start point). Past performance is not indicative of future results.</div>
+</div>
+<script>
+const DATA = {"orb": {"label": "ORB short \u2014 QQQ 15m (intraday proxy)", "init": 25000, "color": "#4aa3ff", "pts": [[1749824100, -5.4], [1750428000, -76], [1755612900, 83], [1755698400, 4], [1756994400, -174], [1758896100, -299], [1762441200, -304], [1762962300, -626], [1763479800, -659], [1763654400, 181], [1763738100, -92], [1765985400, 184], [1767366000, 256], [1768575600, 252], [1769094000, 141], [1770130800, 385], [1770910200, 447], [1771860600, 506], [1772550900, 226], [1773412200, 484], [1774621800, 608], [1774881000, 917], [1775570400, 788], [1779199200, 592], [1780671600, 1194], [1781013600, 1840], [1781103600, 2033], [1781189100, 1665], [1782741600, 1157], [1783001700, 1474], [1784556000, 1289], [1785506400, 741], [1787148000, 516], [1787320800, 374], [1788185700, 239], [1789480800, 266], [1791990000, 428], [1792162800, 707], [1792678500, 891], [1793109600, 669], [1793890800, 1214], [1794841200, 1154], [1795100400, 2111], [1795187700, 3048], [1796396400, 2935], [1796915700, 3256]], "stats": {"PF": "1.55", "Net": "+$3,256 (+13.0%)", "MaxDD": "$1,869 (6.9%)", "Trades": "103", "Win": "38.8%", "Period": "2025-05 \u2192 2026-12"}, "warn": "QQQ proxy (no CME intraday data on this plan). This DD is at full percent-of-equity leverage; at 1 MNQ micro the natural drawdown is ~$2,900 \u2014 LARGER than the MFFU 25K $1,000 limit. No slippage modelled \u2192 real fills will be worse. Flat-by-close, so it fits MFFU on TIMING, not on DD."}, "spy": {"label": "RSI-2 mean reversion \u2014 SPY daily", "init": 50000, "color": "#2ecc71", "pts": [[1311773400, 67002], [1337347800, 65019], [1377178200, 73868], [1403875800, 82417], [1420727400, 78200], [1435843800, 87563], [1472477400, 86903], [1490707800, 90477], [1517581800, 92645], [1538659800, 89290], [1570195800, 90535], [1583159400, 87478], [1604413800, 93773], [1640097000, 117085], [1643380200, 112185], [1683293400, 117118], [1696253400, 118097], [1712323800, 123169], [1723123800, 130077], [1735914600, 142261], [1740753000, 140380], [1763994600, 148783], [1770388200, 160412], [1793802600, 175636], [1795444200, 170223]], "stats": {"PF": "2.41", "Net": "+$170,223 (+340%)", "MaxDD": "$23,500 (17.1%)", "Trades": "264 (1993-2026)", "Win": "75.8%", "Period": "1993 \u2192 2026"}, "warn": "Robust across 33 years, BUT holds 4-5 days OVERNIGHT \u2192 disqualified by MFFU flat-by-close. OWN-ACCOUNT ONLY. Curve shown from 2011 (where the trade log is returned); earlier years rolled into the starting point."}, "qqq": {"label": "RSI-2 mean reversion \u2014 QQQ daily", "init": 50000, "color": "#f5a623", "pts": [[1331217000, 28976], [1337347800, 26981], [1346938200, 32842], [1361975400, 32578], [1374759000, 35019], [1381411800, 37259], [1389105000, 39403], [1396272600, 41532], [1413552600, 43868], [1420727400, 43535], [1429536600, 49823], [1435843800, 51225], [1440595800, 49172], [1452609000, 46890], [1462541400, 43851], [1483540200, 45680], [1509111000, 51804], [1518445800, 50706], [1533216600, 53926], [1539696600, 50767], [1575642600, 51820], [1583159400, 51187], [1614609000, 51455], [1620999000, 55729], [1632403800, 61022], [1641911400, 65236], [1643380200, 60604], [1681392600, 62560], [1698759000, 65839], [1719408600, 72660], [1723123800, 77936], [1736951400, 91921], [1738247400, 94324], [1741185000, 87700], [1760535000, 96106], [1769092200, 99195], [1784640600, 108358], [1792589400, 107729], [1794234600, 105158]], "stats": {"PF": "2.07", "Net": "+$105,158 (+210%)", "MaxDD": "$21,501 (20.9%)", "Trades": "214 (1999-2026)", "Win": "70.1%", "Period": "1999 \u2192 2026"}, "warn": "Same edge as SPY, confirms it is not a single-market fluke. Also holds overnight \u2192 OWN-ACCOUNT ONLY, not MFFU. Curve shown from 2012."}};
+const order = ["orb","spy","qqq"];
+let cur = "orb", normalize = false;
+const cvs = document.getElementById("c"), ctx = cvs.getContext("2d");
+const tabs = document.getElementById("tabs");
+order.forEach(k=>{
+  const b=document.createElement("button"); b.className="tab"+(k===cur?" on":"");
+  b.textContent=DATA[k].label.split(" — ")[0]+" ("+(k==="orb"?"QQQ 15m":k.toUpperCase()+" daily")+")";
+  b.onclick=()=>{cur=k;draw();}; tabs.appendChild(b);
+});
+const nl=document.createElement("label"); nl.className="norm";
+nl.innerHTML='<input type="checkbox" id="nz"> show as % return';
+tabs.appendChild(nl);
+nl.querySelector("#nz").onchange=e=>{normalize=e.target.checked;draw();};
+
+function fmtMoney(v){return (v<0?"-$":"$")+Math.abs(Math.round(v)).toLocaleString();}
+function draw(){
+  document.querySelectorAll(".tab").forEach((t,i)=>t.classList.toggle("on",order[i]===cur));
+  const s=DATA[cur], init=s.init;
+  const pts=s.pts.map(p=>({t:p[0]*1000, v: normalize? (p[1]/init*100) : (init+p[1])}));
+  // canvas sizing w/ DPR
+  const dpr=window.devicePixelRatio||1, W=cvs.clientWidth, H=360;
+  cvs.width=W*dpr; cvs.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const padL=64,padR=16,padT=14,padB=28;
+  const xs=pts.map(p=>p.t), ys=pts.map(p=>p.v);
+  const x0=Math.min(...xs),x1=Math.max(...xs);
+  let y0=Math.min(...ys),y1=Math.max(...ys); const pad=(y1-y0)*0.08||1; y0-=pad;y1+=pad;
+  const X=t=>padL+(t-x0)/(x1-x0)*(W-padL-padR);
+  const Y=v=>padT+(1-(v-y0)/(y1-y0))*(H-padT-padB);
+  // gridlines + y labels
+  ctx.strokeStyle="#223042"; ctx.fillStyle="#8aa0b4"; ctx.font="11px system-ui"; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4,y=Y(v);
+    ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-padR,y);ctx.stroke();
+    ctx.fillText(normalize? (Math.round(v)+"%") : fmtMoney(v), 6, y+3);}
+  // x year labels
+  const yr0=new Date(x0).getFullYear(), yr1=new Date(x1).getFullYear();
+  ctx.textAlign="center";
+  for(let y=yr0;y<=yr1;y++){const t=new Date(y,0,1).getTime(); if(t<x0||t>x1)continue;
+    const x=X(t); if(x>=padL-2&&x<=W-padR){ctx.fillText(y, x, H-8);}}
+  ctx.textAlign="left";
+  // baseline (start equity / 0%)
+  const base = normalize?0:init;
+  if(base>=y0&&base<=y1){ctx.strokeStyle="#3a4a5c";ctx.setLineDash([4,4]);
+    ctx.beginPath();ctx.moveTo(padL,Y(base));ctx.lineTo(W-padR,Y(base));ctx.stroke();ctx.setLineDash([]);}
+  // line
+  ctx.strokeStyle=s.color; ctx.lineWidth=2; ctx.beginPath();
+  pts.forEach((p,i)=>{const x=X(p.t),y=Y(p.v); i?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.stroke();
+  // end dot
+  const last=pts[pts.length-1]; ctx.fillStyle=s.color;
+  ctx.beginPath();ctx.arc(X(last.t),Y(last.v),3.5,0,7);ctx.fill();
+  // legend + stats
+  document.getElementById("legend").innerHTML=
+    '<span><i class="dot" style="background:'+s.color+'"></i>'+s.label+'</span>'+
+    '<span><i class="dot" style="background:#3a4a5c"></i>start = '+fmtMoney(init)+'</span>';
+  const st=s.stats;
+  document.getElementById("stats").innerHTML=
+    "<tr><th>Profit factor</th><th>Net profit</th><th>Max drawdown</th><th>Trades</th><th>Win rate</th><th>Period</th></tr>"+
+    "<tr><td>"+st.PF+"</td><td>"+st.Net+"</td><td>"+st.MaxDD+"</td><td>"+st.Trades+"</td><td>"+st.Win+"</td><td>"+st.Period+"</td></tr>";
+  document.getElementById("warn").textContent="⚠ "+s.warn;
+}
+window.addEventListener("resize",draw); draw();
+</script></body></html>

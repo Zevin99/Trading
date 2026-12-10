@@ -34,6 +34,8 @@ crypto-perps-bot/state/*.json
 !crypto-perps-bot/state/*.sample.json
 farm/state/*.json
 !farm/state/*.sample.json
+# Equity time-series logs (runtime history)
+**/state/*.jsonl
 
 # Market data (large; not shipped)
 data/

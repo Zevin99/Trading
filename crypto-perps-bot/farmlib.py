@@ -46,6 +46,27 @@ def write_state(name, obj):
     return path
 
 
+def append_history(name, point, cap=2000):
+    """Append one JSON point to state/<name> (a .jsonl time series), capped to `cap` lines.
+    Used for equity curves. Best-effort: never raises into the caller's trading loop."""
+    try:
+        ensure_dirs()
+        path = os.path.join(STATE_DIR, name)
+        lines = []
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        lines.append(json.dumps(point))
+        if len(lines) > cap:
+            lines = lines[-cap:]
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        os.replace(tmp, path)
+    except Exception:
+        pass
+
+
 def read_state(name, default=None):
     path = os.path.join(STATE_DIR, name)
     if not os.path.exists(path):

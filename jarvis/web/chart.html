@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis — Live equity</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#131a22;--line:#223042;--ink:#e6edf3;--dim:#8aa0b4;
+        --accent:#4aa3ff;--up:#2ecc71;--down:#e5534b;--warn:#f5a623;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px}
+  h1{font-size:17px;margin:0;letter-spacing:.5px}
+  a{color:var(--accent);text-decoration:none}
+  .wrap{max-width:900px;margin:0 auto;padding:22px;width:100%}
+  .tabs{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+  .tab{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:13px}
+  .tab.on{border-color:var(--accent);color:#fff}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+  canvas{width:100%;height:340px;display:block}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .dot{width:12px;height:3px;border-radius:2px;display:inline-block}
+  .empty{color:var(--dim);text-align:center;padding:60px 20px;font-size:14px}
+  .stat{display:inline-block;margin-right:22px;font-size:13px;color:var(--dim)}
+  .stat b{color:var(--ink);font-size:16px;display:block}
+  .muted{color:var(--dim);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>JARVIS · live equity</h1>
+  <span style="flex:1"></span>
+  <a href="/console">Console →</a>
+  <a href="/">← dashboard</a>
+</header>
+<div class="wrap">
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-k="perps">Perps (MFP)</button>
+    <button class="tab" data-k="futures">Futures (MFFU 25K)</button>
+    <span style="flex:1"></span>
+    <span class="muted" id="updated"></span>
+  </div>
+  <div class="card">
+    <div id="stats"></div>
+    <canvas id="c"></canvas>
+    <div id="empty" class="empty" style="display:none"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="muted">Real logged points only. The account is flat / $0 until a paper, demo or live
+    bot actually runs and logs equity. Limit lines come from the latest risk snapshot.
+    Jarvis answers; it never trades from here.</div>
+</div>
+<script>
+let cur = "perps", DATA = null;
+const cvs = document.getElementById("c"), ctx = cvs.getContext("2d");
+document.querySelectorAll(".tab").forEach(t =>
+  t.onclick = () => { cur = t.dataset.k; paint(); });
+
+function fmt(v){ return (v<0?"-$":"$") + Math.abs(Math.round(v)).toLocaleString(); }
+
+async function load(){
+  try { DATA = await (await fetch("/api/equity")).json(); }
+  catch(e){ DATA = null; }
+  paint();
+}
+
+function paint(){
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.k===cur));
+  const s = DATA && DATA[cur];
+  const pts = (s && s.points) || [];
+  const emptyEl = document.getElementById("empty");
+  const statsEl = document.getElementById("stats");
+  const legEl = document.getElementById("legend");
+  document.getElementById("updated").textContent =
+    s && s.status ? ("status: " + s.status) : "";
+  if (pts.length < 2){
+    cvs.style.display="none"; legEl.innerHTML=""; statsEl.innerHTML="";
+    emptyEl.style.display="block";
+    emptyEl.textContent = pts.length === 0
+      ? "No equity logged yet for " + (s?s.label:cur) + ". Run the bot in paper/demo and this fills in."
+      : "Only one point logged so far — the curve appears once there are at least two.";
+    return;
+  }
+  cvs.style.display="block"; emptyEl.style.display="none";
+  const eq = pts.map(p => p.equity);
+  const last = pts[pts.length-1], first = pts[0];
+  const chg = last.equity - first.equity;
+  statsEl.innerHTML =
+    '<span class="stat">equity<b>'+fmt(last.equity)+'</b></span>'+
+    '<span class="stat">since start<b style="color:'+(chg>=0?'var(--up)':'var(--down)')+'">'+(chg>=0?'+':'')+fmt(chg)+'</b></span>'+
+    '<span class="stat">today<b style="color:'+((last.day_pnl||0)>=0?'var(--up)':'var(--down)')+'">'+((last.day_pnl||0)>=0?'+':'')+fmt(last.day_pnl||0)+'</b></span>'+
+    '<span class="stat">points<b>'+pts.length+'</b></span>';
+
+  const lv = s.levels || {};
+  const refs = [
+    ["start", lv.start_equity, "#3a4a5c"],
+    ["daily stop", lv.daily_floor, "var(--warn)"],
+    ["floor", lv.floor_level, "var(--down)"],
+    ["target", lv.target_level, "var(--up)"],
+  ].filter(r => typeof r[1] === "number");
+
+  const dpr=window.devicePixelRatio||1, W=cvs.clientWidth, H=340;
+  cvs.width=W*dpr; cvs.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const padL=64,padR=14,padT=12,padB=26;
+  let lo=Math.min(...eq), hi=Math.max(...eq);
+  refs.forEach(r=>{ lo=Math.min(lo,r[1]); hi=Math.max(hi,r[1]); });
+  const pad=(hi-lo)*0.08||100; lo-=pad; hi+=pad;
+  const n=pts.length;
+  const X=i=>padL+(i/(n-1))*(W-padL-padR);
+  const Y=v=>padT+(1-(v-lo)/(hi-lo))*(H-padT-padB);
+
+  ctx.strokeStyle="#223042"; ctx.fillStyle="#8aa0b4"; ctx.font="11px system-ui"; ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){ const v=lo+(hi-lo)*i/4, y=Y(v);
+    ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(W-padR,y);ctx.stroke();
+    ctx.fillText(fmt(v),6,y+3); }
+
+  // reference limit lines
+  refs.forEach(r=>{
+    const col = r[2].startsWith("var") ? getComputedStyle(document.documentElement).getPropertyValue(r[2].slice(4,-1)) : r[2];
+    ctx.strokeStyle=col; ctx.setLineDash([5,4]); ctx.beginPath();
+    ctx.moveTo(padL,Y(r[1])); ctx.lineTo(W-padR,Y(r[1])); ctx.stroke(); ctx.setLineDash([]);
+  });
+
+  // equity line
+  ctx.strokeStyle="var(--accent)";
+  ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent");
+  ctx.lineWidth=2; ctx.beginPath();
+  pts.forEach((p,i)=>{ const x=X(i),y=Y(p.equity); i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.stroke();
+  ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--accent");
+  ctx.beginPath(); ctx.arc(X(n-1),Y(last.equity),3.5,0,7); ctx.fill();
+
+  legEl.innerHTML = '<span><i class="dot" style="background:'+
+    getComputedStyle(document.documentElement).getPropertyValue("--accent")+'"></i>equity</span>' +
+    refs.map(r=>'<span><i class="dot" style="background:'+
+      (r[2].startsWith("var")?getComputedStyle(document.documentElement).getPropertyValue(r[2].slice(4,-1)):r[2])+
+      '"></i>'+r[0]+' '+fmt(r[1])+'</span>').join("");
+}
+window.addEventListener("resize", paint);
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

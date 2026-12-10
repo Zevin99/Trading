@@ -200,7 +200,28 @@ def compute_and_write(equity, cfg, env="demo", status=None,
     save_session(sess, session_path)
     risk = evaluate(equity, sess, cfg)
     write_live(build_live(status or env, risk, env=env), live_path)
+    append_history(risk, status or env, os.path.join(os.path.dirname(live_path), "tradovate_equity.jsonl"))
     return risk
+
+
+def append_history(risk, status, path, cap=2000):
+    """Append one equity point to the .jsonl time series. Best-effort; never raises."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lines = []
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as fh:
+                lines = fh.read().splitlines()
+        lines.append(json.dumps({"t": now_iso(), "equity": risk["equity"], "pnl": risk["pnl"],
+                                 "day_pnl": risk["day_pnl"], "status": status}))
+        if len(lines) > cap:
+            lines = lines[-cap:]
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        os.replace(tmp, path)
+    except Exception:
+        pass
 
 
 def poll_once(client, cfg, env="demo", session_path=SESSION_FILE, live_path=LIVE_FILE):
