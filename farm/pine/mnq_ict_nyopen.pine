@@ -1,0 +1,108 @@
+//@version=6
+// ICT NY-Open model: liquidity sweep -> displacement -> FVG -> BOS, trade back toward opposing liquidity.
+// Short setup = classic Judas swing (sweep buy-side liquidity at the open, then reverse down).
+// Emits bridge-ready alert JSON for farm/tradovate_webhook.py. Develop on QQQ proxy; deploy on MNQ.
+strategy("ICT NY-Open Sweep+FVG", overlay=true, initial_capital=50000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.01, process_orders_on_close=true, calc_on_every_tick=false)
+
+// ---- inputs ----
+atrL     = input.int(14,   "ATR length")
+dispMult = input.float(1.5,"Displacement x ATR")
+rTarget  = input.float(2.0,"Reward R (0 = opposing liquidity)")
+slBuf    = input.float(0.1,"Stop buffer x ATR")
+useFVG   = input.bool(true,"Require FVG imbalance")
+allowLong  = input.bool(false,"Allow longs")   // longs never produced a profitable NY-open setup in testing
+allowShort = input.bool(true, "Allow shorts")  // the edge is the short Judas swing (sweep buy-side liq, reverse)
+sym      = input.string("MNQ","Broker symbol")
+secret   = input.string("",  "Webhook secret")
+qty      = input.int(1,    "Contracts (live)")
+
+// ---- sessions (ET) ----
+orWin = not na(time(timeframe.period, "0930-1000", "America/New_York"))   // opening range = liquidity pool
+kz    = not na(time(timeframe.period, "0930-1100", "America/New_York"))   // NY AM killzone
+isEod = not na(time(timeframe.period, "1545-1600", "America/New_York"))
+
+atrV = ta.atr(atrL)
+
+// ---- opening range + killzone extremes (the liquidity pools) ----
+var float orH = na
+var float orL = na
+var float kzHi = na
+var float kzLo = na
+var bool sweptHi = false
+var bool sweptLo = false
+var bool tradedToday = false
+
+newOR = orWin and not orWin[1]
+if newOR
+    orH := high
+    orL := low
+    kzHi := high
+    kzLo := low
+    sweptHi := false
+    sweptLo := false
+    tradedToday := false
+else if orWin
+    orH := math.max(orH, high)
+    orL := math.min(orL, low)
+    kzHi := math.max(kzHi, high)
+    kzLo := math.min(kzLo, low)
+else if kz
+    kzHi := math.max(kzHi, high)
+    kzLo := math.min(kzLo, low)
+
+afterOR = kz and not orWin
+
+// ---- liquidity sweeps (took stops beyond the opening range) ----
+if afterOR and not na(orH)
+    if high > orH
+        sweptHi := true
+    if low < orL
+        sweptLo := true
+
+// ---- order flow: displacement candle + fair value gap imbalance ----
+disp    = (high - low) > atrV * dispMult
+bearBar = close < open
+bullBar = close > open
+bearFVG = high < low[2]     // sell-side imbalance (gap below)
+bullFVG = low  > high[2]    // buy-side imbalance (above)
+fvgShort = not useFVG or bearFVG
+fvgLong  = not useFVG or bullFVG
+
+// ---- setups ----
+// Short: buy-side liquidity swept, then bearish displacement closing back below OR high (BOS down).
+shortSig = allowShort and afterOR and not tradedToday and strategy.position_size == 0 and sweptHi and bearBar and disp and close < orH and fvgShort
+// Long: sell-side liquidity swept, then bullish displacement closing back above OR low (BOS up).
+longSig  = allowLong  and afterOR and not tradedToday and strategy.position_size == 0 and sweptLo and bullBar and disp and close > orL and fvgLong
+
+f_msg(a) => '{"secret":"' + secret + '","action":"' + a + '","symbol":"' + sym + '","qty":' + str.tostring(qty) + ',"strategy":"ict-nyopen"}'
+
+var float stopPx = na
+var float tgtPx  = na
+
+if shortSig
+    sl = kzHi + atrV * slBuf
+    risk = sl - close
+    stopPx := sl
+    tgtPx  := rTarget > 0 ? close - risk * rTarget : orL
+    strategy.entry("S", strategy.short, alert_message=f_msg("short"))
+    tradedToday := true
+if longSig
+    sl = kzLo - atrV * slBuf
+    risk = close - sl
+    stopPx := sl
+    tgtPx  := rTarget > 0 ? close + risk * rTarget : orH
+    strategy.entry("L", strategy.long, alert_message=f_msg("long"))
+    tradedToday := true
+
+if strategy.position_size < 0
+    strategy.exit("Sx", from_entry="S", stop=stopPx, limit=tgtPx, alert_message=f_msg("flat"))
+if strategy.position_size > 0
+    strategy.exit("Lx", from_entry="L", stop=stopPx, limit=tgtPx, alert_message=f_msg("flat"))
+
+if isEod and strategy.position_size != 0
+    strategy.close_all(alert_message=f_msg("flat"))
+
+plot(orH, "OR High", color.new(color.red, 50))
+plot(orL, "OR Low",  color.new(color.green, 50))
+plotshape(sweptHi and afterOR and not sweptHi[1], "sweep hi", shape.triangledown, location.abovebar, color.red, size=size.tiny)
+plotshape(sweptLo and afterOR and not sweptLo[1], "sweep lo", shape.triangleup, location.belowbar, color.green, size=size.tiny)

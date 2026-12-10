@@ -100,6 +100,33 @@ bars ~3h) and no daily loss limit -- both need adding before any prop deployment
 TODO next: re-test short-only with (a) a fixed per-trade $ stop / tighter ATR, (b) a
 daily loss limit, (c) confirm with modeled slippage, sized to the $ trailing-DD rule.
 
-**Next:** harden short-only ORB for the funded-account DD rule (fixed stop + daily
-loss limit + slippage), then: save Pine to TV -> user creates the webhook alert ->
-run the bridge on demo -> watch the first fills -> only then discuss live.
+**ICT + order flow model (user directive 2026-12-10: "use ict and order flow"):**
+Saved to `farm/pine/mnq_ict_nyopen.pine`. Encodes the ICT NY-AM killzone (09:30-11:00
+ET) Judas-swing: liquidity SWEEP of the opening-range high -> DISPLACEMENT candle (range
+> x*ATR = aggressive order flow) closing back inside (BOS) -> optional FVG (3-bar
+imbalance) confirm. Stop above the swept high (the liquidity grab), target = 2R or
+opposing liquidity (OR low). Fixed per-trade stop addresses the prop-DD problem.
+Backtested on NASDAQ:QQQ proxy (scale-free: percent_of_equity 100, 0.01% comm):
+- Strict (sweep+disp+FVG+BOS), 15m, both sides: 7 trades, PF 1.33, +$115, win 29%,
+  DD 0.9%. All 7 were shorts; longs never triggered a profitable setup.
+- Strict, 5m (only ~6mo data retained): 3 trades, PF 2.53, +$574 -- sample too tiny.
+- Loose (sweep+disp, no FVG), 15m, SHORT-ONLY, 118 trades: PF 1.10, +$1,076 (+2.15%),
+  win 30%, avg win/loss 2.61, max DD 6.5%, **Sharpe -0.03**.
+VERDICT: the short-at-NY-open bias (ICT Judas swing) is PERSISTENTLY positive but WEAK
+and FRAGILE. Tighter ICT filter -> higher PF but sample too small to trust (overfitting
+smell); loosened to a trustworthy 118 trades it's only PF 1.10 / Sharpe ~0, which
+realistic NY-open slippage likely erodes to breakeven. Longs never work. NOT robust
+enough to confidently fund a tight trailing-DD with real money on backtest alone.
+
+TWO HARD WALLS: (1) NO MNQ intraday data on this TV plan -- re-confirmed 2026-12-10:
+CME_MINI:MNQ1! 15m returned 0 bars / $0 buy&hold (daily works). Needs CME Micro E-mini
+data subscription on the TV account; the AI add-on only raised API call quota, not data
+entitlement. QQQ proxy validates LOGIC only, not MNQ fills/slippage. (2) Backtests alone
+can't settle an edge this fragile at intraday resolution.
+
+**Next (RECOMMENDED): demo-first.** Infra is 100% ready and the ICT short model is the
+best candidate. Responsible path: save Pine to TV -> user creates ONE webhook alert on
+tradingview.com (MCP can't, needs their 2FA) -> run `farm/tradovate_webhook.py` against
+Tradovate DEMO -> paper-trade live for a few weeks, watch real fills -> only then discuss
+live sizing to the $ trailing-DD rule. Alternatives: (a) user enables CME intraday data
+so we can backtest/walk-forward MNQ properly; (b) wire a strategy the user already trusts.
