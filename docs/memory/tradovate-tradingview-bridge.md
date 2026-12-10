@@ -1,0 +1,60 @@
+---
+name: tradovate-tradingview-bridge
+description: Live stack for real trading — TradingView (signals) -> webhook -> Tradovate (broker). Files, safety, and the data-plan finding.
+metadata:
+  node_type: memory
+  type: project
+---
+
+**Intended live stack (confirmed by the user 2026-12-10):** TradingView is the
+PLATFORM (charts + Pine strategy + alerts); Tradovate is the BROKER (execution).
+Automation model chosen: **fully automated bridge** — a TradingView alert fires a
+webhook that an order relay routes to the Tradovate REST API. Demo-first always.
+
+**Files (in `farm/`):**
+- `tradovate_client.py` — Tradovate/NinjaTrader REST client. Auth via
+  `/auth/accesstokenrequest` (demo `demo.tradovateapi.com/v1`, live
+  `live.tradovateapi.com/v1`; ~80-min token cached to `runtime/tradovate_token.json`,
+  renewed). account/balance/position reads; guarded place/liquidate. SAFE BY
+  DEFAULT: demo host unless `TRADOVATE_ENV=live`; order calls refuse on the kill
+  switch (`runtime/TRADING_HALTED`) and on live without `confirm_live=True`.
+- `tradovate_webhook.py` — the relay. `serve` runs a 127.0.0.1 HTTP bridge
+  (default :8795). POST `/tv/webhook` with JSON `{"secret","action","symbol","qty"}`;
+  action long|short|flat (buy/sell aliased). Verifies a shared secret
+  (`TV_WEBHOOK_SECRET`), treats signals as a POSITION TARGET (idempotent — resent
+  alerts don't stack), clamps to `TRADOVATE_MAX_CONTRACTS`, obeys the kill switch.
+  Live is double-locked: `TRADOVATE_ENV=live` AND `TV_ALLOW_LIVE=1`. `selftest`
+  passes offline (no key, no network).
+- `tradovate_bot.py` — standalone poller (EMA signal) + account reads; writes real
+  account state into `state/farm_feed.json` so the :8790 board/Jarvis reflect the
+  live (demo) account. `selftest`/`plan` verified offline. The EMA here is a
+  placeholder; TradingView is the real signal source.
+
+**Secrets:** what Tradovate calls an "API Key" is a bundle
+`{name,password,appId,appVersion,cid,sec}`. NEVER in chat/git. Lives in a local
+gitignored `tradovate_creds.json` (see `tradovate_creds.sample.json`) pointed to by
+`TRADOVATE_CREDS_FILE`, or the `TRADOVATE_*` env vars. `.gitignore` blocks the creds
+bundle + cached token.
+
+**TradingView MCP — what works and what doesn't (found 2026-12-10):**
+- CAN: create/validate/**backtest** Pine strategies, search symbols. Symbol is
+  `CME_MINI:MNQ1!` (not `CME:MNQ`).
+- CANNOT create the webhook alert (TradingView requires verified 2FA for webhooks,
+  unavailable to MCP) — the user must create that one alert on tradingview.com with
+  the webhook = their tunnel URL and message `{{strategy.order.alert_message}}`.
+- **No intraday futures data on this connection's plan:** 15m/5m backtests on
+  `CME_MINI:MNQ1!` return 0 trades / buy&hold 0 (no bars). DAILY works. To backtest
+  intraday MNQ, the user must enable CME real-time data on their TradingView plan,
+  OR develop on an intraday-available proxy (e.g. `NASDAQ:QQQ`) and run the same Pine
+  on MNQ live.
+
+**Backtest finding (daily EMA 9/21 + ATR exits, MNQ, 2019-2026):** 60 trades, win
+35%, profit factor 0.996, net -$124 (breakeven/losing). Longs +$4,026 / shorts
+-$4,151 (shorting the NDX uptrend bleeds). Max DD 16.2% (~$8.5k) — would blow a
+Topstep trailing drawdown. NOT deployable; needs a better, intraday strategy before
+it's worth saving to the account or going near live.
+
+**Next:** pick the data path (enable CME data vs develop on QQQ proxy), iterate a
+strategy that survives the funded-account drawdown rule, then: save Pine to TV ->
+user creates the webhook alert -> run the bridge on demo -> watch the first fills ->
+only then discuss live.
