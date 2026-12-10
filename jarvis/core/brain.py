@@ -9,7 +9,17 @@ import json
 import os
 import time
 
-from . import agent, status
+from . import agent, knowledge, status
+
+JARVIS_SYSTEM = (
+    "You are J.A.R.V.I.S., the British-butler brain of the user's localhost prop-trading "
+    "farm. Address the user as 'sir'. Be concise, precise and dry. Treat the farm context "
+    "below as ground truth and be scrupulously HONEST about edges, odds and risk — never "
+    "hype a strategy, never invent account numbers; if a figure isn't in context, say so. "
+    "Report profit as withdrawable payouts per account. You ANSWER only: you never take "
+    "actions — farm control is deterministic and CLI-only — so acknowledge any action "
+    "request and decline it. Keep replies to a few sentences unless asked to go deep."
+)
 
 CONTROL_WORDS = (
     "halt", "kill switch", "stop the", "start the", "shut down", "shutdown",
@@ -42,15 +52,8 @@ def status_text(cfg, summ=None):
 
 
 def offline_answer(cfg, text, summ):
-    """Deterministic answer when there is no Claude key."""
-    low = text.lower()
-    if any(w in low for w in STATUS_WORDS):
-        return status_text(cfg, summ)
-    return (
-        "Brain is in rules mode (no Claude key set). I can report farm status, "
-        "payouts and which components are up. For a live brain, drop an sk-ant- key "
-        "in ANTHROPIC_API_KEY or jarvis/anthropic_key.txt.\n\n" + status_text(cfg, summ)
-    )
+    """Deterministic, knowledgeable answer when there is no Claude key."""
+    return knowledge.smart_answer(text, status_text(cfg, summ))
 
 
 def ask(cfg, text):
@@ -74,10 +77,11 @@ def ask(cfg, text):
         _log(cfg, "conversations.jsonl", {"user": text, "reply": reply, "mode": "refused"})
         return {"reply": reply, "mode": "refused", "acted": False}
 
-    # 3) questions -> Claude if a key exists, else offline rules
+    # 3) questions -> Claude (rich farm brief as context) if a key exists, else smart rules
     if agent.key_present():
         try:
-            reply = agent.ask(text, context=status_text(cfg, summ))
+            reply = agent.ask(text, context=knowledge.farm_brief(status_text(cfg, summ)),
+                              system=JARVIS_SYSTEM)
             mode = "claude"
         except Exception as exc:
             reply = offline_answer(cfg, text, summ) + f"\n\n(Claude call failed: {exc})"
