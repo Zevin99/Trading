@@ -13,12 +13,20 @@
 // alerts): condition = this strategy, "Any alert() function call" / order fills,
 // Webhook URL = your tunnel to the bridge, Message = {{strategy.order.alert_message}}.
 //
-// NOT YET BACKTESTED — TradingView daily quota was exhausted before the first run.
-strategy("MNQ NY-Open ORB", overlay=true, initial_capital=50000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.01, process_orders_on_close=true, calc_on_every_tick=false)
+// Backtested on QQQ proxy (no CME intraday data on this TV plan): SHORT-ONLY is the edge
+// (PF ~1.46, +10.9%, 31% win, avg win/loss ~3.2 — carried by the ATR TRAILING stop letting
+// winners run); longs showed no edge, so this deploys SHORT-biased by default.
+// Target account: MyFundedFutures Builder 25K (flat by 16:10 ET, $1,000 EOD trailing DD).
+// HONEST RISK: the trailing stop makes the edge LUMPY (~$2,900 historical DD per contract),
+// which is LARGER than the 25K's $1,000 limit even at 1 micro -> DEMO FIRST, minimum size,
+// keep oversight. See docs/memory/tradovate-tradingview-bridge.md and farm/DEPLOY_MFFU25K.md.
+strategy("MNQ NY-Open ORB", overlay=true, initial_capital=25000, default_qty_type=strategy.percent_of_equity, default_qty_value=100, commission_type=strategy.commission.percent, commission_value=0.01, process_orders_on_close=true, calc_on_every_tick=false)
 
 atrL     = input.int(14, "ATR length")
 atrTrail = input.float(2.0, "Trail xATR")
 useReg   = input.bool(true, "Regime filter EMA200")
+allowLong  = input.bool(false, "Allow longs (no edge in tests)")
+allowShort = input.bool(true,  "Allow shorts (the edge)")
 qty      = input.int(1, "Contracts (live)")
 sym      = input.string("MNQ", "Broker symbol")
 secret   = input.string("", "Webhook secret")
@@ -45,8 +53,8 @@ else if orWin
 
 xUpOR = ta.crossover(close, orH)
 xDnOR = ta.crossunder(close, orL)
-longOK  = entryWin and not traded and not na(orH) and strategy.position_size == 0 and (not useReg or close > reg)
-shortOK = entryWin and not traded and not na(orL) and strategy.position_size == 0 and (not useReg or close < reg)
+longOK  = allowLong  and entryWin and not traded and not na(orH) and strategy.position_size == 0 and (not useReg or close > reg)
+shortOK = allowShort and entryWin and not traded and not na(orL) and strategy.position_size == 0 and (not useReg or close < reg)
 longSig  = longOK and xUpOR
 shortSig = shortOK and xDnOR
 
