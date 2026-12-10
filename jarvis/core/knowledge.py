@@ -106,9 +106,27 @@ def live_risk(cfg):
         }
     elif live:
         acc["perps"] = {"status": live.get("status"), "note": "running; no risk block yet"}
-    fplan = _read_json(os.path.join(getattr(cfg, "farm_root", "."), "farm", "state", "tradovate_plan.json"))
-    if fplan:
-        acc["futures"] = {"status": fplan.get("status"), "note": "plan preview only (no live equity feed yet)"}
+    farm_state = os.path.join(getattr(cfg, "farm_root", "."), "farm", "state")
+    flive = _read_json(os.path.join(farm_state, "tradovate_live.json"))
+    if flive and isinstance(flive.get("risk"), dict):
+        r = flive["risk"]
+        e, df = r.get("equity"), r.get("daily_floor")
+        fl, tl = r.get("floor_level"), r.get("target_level")
+        acc["futures"] = {
+            "status": flive.get("status"), "equity": e, "pnl": r.get("pnl"),
+            "day_pnl": r.get("day_pnl"), "action": r.get("action"), "updated": flive.get("updated"),
+            "room_to_daily_stop": round(e - df, 2) if e is not None and df is not None else None,
+            "room_to_floor": round(e - fl, 2) if e is not None and fl is not None else None,
+            "room_to_target": round(tl - e, 2) if e is not None and tl is not None else None,
+        }
+    elif flive:
+        acc["futures"] = {"status": flive.get("status"),
+                          "note": flive.get("note") or "monitor running; no equity yet"}
+    else:
+        fplan = _read_json(os.path.join(farm_state, "tradovate_plan.json"))
+        if fplan:
+            acc["futures"] = {"status": fplan.get("status"),
+                              "note": "plan preview only (no live equity feed yet)"}
     return acc
 
 
@@ -129,13 +147,20 @@ def live_risk_text(cfg):
         lines.append("- Perps (MFP): not running / no state yet — start it with "
                      "`python mfp_bot.py paper` (or via the farm).")
     f = acc.get("futures")
-    if f:
+    rules = "Rules: $600 daily pause, $1,000 EOD trailing DD, +$1,500 target (see farm/DEPLOY_MFFU25K.md)."
+    if f and f.get("room_to_daily_stop") is not None and f.get("equity") is not None:
+        lines.append(
+            f"- Futures (MFFU 25K) [{f['status']}]: equity ${f['equity']:,.0f}, P&L {f['pnl']:+.0f}, "
+            f"today {f['day_pnl']:+.0f}. Room to the $600 daily pause ${f['room_to_daily_stop']:,.0f}; "
+            f"to the EOD trailing floor ${f['room_to_floor']:,.0f}; to the +$1,500 target "
+            f"${f['room_to_target']:,.0f} (as of {f.get('updated')}). "
+            "Floor is trailed off peak equity, capped at +$100 — confirm on your MFFU dashboard.")
+    elif f:
         st = f.get("status")
         note = (f"[{st}] " if st else "") + (f.get("note") or "") + ". "
+        lines.append(f"- Futures (MFFU 25K): {note}{rules}")
     else:
-        note = "no live account connected yet (demo not running). "
-    lines.append(f"- Futures (MFFU 25K): {note}"
-                 "Rules: $600 daily pause, $1,000 EOD trailing DD, +$1,500 target (see farm/DEPLOY_MFFU25K.md).")
+        lines.append(f"- Futures (MFFU 25K): no live account connected yet (demo not running). {rules}")
     return "\n".join(lines)
 
 

@@ -12,7 +12,13 @@ Alert message JSON (put this in the TradingView alert "Message" box):
 Run (on YOUR machine, where the key lives):
   set TV_WEBHOOK_SECRET=something-long-and-random
   python tradovate_webhook.py serve           # binds 127.0.0.1:8795 by default
+  python tradovate_webhook.py poll             # only the READ-ONLY risk monitor
   python tradovate_webhook.py selftest         # offline: no key, no network
+
+When Tradovate creds are present, `serve` also starts a READ-ONLY equity monitor
+(mffu_risk.py) that writes farm/state/tradovate_live.json so Jarvis can report real
+room-to-limit numbers. It only reads the balance; it never trades. Opt out with
+FP_FUT_POLL=0; tune the cadence with FP_FUT_INTERVAL (seconds).
 
 TradingView must reach this URL, so you expose 127.0.0.1:8795 with a tunnel
 (e.g. cloudflared/ngrok) and use that https URL as the alert webhook. Keep the
@@ -26,9 +32,11 @@ import hmac
 import json
 import os
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import mffu_risk
 import tradovate_client as TC
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -127,9 +135,30 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def _creds_present():
+    if os.environ.get("TRADOVATE_CREDS_FILE") and os.path.exists(os.environ["TRADOVATE_CREDS_FILE"]):
+        return True
+    return bool(os.environ.get("TRADOVATE_NAME"))
+
+
+def _start_risk_monitor():
+    """Spawn the READ-ONLY equity monitor if creds are present (opt out with FP_FUT_POLL=0)."""
+    if os.environ.get("FP_FUT_POLL") == "0":
+        return
+    if not _creds_present():
+        print("risk monitor idle: no Tradovate creds yet (set TRADOVATE_CREDS_FILE to enable "
+              "live room-to-limit numbers for Jarvis).")
+        return
+    interval = int(os.environ.get("FP_FUT_INTERVAL", "30"))
+    t = threading.Thread(target=mffu_risk.poll_loop, kwargs={"interval": interval}, daemon=True)
+    t.start()
+    print("risk monitor (READ-ONLY) started -> %s" % mffu_risk.LIVE_FILE)
+
+
 def serve():
     if not os.environ.get("TV_WEBHOOK_SECRET"):
         print("refusing to serve: set TV_WEBHOOK_SECRET first (a long random string)."); return 2
+    _start_risk_monitor()
     httpd = ThreadingHTTPServer((BIND, PORT), Handler)
     print("TV->Tradovate bridge on http://%s:%d  env=%s  (POST /tv/webhook, GET /healthz)" % (BIND, PORT, TC.env_name()))
     try:
@@ -186,4 +215,10 @@ def selftest():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "serve"
-    sys.exit(selftest() if cmd == "selftest" else serve())
+    if cmd == "selftest":
+        sys.exit(selftest())
+    elif cmd == "poll":
+        interval = int(os.environ.get("FP_FUT_INTERVAL", "30"))
+        sys.exit(mffu_risk.poll_loop(interval=interval) or 0)
+    else:
+        sys.exit(serve())

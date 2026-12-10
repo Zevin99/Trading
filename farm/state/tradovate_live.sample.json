@@ -1,0 +1,17 @@
+{
+  "status": "demo",
+  "env": "demo",
+  "updated": "2026-12-10T09:45:00",
+  "assumptions": "MFFU 25K: $1,000 EOD trailing (locks +$100), $600 daily pause, +$1,500 target — override via FP_FUT_* and confirm on your dashboard.",
+  "risk": {
+    "action": "trade",
+    "equity": 24850.0,
+    "start_equity": 25000.0,
+    "peak_equity": 25000.0,
+    "floor_level": 24000.0,
+    "target_level": 26500.0,
+    "daily_floor": 24400.0,
+    "pnl": -150.0,
+    "day_pnl": -150.0
+  }
+}

@@ -196,3 +196,21 @@ smooth variants (fixed-stop ORB, intraday MR) lose. Constructive options for the
 $105 eval; (4) accept a 1-month payout is unlikely and build for the longer run.
 Do NOT burn more proxy backtests reshaping the ORB -- that is curve-fitting; the edge/DD
 mismatch is structural.
+
+=== 2026-12-10 cont'd: live futures room-to-limit for Jarvis (READ-ONLY) ===
+Added farm/mffu_risk.py — a READ-ONLY monitor. It reads the Tradovate cashBalance
+snapshot (equity = totalCashValue + openPnL), computes room to each MFFU 25k limit, and
+writes farm/state/tradovate_live.json (gitignored; a .sample.json is committed). It NEVER
+trades and NEVER touches the kill switch. The bridge's `serve` auto-starts it when creds
+are present (opt out FP_FUT_POLL=0, cadence FP_FUT_INTERVAL); also `tradovate_webhook.py
+poll` or `mffu_risk.py poll` standalone, and `mffu_risk.py once --equity N` for offline test.
+Rule numbers are env-overridable (FP_FUT_MAXLOSS/LOCK/DAILY/TARGET/START) because MFFU
+variants differ — Jarvis prints them as assumptions + "confirm on your dashboard".
+SAFETY CHOICE: the EOD trailing floor is trailed off the HIGHEST equity observed and is
+anchored to the starting balance (peak >= start), so it can only sit HIGHER (less room
+shown) than MFFU's true EOD floor, never lower — the tool never overstates room. Caught+
+fixed a seeding bug where starting the monitor mid-drawdown anchored peak to the first
+observed equity (floor too low / room overstated); peak is now max(start, equity).
+Jarvis reader (knowledge.live_risk/live_risk_text) now prefers tradovate_live.json real
+numbers, falls back to tradovate_plan.json preview, then to "no live account yet".
+mffu_risk selftest 17/17; bridge selftest OK; jarvis selftest 13/13.
