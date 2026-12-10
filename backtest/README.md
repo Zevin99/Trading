@@ -1,0 +1,66 @@
+# backtest/ — real-data backtester
+
+Replaces the old QQQ-proxy TradingView runs with a local, honest backtest over **your own
+Databento data** (MNQ futures day-trading and crypto perps). No network, no API key — it
+reads local files only.
+
+## Quick start
+
+```bash
+# daily mean-reversion (crypto / equities), notional sizing
+python backtest/run.py rsi2 data/BTC-USD-1d.csv
+
+# NY-open opening-range breakout (futures), 1 MNQ contract, real commission
+python backtest/run.py orb data/MNQ-1m.dbn.zst --contracts 1 --mult 2 --fee-per-unit 0.62
+
+# write an equity curve for charting
+python backtest/run.py rsi2 data/BTC-USD-1d.csv --out data/rsi2_btc.json
+```
+
+`python backtest/run.py` with no args prints the full option list.
+
+## Pieces
+
+| file | what it does |
+|------|--------------|
+| `loader.py` | reads `.dbn`/`.dbn.zst` (Databento) or `.csv` → one UTC-indexed OHLCV frame. Auto-detects columns; rescales 1e-9 fixed-point prices. |
+| `engine.py` | direction-driven (-1/0/+1) mark-to-market backtest with fees + slippage. Opens/closes at the bar close on a direction change (matches the Pine `process_orders_on_close`). |
+| `strategies.py` | `rsi2` (Connors RSI-2 long-only daily) and `orb` (NY-open ORB short with ATR trailing stop, flat by close). Indicators use Wilder RMA like TradingView. |
+| `run.py` | CLI: pick a strategy + data file, print an honest report, optionally dump the curve. |
+| `test_bt.py` | offline self-tests (engine math, loader parsing, both strategies on synthetic data). `python backtest/test_bt.py` → 11/11. |
+
+## Getting your Databento data in
+
+The files live on your **other local PC**. Two ways to get them here:
+
+1. **Connect that PC (recommended).** In the Claude desktop app on that PC:
+   Settings → Claude Code → Remote Control, and share the folder that holds the
+   Databento files. Then I can attach it and read them directly.
+2. **Drop files under `data/`** in this repo (gitignored — never committed). Either the raw
+   Databento `.dbn`/`.dbn.zst` exports, or CSVs with `ts_event,open,high,low,close,volume`.
+
+### What to export
+
+- **MNQ futures (day-trading, do first):** schema `ohlcv-1m` (or `ohlcv-1s`), dataset
+  `GLBX.MDP3`, symbol `MNQ.v.0` (front-month continuous) or the specific contract. A few
+  months of 1-minute bars is plenty to start.
+- **Crypto perps:** `ohlcv-1m` or `ohlcv-1h` for the perp you trade. Daily (`ohlcv-1d`) is
+  enough for `rsi2`.
+
+Reading `.dbn` files needs the Databento Python package (one-time, no network for reading):
+
+```bash
+pip install databento
+```
+
+CSV input needs nothing beyond pandas.
+
+## Honesty notes
+
+- Fills are **close-based**: an exit triggers on the close that breaches a level, not
+  intrabar — so stops are modeled conservatively (worse than a touch fill).
+- `profit_factor` prints as empty/`None` when there are no losing trades (undefined).
+- Set `--fee-per-unit`, `--fee-bps` and `--slippage-bps` to your real costs; they default
+  to 0, which flatters results. MNQ is ~$0.62/side; set it.
+- Past backtest performance is not a prediction. These are the same two edges the farm
+  trades, tested on your data so the numbers are yours, not a QQQ stand-in.
