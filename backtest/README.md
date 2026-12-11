@@ -83,3 +83,32 @@ Result on NQ, 1 MNQ, $1.24 RT fees + 1 tick slippage each way: the default stop-
 reliable edge (avg R -0.04..-0.09 in 2016-2020, +0.01..+0.06 in 2021+). Only 2 of 24 configs are
 positive in both halves (long only, stop at the far side of the range, 2R: avg R +0.03 / +0.07).
 With 24 configs tried, treat that as weak evidence, not an edge.
+
+## The miner (`miner.py`) — telling edge from luck
+
+`backtest/miner.py` grid-searches simple named intraday rules (opening-range breakout, open
+momentum, VWAP, prior-day break, a long-only control) × entry time × gap/trend filter × ATR stop
+× R target × holding exit, over the full ES/NQ history, and scores each on a TRAIN half (pre-2022)
+and a held-out TEST half (2022+). Costs, slippage and the usual both-touch=stop pessimism are in.
+It sizes to a fixed $ risk/trade (MNQ $2/pt, MES $5/pt). The gap/trend thresholds use train only.
+
+```bash
+python backtest/miner.py data/NQ_5m.csv data/ES_5m.csv --out backtest/out/miner.parquet
+```
+
+What it reports, and why it's honest about multiple testing:
+- With a **Bonferroni** bar (t ≥ ~4.5 for 7,200 tests), **0 configs survive** on either symbol — no
+  single rule is individually "proven," and the highest TEST t-stats belong to rules that *lose* in
+  2016-2021 and only work post-2022 (regime luck, not edge).
+- Fairer middle ground — profitable in **both** halves with PF > 1.1:
+  **NQ 7.9% of configs vs ~0.2% for random strategies (~40× noise); ES 1.7% vs ~0%.** So there is
+  real, if modest, signal on NQ — concentrated, not a single magic setting.
+- The robust NQ cluster (positive and t ≥ 1.5 in **both** halves, 35 configs) is written to
+  `backtest/finalists_reproduced.csv`. It centres on: **09:45 `orb15+` with `biggap` or `with_trend`,
+  0.15-0.30 ATR stop, ~2R** and **10:30 `orb15-`/`orb30-` on `biggap` days**. This independently
+  reproduces the *family* of setups in the uploaded `finalists.csv` from the raw bars — not the exact
+  numbers (signal/filter definitions here are my own).
+
+Caveats: NQ's edge is long-biased across a decade-long bull, so some of the 7.9% is beta, not skill;
+the strongest single config still fails Bonferroni; and in-sample selection of a "best" rule will
+overstate live results. Paper-trade any pick and size small.

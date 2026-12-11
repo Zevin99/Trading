@@ -58,3 +58,4 @@ farm/web/town/dist/
 
 # day-trader-skill runtime output (plan/orders/alerts/config live here)
 trader/
+backtest/out/
