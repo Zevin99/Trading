@@ -57,6 +57,35 @@ const { chromium } = require("playwright"); const path = require("path");
     ok("card says it is a recorded run", /recorded real run/.test(card.src), card.src);
     await page.screenshot({ path: (process.argv[2] || "/tmp/desk") + "_run" + (idx + 1) + ".png" });
   }
+  // ───── Claude-written dialogue (stubbed brain): a good line is used and tagged, an invented number falls back ─────
+  await ev(() => { const T = window.__town, S = T.ctx.data; T.ctx.desk.noAmbient = true; S.brain = async () => ({ text: window.__stub }); });
+  ok("grounded(): rounding is fine, an invented figure is not", await ev(() => { const g = window.__town.ctx.desk.grounded; const f = "stop first 11.0%, risk $435 a contract, entry 26902.50";
+    return g("The stop comes first 11% of the time, $435 a contract.", f) && g("I'll size one contract at 26,903.", f) && !g("That is a 9999 point stop.", f) && !g("Risk is $520 a contract.", f); }));
+  ok("clean(): strips markdown, quotes and a name prefix; drops refusals", await ev(() => { const c = window.__town.ctx.desk.clean; return c('Max: "**Copy** that, `Sam`."') === "Copy that, Sam." && c("As an AI I can't do that.") === "" && c("ok") === ""; }));
+  // a real browser has frame boundaries between steps, so the model's answer can arrive mid-run; give the page the same
+  await ev(() => { window.__runA = async (s) => { for (let i = 0; i < s; i++) { window.__run(1); await new Promise((r) => setTimeout(r, 0)); } }; });
+  const playRun = async (idx) => { await ev((i) => { const d = window.__town.ctx.desk; d.nextRec = i; d.replay(); }, idx); await ev(() => window.__runA(130)); };
+  const replyLines = async (events) => ev((evs) => { const F = window.__town.ctx.data.D.feed, nm = (k) => k[0].toUpperCase() + k.slice(1);
+    return evs.filter((e) => e.reply).map((e) => F.filter((f) => f.k === e.to && f.t.startsWith("→ " + nm(e.agent) + " · ")).pop()); }, events);
+  const ev1 = await ev(() => window.__town.ctx.desk.recorded[1].events); const nReplies = ev1.filter((e) => e.reply).length;
+  await ev(() => { window.__stub = "Understood. I will keep to the limits and take it from here."; window.__town.ctx.data.D.feed.length = 0; window.__town.ctx.desk.chat.stats.ai = 0; window.__town.ctx.desk.chat.stats.fell = 0; });
+  await playRun(1);
+  let lines = await replyLines(ev1);
+  ok(`with Claude connected every reply is written by the model and tagged AI (${nReplies})`, lines.length === nReplies && lines.every((f) => f && f.ai && /Understood\. I will keep to the limits/.test(f.t)) && (await ev(() => window.__town.ctx.desk.chat.stats.ai)) === nReplies);
+  ok("the AI tag shows in the channel feed", await ev(() => document.querySelectorAll("#feed .aitag").length > 0));
+  await ev(() => { window.__stub = "That is a 9999 point stop, far too wide for me."; window.__town.ctx.data.D.feed.length = 0; window.__town.ctx.desk.chat.stats.ai = 0; window.__town.ctx.desk.chat.stats.fell = 0; });
+  await playRun(1);
+  lines = await replyLines(ev1);
+  ok("a line with an invented number is refused: the scripted reply is used, untagged", lines.every((f, i) => f && !f.ai && f.t.endsWith(ev1.filter((e) => e.reply)[i].reply)) && (await ev(() => window.__town.ctx.desk.chat.stats.fell)) === nReplies, "fell=" + (await ev(() => window.__town.ctx.desk.chat.stats.fell)));
+  await ev(() => { window.__stub = "Understood. I will keep to the limits and take it from here."; window.__town.ctx.desk.chat.stats.off = true; window.__town.ctx.data.D.feed.length = 0; });
+  await playRun(1);
+  lines = await replyLines(ev1);
+  ok("the toggle turns Claude off: scripted replies again", lines.every((f, i) => f && !f.ai && f.t.endsWith(ev1.filter((e) => e.reply)[i].reply)));
+  await ev(() => { const d = window.__town.ctx.desk; d.chat.stats.off = false; window.__stub = "Honestly, the stop is the part I trust most."; window.__town.ctx.data.D.feed.length = 0; d.chat.stats.ai = 0; d.converse("quinn", "max", "the latest desk run", "stop 26685.0, entry 26902.5", 4); });
+  await ev(() => window.__runA(70));
+  const talk = await ev(() => window.__town.ctx.data.D.feed.filter((f) => f.ai).map((f) => f.k + ":" + f.t));
+  ok("open conversation: four lines, the two agents alternate, all tagged AI", talk.length === 4 && talk.map((t) => t.split(":")[0]).join(",") === "quinn,max,quinn,max", talk.join(" | ").slice(0, 160));
+  await ev(() => { window.__town.ctx.desk.chat.stats.off = true; });
   // free conversation between two agents (also used for the demo chatter): line, arc, then the answer
   await ev(() => { window.__town.ctx.desk.talk("sam", "max", "Found a thin edge tonight.", "Paper only. Log it."); });
   await ev(() => window.__run(2));

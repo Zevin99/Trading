@@ -14,6 +14,7 @@
 //
 // It runs on the SIMULATION clock (update(dt)), so the 1x / 2x / 5x switch and the tests drive it.
 import RECORDED from "./mnq_run.json";
+import { createChat, grounded, clean } from "./chat.js";
 
 const STAGES = ["kickoff", "data", "features", "signal", "plan", "odds", "ticket", "risk", "dispatch", "done"];
 const STATE = { working: "Working", collab: "Collaborating", thinking: "Thinking", idle: "Idle" };
@@ -22,19 +23,32 @@ const IDLE_AFTER = 150; // sim seconds without a new event before an unfinished 
 
 export function createDesk(ctx, S, hooks) {
   const { agents, wf, bus } = ctx, D = S.D, desk = S.desk;
+  const chat = createChat(S); chat.stats.ready = chat.ready;
   const recorded = (RECORDED && Array.isArray(RECORDED.runs) ? RECORDED.runs : []).filter((r) => r && r.events && r.events.length);
   Object.assign(desk, { recorded, source: null, label: "", view: null, stage: -1, lastLive: null, nextRec: 0, seen: 0, count: 0 });
-  let queue = [], hold = 0, quiet = 0, runId = null, rows = [], lastSeq = 0, polling = false, later = [];
+  let runFacts = [], queue = [], hold = 0, quiet = 0, runId = null, rows = [], lastSeq = 0, polling = false, later = [];
 
   /* ───────── agents talking to each other ───────── */
   /** one line, said aloud (bubble), posted to the channel as "→ Name · text" and kept in the inspector log */
-  function speak(a, text, dur, to) {
+  function speak(a, text, dur, to, ai) {
     if (!a || !text) return;
     if (to) to.bubble.until = Math.min(to.bubble.until, agents.time); // taking turns: the one being answered stops talking
     agents.say(a, text, dur, false);
-    S.postMsg(a.k, (to ? "→ " + to.name + " · " : "") + text);
-    agents.logEvent(a, (to ? "→ " + to.name + ": " : "") + text, "collab");
+    S.postMsg(a.k, (to ? "→ " + to.name + " · " : "") + text, { ai });
+    agents.logEvent(a, (to ? "→ " + to.name + ": " : "") + (ai ? "(Claude) " : "") + text, "collab");
   }
+  const sleep = (sec) => new Promise((res) => later.push({ t: sec, fn: res }));
+  const pc = (x) => (x == null ? "" : (100 * x).toFixed(1) + "%");
+  /** the figures a line may use: the step's own text plus the card's numbers (everything an agent says must come from these) */
+  function viewFacts(v) {
+    v = v || {}; const o = v.order || {}, od = v.odds || {}, sg = v.signal || {}, e = (v.setup && v.setup.evidence) || {}, p = [];
+    if (sg.status) p.push(`signal ${sg.status}: ${sg.why}`);
+    if (o.status) p.push(`ticket ${o.status}: ${o.contracts} contracts, entry ${o.entry}, stop ${o.stop}, target ${o.target}, risk per contract $${o.risk_per_contract_usd}, total risk $${o.total_risk_usd}${(o.blocks || []).length ? ", blocks: " + o.blocks.join("; ") : ""}`);
+    if (od.replays) p.push(`odds from ${od.replays} replays: target first ${pc(od.target_first)}, stop first ${pc(od.stop_first)}, average ${od.avg_R}R`);
+    if (e.test_pf) p.push(`backtest out of sample: PF ${e.test_pf} over ${e.test_n} trades, ${e.test_win_pct}% wins; in sample PF ${e.train_pf}`);
+    return p.join(". ");
+  }
+  const factsNow = () => runFacts.join(" ") + " " + viewFacts(desk.view);
   /** a short exchange: `a` says `line` to `b`, an arc links them, then `b` answers `reply` */
   function talk(from, to, line, reply, o = {}) {
     const a = agents.byKey[from], b = agents.byKey[to]; if (!a || !b || a.locked || b.locked) return false;
@@ -54,7 +68,7 @@ export function createDesk(ctx, S, hooks) {
   const refresh = () => { bus.emit("mnq", card() || (S.mode === "demo" && recorded.length ? { desk: { idle: true, canReplay: true } } : null)); bus.emit("desk", desk); };
 
   function beginRun(ev, meta) {
-    runId = ev.run; rows = []; desk.view = {}; desk.stage = -1;
+    runId = ev.run; rows = []; runFacts = []; desk.view = {}; desk.stage = -1;
     desk.label = (meta && meta.label) || ("live run " + String(ev.run || "").replace(/T.*/, "")); desk.playing = true;
     if (wf.running) wf.cancel();
     const setup = ev.view && ev.view.setup; D.project = "MNQ desk — " + (setup ? setup.label : desk.label); D.prog = 0.03; D.tasks = [];
@@ -71,9 +85,21 @@ export function createDesk(ctx, S, hooks) {
     // the real result stays on screen for the whole step (no generic chatter in between); a hand-off is a real exchange:
     // the next agent answers with a line built from the same numbers
     speak(a, ev.message, Math.max(6, dur - 1), to || null);
+    runFacts.push(ev.message, ev.reply || "");
+    if (ev.view) desk.view = Object.assign({}, desk.view, ev.view); // the facts below include this step's own numbers
     if (to) {
       hooks.triggerWorkflowEvent({ type: "handoff", from: ev.agent, to: ev.to, seconds: Math.max(5, Math.min(dur, 10)) });
-      if (ev.reply) later.push({ t: Math.min(6, Math.max(3.5, dur * 0.45)), fn: () => speak(to, ev.reply, Math.max(4, dur * 0.4), a) });
+      if (ev.reply) { // the receiving agent answers: in its own words when Claude is connected (checked), else the scripted line
+        const p = { done: false, val: null };
+        if (chat.ready()) chat.answer(a, to, ev.message, factsNow(), ev.reply).then((v) => { p.done = true; p.val = v; });
+        const at = Math.min(6, Math.max(3.5, dur * 0.45)), rd = Math.max(4, dur * 0.4);
+        const deliver = (tries) => {
+          if (!chat.ready() && !p.done) return speak(to, ev.reply, rd, a); // no brain: the scripted reply
+          if (!p.done && tries < 4) return later.push({ t: 1, fn: () => deliver(tries + 1) });
+          const r = p.done ? p.val : { text: ev.reply, ai: false }; speak(to, r.text, rd, a, r.ai);
+        };
+        later.push({ t: at, fn: () => deliver(0) });
+      }
     }
     if (ev.launch) hooks.triggerWorkflowEvent({ type: "sleigh", seconds: 24 });
     if (ev.view) desk.view = Object.assign({}, desk.view, ev.view);
@@ -92,6 +118,35 @@ export function createDesk(ctx, S, hooks) {
   function finish() {
     desk.playing = false; desk.owned.clear(); rows.forEach((r) => (r.s = "done")); D.tasks = rows.slice(-8);
     desk.stage = STAGES.length - 1; S.changed(); refresh();
+  }
+
+  /* ───────── open conversation (Claude, when connected) ───────── */
+  let chatting = false, convoCount = 0;
+  const MAX_CONVOS = 8; // per page load: it is the viewer's / the server's Claude quota
+  /** `a` and `b` chat for a few turns about `topic`; each line is written by the model and checked against `facts` */
+  async function converse(aKey, bKey, topic, facts, turns = 4) {
+    const a = agents.byKey[aKey], b = agents.byKey[bKey]; if (!a || !b || chatting || !chat.ready()) return 0;
+    chatting = true; const hist = []; let from = a, to = b, said = 0;
+    try {
+      for (let i = 0; i < turns; i++) {
+        if (desk.playing || wf.running || from.locked || to.locked || !chat.ready()) break;
+        const t = await chat.line(from, to, topic, facts, hist); if (!t) break;
+        hooks.triggerWorkflowEvent({ type: "handoff", from: from.k, to: to.k, seconds: 9 });
+        const read = Math.max(4, Math.min(9, 2.5 + t.length / 22)); speak(from, t, read, to, true);
+        hist.push({ name: from.name, text: t }); said++; [from, to] = [to, from];
+        await sleep(read + 0.5);
+      }
+    } finally { chatting = false; }
+    return said;
+  }
+  const PAIRS = [["quinn", "max"], ["iris", "mia"], ["jarvis", "rudy"], ["sam", "max"], ["iris", "jarvis"], ["mia", "quinn"], ["sam", "iris"]];
+  function ambient() {
+    if (desk.noAmbient || chatting || desk.playing || wf.running || S.busy || convoCount >= MAX_CONVOS || !chat.ready()) return;
+    const pair = PAIRS[Math.floor(Math.random() * PAIRS.length)]; if (pair.some((k) => !agents.byKey[k] || agents.byKey[k].locked)) return;
+    const vf = factsNow().trim(), has = vf.length > 20;
+    convoCount++;
+    converse(pair[0], pair[1], has ? "the latest MNQ desk run and what to do about it" : "how the paper-trading farm is doing tonight",
+      has ? vf : S.statusLine(), 4 + Math.floor(Math.random() * 2));
   }
 
   /* ───────── the clock ───────── */
@@ -141,6 +196,8 @@ export function createDesk(ctx, S, hooks) {
   }
   function start() {
     desk.canReplay = canReplay; desk.replay = replay; desk.play = play;
+    setInterval(ambient, 28000); // open chats between the agents, only when a Claude brain is connected
+    setTimeout(ambient, 12000);
     if (S.mode === "live") { poll(); setInterval(poll, 2500); }
     else {
       refresh();
@@ -148,6 +205,6 @@ export function createDesk(ctx, S, hooks) {
       if (recorded.length && q.get("desk") !== "0" && !window.__TOWN_MANUAL) setTimeout(() => { if (!wf.running && !desk.playing) replay(); }, 3500);
     }
   }
-  desk.talk = talk; desk.update = update; desk.start = start; desk.replay = replay; desk.play = play; desk.canReplay = canReplay; desk.card = card;
+  desk.chat = chat; desk.grounded = grounded; desk.clean = clean; desk.talk = talk; desk.converse = converse; desk.update = update; desk.start = start; desk.replay = replay; desk.play = play; desk.canReplay = canReplay; desk.card = card;
   return desk;
 }

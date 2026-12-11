@@ -73,7 +73,14 @@ the channel feed), an arc links the two, and the receiving agent answers with a 
 stop is 217 points here"; Mia: "the stop comes first 11% of the time, so I size on the stop: $435 a contract"; Rudy: "the gate stays
 shut"). Replies are logged in the event (`reply`), so the recorded and live runs carry them. In the hosted demo, idle agents also
 hold short two-way chats, clearly the simulated kind like the rest of the demo chatter.
-Test: `node farm/web/town/test/desk.cjs`.
+**In their own words (Claude).** When a Claude brain is connected (the artifact viewer's capability in the hosted demo, or
+Jarvis' `/api/ask` with a key on the server), the receiving agent answers a hand-off in its own words instead of the scripted
+line, and idle agents hold short open chats (4-5 lines, at most 8 chats per page load, only while the tab is visible). The model
+only writes text; it cannot act on anything. Every figure in a line must appear in the numbers the step computed (`grounded()` in
+`src/chat.js`, rounding to the digits written is allowed); a line with an invented number, a refusal, or no answer within the beat
+is replaced by the scripted reply. Lines the model wrote carry an "AI" tag in the channel, the MNQ card counts them (and the ones
+that failed the check), and the "Agents chat in their own words" switch in Town Controls turns it off.
+Test: `node farm/web/town/test/desk.cjs` (stubbed brain: good line used and tagged, invented number refused, switch off, 4-line chat).
 
 The panel and the card show the setup and the backtest evidence next to the ticket. Remember the evidence is modest and
 unproven (see `backtest/README.md`), and that the desk never places an order.

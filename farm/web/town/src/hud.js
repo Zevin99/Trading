@@ -51,7 +51,7 @@ export function initHUD(ctx, S, hooks) {
   function renderFeed() {
     const box = $("feed"); box.innerHTML = "";
     D.feed.slice(-16).reverse().forEach((m) => { const a = AM[m.k] || { name: m.k, css: "#9aa0bf" }, el = document.createElement("div"); el.className = "msg";
-      el.innerHTML = `<div class="h"><span class="au" style="color:${a.css}">${esc(a.name)}</span><span class="tm">${esc(m.tm)}</span></div><div class="bx">${esc(m.t)}</div>`; box.appendChild(el); });
+      el.innerHTML = `<div class="h"><span class="au" style="color:${a.css}">${esc(a.name)}</span><span class="tm">${esc(m.tm)}</span></div><div class="bx">${esc(m.t)}${m.ai ? ' <span class="aitag" title="Written by Claude; every figure in it was checked against the numbers the step computed">AI</span>' : ""}</div>`; box.appendChild(el); });
     $("inchan").textContent = agents.list.length + " in channel";
   }
   function renderSteps(e) {
@@ -111,8 +111,9 @@ export function initHUD(ctx, S, hooks) {
     $("mnq-blocks").textContent = bl.join(" · ");
     // where this is coming from: a recorded real run (demo), a run happening now, or the latest files
     const src = $("mnq-src"), rp = $("mnq-replay");
-    src.textContent = !dk ? "" : dk.playing ? (dk.source === "recorded" ? "● replaying a recorded real run — " : "● the desk is working — ") + (dk.label || "")
-      : dk.source === "recorded" ? "recorded real run — " + (dk.label || "") : dk.idle ? "recorded real runs are embedded in this page" : "";
+    const ai = S.chat && S.chat.ai ? ` · ${S.chat.ai} agent line${S.chat.ai > 1 ? "s" : ""} written by Claude, checked against these numbers` + (S.chat.fell ? ` (${S.chat.fell} failed the check and used the scripted line)` : "") : "";
+    src.textContent = (!dk ? "" : dk.playing ? (dk.source === "recorded" ? "● replaying a recorded real run — " : "● the desk is working — ") + (dk.label || "")
+      : dk.source === "recorded" ? "recorded real run — " + (dk.label || "") : dk.idle ? "recorded real runs are embedded in this page" : "") + ai;
     rp.style.display = dk && dk.canReplay ? "" : "none"; rp.disabled = !!(dk && dk.playing); rp.textContent = dk && dk.playing ? "desk is working…" : "▶ Replay desk run";
   }
   $("mnq-replay").onclick = () => { if (S.desk && S.desk.replay) S.desk.replay(); };
@@ -146,6 +147,7 @@ export function initHUD(ctx, S, hooks) {
   $("tgAuto").onchange = (e) => (rig.auto = e.target.checked);
   $("tgRoof").onchange = (e) => { rig.seeInside = e.target.checked; rig.pinFor(rig.preset); };
   $("tgDrift").onchange = (e) => (agents.autoDrift = e.target.checked);
+  $("tgAI").onchange = (e) => { if (S.chat) S.chat.off = !e.target.checked; };
   $("tgSteps").onchange = (e) => { ctx.fx.steps.mesh.visible = e.target.checked; };
 
   /* ───────── camera dock ───────── */

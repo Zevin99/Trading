@@ -30,7 +30,7 @@ export const CONVOS = [
   ["sam", "iris", "De-vigged the consensus. The edge is thin tonight.", "Thin edges need small stakes. Log it, don't chase it."],
   ["rudy", "jarvis", "Reindeer fed. Do we have a ticket to deliver?", "Not yet. Nothing goes out until Iris clears it."],
 ];
-const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for the Topstep/MNQ eval bot", mia: "the crypto 'marina' paper-trading agent",
+export const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for the Topstep/MNQ eval bot", mia: "the crypto 'marina' paper-trading agent",
   sam: "the Kalshi sports scout who hunts betting edges", quinn: "the quant who replays 10,000 sessions to price the odds before a ticket goes out", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
 const COMP2AGENT = { executor: "max", desk: "iris", kalshi: "sam", crypto_dock: "mia", crypto: "mia" };
 const numOrNull = (v) => (typeof v === "number" && isFinite(v) ? v : null);
@@ -47,7 +47,7 @@ export function createData(ctx) {
     desk: { playing: false, owned: new Set() } }; // desk.js fills this in: the agents acting out the MNQ pipeline
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ project: D.project, prog: D.prog, tasks: D.tasks, feed: D.feed.slice(-40) })); } catch (e) {} };
   const changed = () => { save(); bus.emit("data", S); };
-  const postMsg = (k, t) => { D.feed.push({ k, t, tm: now() }); D.feed = D.feed.slice(-40); changed(); };
+  const postMsg = (k, t, o) => { D.feed.push({ k, t, tm: now(), ai: !!(o && o.ai) }); D.feed = D.feed.slice(-40); changed(); };
   S.postMsg = postMsg; S.changed = changed;
   if (!D.feed.length) CHATTER.slice(0, 5).forEach(([k, t]) => D.feed.push({ k, t, tm: now() }));
 
@@ -101,6 +101,7 @@ export function createData(ctx) {
     if (S.mode === "live" && !S.brain) postMsg("jarvis", "Live farm state is shown on the town. To brief the team in words I need a Claude key on the server — set ANTHROPIC_API_KEY (or jarvis/anthropic_key.txt) and restart Jarvis.");
     wf.run({ task: txt }); brainTask(txt); return true;
   }
+  S.ask = ask; S.statusLine = statusLine; // used by chat.js: Claude-written dialogue between agents
   S.giveTask = giveTask; S.runWorkflow = (payload) => wf.run(payload || {});
 
   /* ───── workflow progress → project card / timeline ───── */
@@ -173,7 +174,7 @@ export function createData(ctx) {
     else {
       S.mode = "demo"; syncFarmSnapshot(); setInterval(syncFarmSnapshot, 6000);
       try { const cap = window.claude && window.claude.use ? await window.claude.use("sample") : null; if (cap) { S.brain = cap; S.conn += " · Claude brain on"; S.sub = "live AI agents · the Prop Farm"; } } catch (e) {}
-      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { if (S.desk.talk && Math.random() < 0.4) { const [a, b, l, r] = pick(CONVOS); S.desk.talk(a, b, l, r); return; } const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
+      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { if (S.desk.talk && Math.random() < 0.4 && !(S.chat && S.chat.ready())) { const [a, b, l, r] = pick(CONVOS); S.desk.talk(a, b, l, r); return; } const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
     }
     changed();
     if (S.desk.start) S.desk.start();

@@ -112,7 +112,7 @@ select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--bd);border-r
 #ilog .ln{display:flex;gap:7px;color:#7de2b0}#ilog time{color:#4e6f62;flex:none}#ilog .ln span{word-break:break-word}
 #ilog .ln.wf{color:#ffd166}#ilog .ln.collab{color:#ff8fb0}#ilog .ln.info{color:#9aa7c8}
 .msg{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}.msg:last-child{border-bottom:0}
-.msg .h{display:flex;justify-content:space-between;gap:8px;font-size:11px}.msg .au{font-weight:700}.msg .tm{color:#6f7599}.msg .bx{margin-top:2px;font-size:12px}
+.msg .h{display:flex;justify-content:space-between;gap:8px;font-size:11px}.msg .au{font-weight:700}.msg .tm{color:#6f7599}.msg .bx{margin-top:2px;font-size:12px}.aitag{display:inline-block;margin-left:4px;padding:0 5px;border-radius:999px;border:1px solid rgba(139,92,246,.7);color:#c4b5fd;font-size:9px;font-weight:700;letter-spacing:.06em;vertical-align:1px}
 #feed{max-height:210px;overflow:auto}
 /* top-right controls + dock */
 #ctl{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:8px}#ctl .btn{padding:7px 12px;font-size:12px}
@@ -177,6 +177,7 @@ a{color:inherit}
     <label class="tg"><input type="checkbox" id="tgRoof" checked>See inside the focused building</label>
     <label class="tg"><input type="checkbox" id="tgAuto" checked>Director camera during the workflow</label>
     <label class="tg"><input type="checkbox" id="tgDrift" checked>Demo behaviour (agents change state on their own)</label>
+    <label class="tg"><input type="checkbox" id="tgAI" checked>Agents chat in their own words (Claude, when connected)</label>
   </div></div>
 
   <div class="card" id="c-insp"><div class="ch">Agent inspector</div><div class="cb">
