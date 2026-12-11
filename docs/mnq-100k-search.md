@@ -179,3 +179,24 @@ against a $109 fee is not a business. Edge persists weakly across the split (**r
 
 **best in-sample fifth traded as written = +0.0100 R vs worst in-sample fifth flipped = +0.0004 R, about 26x better.**
 Backing winners keeps the round trip; flipping losers hands it back twice.
+
+## Search v2 (Dec 2026): score by simulated MFFU 25K payouts, then try portfolios
+
+`backtest/payout_search.py` drew 300,000 new configs, gated them loosely on 2016-23 per-trade edge (3,787 passed; a coin-flip
+control passed 1,349), lived each as a Rapid 25K account from start dates whose 2-year run ended before 2024, and ranked by average
+payout. `payout_search3.py` then ran the top 300 on accounts opened 2024+ and on ES x4 (a second market).
+
+* Best in-sample average payout: real $2,488 per account vs $1,724 for the best of the coin-flip control. Barely above noise.
+* Of the top 300, 49 had positive holdout payouts AND positive ES edge in both periods. Most top-ranked configs paid $0 on 2024+ accounts.
+* The "best new strategy" (a short ORB break below the 20-day average) is a lucky pocket: only 13% of its 200+ neighbour configs are
+  positive in 2016-20 (positive after 2021). Its in-sample payout is 53% from one year (2022: $8.6k of $16.2k).
+* Family level (configs grouped by trigger/filter): the control's best family has 16% of configs positive in all three periods; real
+  families reach 35-58% (gap-up long ORB, overnight-range and prior-day breaks on Mon/Tue or low-vol days, VWAP stretch longs).
+  All are long-breakout variants - the same edge as A.
+* `portfolio_v2.py`: one config per surviving family (chosen on 2016-23 only), greedy portfolio on in-sample payout with a $600
+  day-risk cap. In-sample: avg payout $4,562 vs A's $1,129. On accounts opened 2024+ (not used to choose anything):
+  31% paid, 50% eval blown, 50% funded blown, avg $684 vs A alone 73% paid, 0% eval blown, 27% funded blown, avg $607.
+  Pairing A with each of 18 components, every pair had worse holdout blow-up rates than A alone.
+
+Verdict: nothing found beats candidate A. Extra setups at 1 MNQ each add stop risk faster than they add payouts against a $1,000
+trailing drawdown, and the in-sample gains are selection.
