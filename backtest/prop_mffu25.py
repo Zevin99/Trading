@@ -189,11 +189,15 @@ def attempt(d0, dend, pl, has, nbars, best, worst, pnl, cal, keep, risk1, szp):
     buf, minpay, cap, split, wait, pcons, pmin, net1, netn, maxp = pl[6], pl[7], pl[8], pl[9], int(pl[10]), pl[11], int(pl[12]), pl[13], pl[14], int(pl[15])
     closeonly = pl[16] > 0.5
     frac, kmax = szp[0], szp[1]
+    ce = szp[2] if szp.shape[0] > 2 else 1.0      # fixed contracts while in the evaluation (frac == 0)
+    cf = szp[3] if szp.shape[0] > 3 else 1.0      # fixed contracts once funded
+    ff = szp[4] if szp.shape[0] > 4 else 0.0      # funded stage: cushion fraction (0 = use cf)
+    fk = szp[5] if szp.shape[0] > 5 else kmax     # funded stage: max contracts for the cushion rule
     bal = 0.0; peak = 0.0; floor = -mll; best_day = 0.0; tdays = 0; d = d0; dpass = -1
     # ---- evaluation (EOD trailing on every plan)
     while d < dend:
         if has[d]:
-            c = _size(frac, kmax, bal - floor, risk1[d])
+            c = _size(frac, kmax, bal - floor, risk1[d]) if frac > 0.0 else ce
             if not closeonly:
                 for k in range(nbars[d]):
                     if bal + c * worst[d, k] <= floor:
@@ -218,7 +222,7 @@ def attempt(d0, dend, pl, has, nbars, best, worst, pnl, cal, keep, risk1, szp):
         if has[d]:
             if first < 0: first = d
             lastcal = cal[d]
-            c = _size(frac, kmax, bal - floor, risk1[d])
+            c = (_size(frac, kmax, bal - floor, risk1[d]) if frac > 0.0 else (_size(ff, fk, bal - floor, risk1[d]) if ff > 0.0 else cf))
             for k in range(nbars[d]):
                 if intraday and not closeonly:
                     pk = bal + c * best[d, k]

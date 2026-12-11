@@ -79,4 +79,23 @@ st, *_ = go(RAPID, spec, keep=True);  check("inactivity (keep-alive trade assume
 # 11 sizing: stop risk (c x 1-contract risk) uses at most frac of the cushion above the floor
 check("size = floor(0.5 x 1,000 / 216) = 2 contracts", float(X._size(0.5, 30.0, 1000.0, 216.0)), 2.0)
 check("size never below 1", float(X._size(0.1, 30.0, 1000.0, 400.0)), 1.0)
+# 12 stage sizing: contracts in the evaluation (szp[2]) and once funded (szp[3] fixed, or szp[4] cushion fraction with max szp[5])
+def go_sz(pl, spec, szp):
+    has, pnl, nb, best, worst, cal = days(spec)
+    return X.attempt(0, len(spec), pl, has, nb, best, worst, pnl, cal, True, np.ones(len(spec)), np.array(szp, float))
+st, pay, n, dp, dfp, ds = go_sz(RAPID, [300, 300, 300], [0.0, 30.0, 1.0, 1.0])
+check("1 contract in the eval: 3 x +300 = 900 < 1,500 -> still in the evaluation", (st, dp), (2, -1))
+st, pay, n, dp, dfp, ds = go_sz(RAPID, [300, 300, 300], [0.0, 30.0, 3.0, 1.0])
+check("3 contracts in the eval: 900, 1,800 -> passes on day 2 (min 2 days, best day 900 <= 50% of 1,800)", (st, dp), (3, 1))
+# funded: after the pass, one day of +400 per contract; the balance must show the funded size (payout shows it: +1,200 x ... )
+spec = [300, 300, 400, 400, 400]
+st, pay1, n1, *_ = go_sz(RAPID, spec, [0.0, 30.0, 3.0, 1.0])
+st, pay2, n2, *_ = go_sz(RAPID, spec, [0.0, 30.0, 3.0, 2.0])
+check("funded x1: +400 x 3 days = 1,200 -> avail 100 < 500 min payout -> no payout", (round(pay1, 6), n1), (0.0, 0))
+check("funded x2: +800/day: day 4 bal 1,600 -> avail 500 -> $450; day 5 bal 1,900 -> avail 800 -> $720; total $1,170, 2 payouts", (round(pay2, 6), n2), (1170.0, 2))
+# funded cushion rule: size = floor(ff x cushion / risk1): funded balance 0, floor -1,000 -> cushion 1,000; 0.3 x 1,000 / 100 = 3 -> capped at fk = 2
+spec = [300, 300, 400, 400, 400]
+has, pnl, nb, best, worst, cal = days(spec)
+r = X.attempt(0, len(spec), RAPID, has, nb, best, worst, pnl, cal, True, np.full(len(spec), 100.0), np.array([0.0, 30.0, 3.0, 1.0, 0.3, 2.0]))
+check("funded cushion rule: floor(0.3 x 1,000 / 100) = 3, capped at 2 -> same as funded x2 ($1,170, 2 payouts)", (round(r[1], 6), r[2]), (1170.0, 2))
 print("\nALL %d CHECKS PASSED" % ok)
