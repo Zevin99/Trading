@@ -1,0 +1,100 @@
+//@version=6
+// Fair Value Gaps (Smart Money Concepts)
+// A fair value gap is the space left by a three-candle move where the wicks of candle 1 and candle 3
+// do not overlap. The gap sits on the middle candle:
+//   bullish  gap = high of candle 1  ->  low of candle 3   (price ran up and left a hole)
+//   bearish  gap = high of candle 3  ->  low of candle 1   (price ran down and left a hole)
+// Every gap is drawn as a transparent orange box on whatever timeframe the chart is set to.
+indicator("Fair Value Gaps (SMC)", shorttitle="FVG", overlay = true, max_boxes_count = 500)
+
+// ───────────────────────────────── Inputs ─────────────────────────────────
+grpS         = "Gaps to show"
+showBull     = input.bool(true,  "Bullish gaps",            group = grpS)
+showBear     = input.bool(true,  "Bearish gaps",            group = grpS)
+minGapTicks  = input.int(0,      "Minimum gap size (ticks)", minval = 0, group = grpS,
+   tooltip = "Ignore gaps thinner than this. 0 shows every gap.")
+maxActive    = input.int(100,    "Most open gaps to track",  minval = 1, maxval = 500, group = grpS,
+   tooltip = "When there are more unfilled gaps than this, the oldest stops being tracked. Its box stays on the chart.")
+
+grpF         = "When a gap counts as filled"
+fillMode     = input.string("Price closes the whole gap", "Filled once", group = grpF,
+   options = ["Price closes the whole gap", "Price touches the gap"])
+hideFilled   = input.bool(false, "Remove the box once filled", group = grpF)
+
+grpD         = "Drawing"
+fillColor    = input.color(color.new(color.orange, 82), "Box fill",   group = grpD)
+borderColor  = input.color(color.new(color.orange, 40), "Box border", group = grpD)
+showMid      = input.bool(false, "Midline through each gap",          group = grpD)
+extendMode   = input.string("Until the gap is filled", "Extend boxes", group = grpD,
+   options = ["Until the gap is filled", "A fixed number of bars", "Just the gap candle"])
+extendBars   = input.int(20, "Bars to extend (fixed)", minval = 1, group = grpD)
+
+keepExtending = extendMode == "Until the gap is filled"
+touchFills    = fillMode   == "Price touches the gap"
+
+// ───────────────────────────────── State ─────────────────────────────────
+// One entry per open (unfilled) gap, all four arrays stay in step.
+var array<box>   gapBox = array.new<box>()
+var array<line>  gapMid = array.new<line>()
+var array<float> gapTop = array.new<float>()
+var array<float> gapBot = array.new<float>()
+var array<bool>  gapUp  = array.new<bool>()
+
+rightEdge() =>
+    keepExtending ? bar_index : extendMode == "A fixed number of bars" ? bar_index + extendBars : bar_index
+
+// ───────────────────────────────── Detection ─────────────────────────────────
+minGap  = minGapTicks * syminfo.mintick
+bullFvg = low  > high[2] and (low - high[2]) >= minGap
+bearFvg = high < low[2]  and (low[2] - high) >= minGap
+
+if barstate.isconfirmed
+    // 1 ── update the gaps that are still open
+    if gapBox.size() > 0
+        for i = gapBox.size() - 1 to 0
+            top    = gapTop.get(i)
+            bot    = gapBot.get(i)
+            isUp   = gapUp.get(i)
+            filled = isUp ? low  <= (touchFills ? top : bot)
+                 :         high >= (touchFills ? bot : top)
+            if filled
+                if hideFilled
+                    box.delete(gapBox.get(i))
+                    line.delete(gapMid.get(i))
+                else if keepExtending
+                    box.set_right(gapBox.get(i), bar_index)
+                    line.set_x2(gapMid.get(i), bar_index)
+                gapBox.remove(i)
+                gapMid.remove(i)
+                gapTop.remove(i)
+                gapBot.remove(i)
+                gapUp.remove(i)
+            else if keepExtending
+                box.set_right(gapBox.get(i), bar_index)
+                line.set_x2(gapMid.get(i), bar_index)
+
+    // 2 ── open any gap that formed on this bar (the box sits on the middle candle)
+    newTop = bullFvg and showBull ? low    : bearFvg and showBear ? low[2] : na
+    newBot = bullFvg and showBull ? high[2] : bearFvg and showBear ? high  : na
+    if not na(newTop)
+        b = box.new(bar_index - 1, newTop, rightEdge(), newBot,
+           border_color = borderColor, border_width = 1, bgcolor = fillColor)
+        m = line.new(bar_index - 1, math.avg(newTop, newBot), rightEdge(), math.avg(newTop, newBot),
+           color = showMid ? borderColor : color.new(color.orange, 100), style = line.style_dotted)
+        gapBox.push(b)
+        gapMid.push(m)
+        gapTop.push(newTop)
+        gapBot.push(newBot)
+        gapUp.push(bullFvg)
+
+    // 3 ── stop tracking the oldest gaps past the limit (their boxes stay where they are)
+    while gapBox.size() > maxActive
+        gapBox.shift()
+        gapMid.shift()
+        gapTop.shift()
+        gapBot.shift()
+        gapUp.shift()
+
+// ───────────────────────────────── Alerts ─────────────────────────────────
+alertcondition(bullFvg, "Bullish FVG formed", "Bullish fair value gap on {{ticker}} {{interval}}")
+alertcondition(bearFvg, "Bearish FVG formed", "Bearish fair value gap on {{ticker}} {{interval}}")

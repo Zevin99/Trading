@@ -116,6 +116,10 @@ Contracts = floor(risk budget / one-contract stop risk), never below 1 MNQ, max 
   $250 = $26,752 (DD $1,316, above the $1,000 account floor); $400 = $44,000 (DD $2,190).
 * Official Rapid 25K, payout per account, 3 years, all start dates (median / ever paid / funded blown): fixed 1 $2,935 / 78% / 1%; **$150 $3,189 / 100% / 1%**;
   **$200 $4,233 / 87% / 14%**; $250 $3,962 / 58% / 46%; $300 $0 / 37% / 73%. Budgets of $250 and up blow the account.
+* **Minis vs micros.** 1 NQ mini = 10 MNQ micros = the same points; only the commission differs ($4.00 a mini round turn against $12.40 for the
+  ten micros it replaces, so $8.40 saved per mini). MFFU caps both at the same exposure (3 minis OR 30 micros). At the budgets that survive the
+  account rules the size is 1.4-2.4 micro-equivalents, so a mini is *never* usable at $150 and usable on 1% of trades at $200 (saves $50 over the
+  whole 11 years). Minis only start paying at $300-$400 budgets ($521-$857), and those budgets blow 65-73% of funded accounts. Trade micros.
 * Take-away: a $150-$200 per-trade budget is the most that survives, and it is a low-volatility-regime effect that the holdout cannot confirm.
 
 ## Next step (paper only)
