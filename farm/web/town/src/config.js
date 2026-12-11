@@ -14,7 +14,7 @@
 //    sub/status  initial subtitle + status  ("Working" | "Thinking" | "Idle")
 //
 //  The first five are the Prop Farm's real agents (the same ones as the Agent Office),
-//  Rudy is the sixth: the sleigh dispatcher.
+//  Quinn is the MNQ desk's quant (replays/odds) and Rudy is the sleigh dispatcher.
 // ─────────────────────────────────────────────────────────────────────────────
 export const AGENTS = [
   { k: "jarvis", name: "Jarvis", role: "Orchestrator", duty: "Manager — coordinates the whole farm", col: 0xf59e0b, css: "#f59e0b", hat: "santa", home: "hq", desk: 0, pipeline: "orchestrator", sub: "watching the whole farm", status: "Working" },
@@ -22,11 +22,13 @@ export const AGENTS = [
   { k: "max", name: "Max", role: "Coder", duty: "Executor — runs the MNQ eval bot", col: 0x60a5fa, css: "#60a5fa", hat: "scarf", home: "foundry", desk: 0, pipeline: "coder", sub: "MNQ eval on the sim", status: "Working" },
   { k: "mia", name: "Mia", role: "Writer", duty: "Marina — crypto paper book & reports", col: 0x2dd4bf, css: "#2dd4bf", hat: "elf", home: "studio", desk: 0, pipeline: "writer", sub: "crypto paper book", status: "Thinking" },
   { k: "iris", name: "Iris", role: "QA Reviewer", duty: "Risk / QA — guards the max-loss floors", col: 0x8b5cf6, css: "#8b5cf6", hat: "scarf", home: "hq", desk: 1, pipeline: "qa", sub: "checking the floors", status: "Idle" },
+  { k: "quinn", name: "Quinn", role: "Quant", duty: "Quant — replays 10,000 sessions to price the odds before a ticket goes out", col: 0xa3e635, css: "#a3e635", hat: "elf", home: "foundry", desk: 1, pipeline: "quant", sub: "replaying the tape", status: "Idle" },
   { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Idle" },
 ];
 
 export const SUBS = {
   jarvis: ["watching the whole farm", "holding until the payout rule hits", "nothing goes live from chat", "reviewing the morning plan"],
+  quinn: ["replaying the tape", "pricing the odds", "10,000 sessions, same seed", "checking out-of-sample"],
   max: ["MNQ eval on the sim", "+$180 on the day so far", "waiting for the OTE entry", "flat into the news"],
   mia: ["crypto paper book", "no edge — staying flat", "rebalanced, flat to close", "watching funding rates"],
   sam: ["Kalshi sports scan", "+EV on an NFL under", "de-vigging the consensus", "no edge in the NBA slate"],

@@ -144,7 +144,7 @@ a{color:inherit}
   <div class="tabs"><span class="tab on">Command Center</span><a class="tab on2" id="lfarm" href="#">Prop Farm ↗</a><a class="tab on2" href="https://claude.ai/artifact/9YqXXTgzXWJwLqFK398oJC">Agent Office ↗</a></div>
   <div class="conn" id="conn"><span class="d"></span><span id="conntext">connecting…</span><span id="demo-tag">demo</span></div>
   <div class="grid2">
-    <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/6</div></div>
+    <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/7</div></div>
     <div class="stat"><div class="k">Ongoing tasks</div><div class="v" id="s-ongoing" style="color:var(--gold)">0</div></div>
     <div class="stat"><div class="k">Completed</div><div class="v" id="s-done" style="color:var(--blue)">0</div></div>
     <div class="stat"><div class="k">Project progress</div><div class="v" id="s-prog" style="color:var(--ac)">0%</div></div>
@@ -190,7 +190,9 @@ a{color:inherit}
     <div class="lab">Event log</div><div id="ilog"></div>
   </div></div>
 
-  <div class="card" id="c-mnq" style="display:none"><div class="ch"><span>MNQ day-trade</span><span class="badge" id="mnq-st" style="margin-left:auto;margin-right:8px">—</span></div><div class="cb">
+  <div class="card" id="c-mnq" style="display:none"><div class="ch"><span>MNQ desk</span><span class="badge" id="mnq-st" style="margin-left:auto;margin-right:8px">—</span></div><div class="cb">
+    <div id="mnq-setup" style="font-size:11px;color:var(--ink);margin-bottom:3px"></div>
+    <div id="mnq-signal" style="font-size:11px;color:var(--dim);margin-bottom:8px"></div>
     <div class="big"><b id="mnq-n">—</b><span>contracts<br><em id="mnq-by" style="font-style:normal"></em></span></div>
     <div class="kv"><span>Entry</span><span id="mnq-entry">—</span><span>Stop</span><span id="mnq-stop">—</span><span>Target</span><span id="mnq-tgt">—</span><span>At risk</span><span id="mnq-risk">—</span><span>Floor room</span><span id="mnq-room">—</span></div>
     <div class="lab">Time Machine odds</div>
@@ -198,9 +200,11 @@ a{color:inherit}
     <div id="mnq-odds" style="font-size:11px;color:var(--dim)">no replay yet</div>
     <div id="mnq-warn" style="display:none;font-size:11px;color:var(--red);margin-top:6px"></div>
     <div id="mnq-blocks" style="font-size:11px;color:var(--red);margin-top:6px"></div>
+    <div id="mnq-src" style="font-size:10px;color:var(--gold);margin-top:8px"></div>
+    <button class="btn sm ghost" id="mnq-replay" style="margin-top:6px;display:none">▶ Replay desk run</button>
     <div style="font-size:10px;color:var(--dim);margin-top:8px">Read-only. $2/pt · paper · route by hand via Topstep/Tradovate. <a href="/mnq" style="color:var(--blue)">full panel →</a></div>
   </div></div>
-  <div class="card" id="c-feed"><div class="ch"><span>Agent communication</span><span id="inchan" style="margin-left:auto;margin-right:8px">6 in channel</span></div><div class="cb"><div id="feed"></div></div></div>
+  <div class="card" id="c-feed"><div class="ch"><span>Agent communication</span><span id="inchan" style="margin-left:auto;margin-right:8px">7 in channel</span></div><div class="cb"><div id="feed"></div></div></div>
 </aside>
 
 <!-- camera dock -->

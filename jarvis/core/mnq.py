@@ -3,6 +3,9 @@
 Reads what the mnq-daytrade skill wrote under <repo>/trader/ (plan, sized order,
 Time Machine odds) and the kill switch, and returns a plain JSON summary. Read
 only: it never computes a trade or places anything.
+
+`events()` serves the desk log (trader/mnq_events.jsonl) that `mnq.py desk` appends to as each
+agent finishes a step; the town acts those steps out. Still read only.
 """
 import json
 import os
@@ -38,6 +41,9 @@ def summary(cfg=None):
         "has_odds": tm is not None,
     }
 
+    if order and order.get("setup_id"):
+        out["setup"] = {"id": order.get("setup_id"), "label": order.get("setup_label"), "evidence": order.get("evidence"),
+                        "exit_by": order.get("exit_by"), "exit_rule": order.get("exit_rule")}
     if order:
         out["order"] = {
             "symbol": order.get("symbol"), "side": order.get("side"),
@@ -83,3 +89,42 @@ def summary(cfg=None):
                    for k in ("entry", "stop", "target")) and cur.get("date") == tp.get("date")
         out["odds"]["matches_order"] = bool(same)
     return out
+
+
+EVENTS = os.path.join(TRADER, "mnq_events.jsonl")
+
+
+def events(after=0, run=None, path=None, limit=400):
+    """The newest desk run's events with seq > `after` (lines of the log, 1-based).
+
+    Returns {run, runs, events, last}. `run` picks an older run by id; `last` is the highest seq in
+    the file, so a poller passes it back as `after` and only ever sees fresh steps."""
+    path = path or EVENTS
+    rows = []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            for i, line in enumerate(fh, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict):
+                    rec["seq"] = i
+                    rows.append(rec)
+    except OSError:
+        pass
+    runs = []
+    for r in rows:
+        if r.get("run") and r["run"] not in runs:
+            runs.append(r["run"])
+    pick = run if run in runs else (runs[-1] if runs else None)
+    mine = [r for r in rows if r.get("run") == pick]
+    try:
+        after = int(after)
+    except (TypeError, ValueError):
+        after = 0
+    fresh = [r for r in mine if r["seq"] > after][:limit]
+    return {"run": pick, "runs": runs[-10:], "events": fresh, "last": rows[-1]["seq"] if rows else 0}

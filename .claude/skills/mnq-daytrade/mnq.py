@@ -182,7 +182,11 @@ def size_order(plan, cfg, state):
         blocks.append("reward:risk %.2f below the %.2f minimum" % (rr, cfg["min_reward_risk"]))
 
     # entry-window / flat-by are advisory for a plan-ahead (no fill time yet)
-    if plan.get("entry_time"):
+    if plan.get("setup_id"):
+        notes.append("setup: %s" % plan.get("setup_label", plan["setup_id"]))
+        notes.append("entry at the %s bar close; out by %s ET at the latest (%s hold cap)" % (
+            plan.get("entry_time"), plan.get("exit_by"), plan.get("exit_rule")))
+    elif plan.get("entry_time"):
         notes.append("entry at %s; flat by %s ET, win or lose" % (plan["entry_time"], cfg.get("flat_by")))
 
     order = {
@@ -202,6 +206,9 @@ def size_order(plan, cfg, state):
         "status": "BLOCK" if blocks else ("READY" if contracts > 0 else "BLOCK"),
         "blocks": blocks, "notes": notes,
     }
+    for k in ("setup_id", "setup_label", "exit_by", "exit_rule", "evidence"):
+        if plan.get(k) is not None:
+            order[k] = plan[k]
     return order
 
 
@@ -349,6 +356,166 @@ def tm_or_mnq_error():
 
 # ---------------------------------------------------------------- cli
 
+
+# ---------------------------------------------------------------- the desk: each step done by a town agent
+
+def _mod(name):
+    path = os.path.join(HERE, name + ".py")
+    spec = importlib.util.spec_from_file_location("mnq_" + name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["mnq_" + name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _jarvis_summary():
+    """The same JSON Jarvis serves at /api/mnq, read from the files written so far."""
+    sys.path.insert(0, repo_path("jarvis"))
+    try:
+        from core import mnq as jm
+        return jm.summary()
+    finally:
+        sys.path.pop(0)
+
+
+def cmd_desk(args):
+    """Run a mined setup through the desk. Each step is done by a named town agent and logged as an
+    event (trader/mnq_events.jsonl) that the Christmas Agent Town acts out live."""
+    SM, EV = _mod("setups"), _mod("events")
+    doc = SM.load()
+    if args.list:
+        for sid, st in doc["by_id"].items():
+            e = st["evidence"]
+            print("%-30s %s\n%30s stop %.2f ATR · %.1fR · exit %s · backtest train PF %.2f (n=%d) / test PF %.2f (n=%d)" % (
+                sid, st["label"], "", st["stop_atr"], st["target_r"], st["exit"], e["train_pf"], e["train_n"], e["test_pf"], e["test_n"]))
+        return 0
+    setup = doc["by_id"].get(args.setup)
+    if not setup:
+        raise MNQError("unknown setup %r — choose one of: %s" % (args.setup, ", ".join(doc["by_id"])))
+    cfg = load_cfg(args.config)
+    tm = load_tm()
+    run = EV.new_run_id()
+    data_sym, trade_sym = doc.get("data_symbol", "NQ=F"), doc.get("trade_symbol", "MNQ=F")
+    now_utc = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+    def E(**kw):
+        return EV.emit(run, **kw)
+
+    team = ["sam", "max", "quinn", "mia", "iris", "rudy"]
+    E(stage="kickoff", agent="jarvis", state="working", where="hq", task="MNQ desk — " + setup["label"], to="sam", dur=8,
+      message="Desk is open. Testing “%s”. Limits: $%.0f a trade, $%.0f a day, paper." % (
+          setup["label"], cfg["max_loss_per_trade_usd"], cfg["max_daily_loss_usd"]),
+      view={"setup": {"id": setup["id"], "label": setup["label"], "evidence": setup["evidence"]}, "paper": True, "halted": bool(halted(cfg))})
+
+    # ---- Sam: data + features
+    try:
+        if args.csv:
+            bars = SM.bars_from_csv(args.csv, upto=args.date, last_sessions=args.window)
+            src, text = "local file", None
+        else:
+            text = tm.read_offline(args.offline, data_sym) if args.offline else tm.fetch_chart(data_sym)
+            _, bars, _ = tm.parse_bars(tm.chart_result(text, data_sym), now_utc)
+            src = "offline file" if args.offline else "Yahoo"
+    except Exception as e:  # noqa: BLE001 — a feed problem is a result, not a crash
+        E(stage="data", agent="sam", state="thinking", where="archive", task="Pull %s 5-minute bars" % data_sym, dur=9,
+          message="I couldn't load the data: %s" % str(e)[:140])
+        E(stage="done", agent="jarvis", state="idle", where="hq", message="No decision: the data feed is down. Nothing to trade.", release=team, dur=6)
+        return 2
+    sessions = SM.sessions_from_bars(bars)
+    ny_today = datetime.datetime.now(__import__("zoneinfo").ZoneInfo("America/New_York")).date().isoformat()
+    date = args.date or ny_today
+    by_date = dict(sessions)
+    prior = [d for d in (SM.daily_of(sl) for dd, sl in sessions if dd < date) if d is not None]
+    today = by_date.get(date, {})
+    last_prior = max((dd for dd, _ in sessions if dd < date), default="n/a")
+    E(stage="data", agent="sam", state="working", where="archive", task="Pull %s 5-minute bars" % data_sym, dur=10,
+      message="Loaded %d prior sessions of %s from %s (latest %s) and %d bars for %s." % (len(prior), data_sym, src, last_prior, len(today), date))
+    ev = SM.evaluate(setup, prior, today, doc["gap_thr_pct"])
+    if "atr" in ev:
+        E(stage="features", agent="sam", state="working", where="archive", task="ATR, gap and trend", to="max", dur=9,
+          message="ATR(14) %.0f pts · gap %+.2f%% · open %.0f vs 20-session mean %.0f." % (ev["atr"], ev["gap_pct"], ev["day_open"], ev["sma20"]))
+    # ---- Max: the signal
+    E(stage="signal", agent="max", state="working", where="foundry", task="Test the %s signal at the %s close" % (setup["signal"], ev["entry_time"]), dur=10,
+      message="%s — %s" % (ev["status"].replace("_", " "), ev["why"]), view={"signal": {"status": ev["status"], "why": ev["why"]}})
+    if ev["status"] != "TRIGGERED":
+        lead = {"WAITING": "Not yet", "NO_DATA": "No decision"}.get(ev["status"], "No trade today")
+        E(stage="done", agent="jarvis", state="idle", where="hq", dur=6, release=team,
+          message="%s: %s. Nothing placed." % (lead, ev["why"]))
+        return 0
+
+    plan = SM.plan_from(setup, ev, date, trade_sym)
+    os.makedirs(repo_path("trader"), exist_ok=True)
+    for stale in ("mnq_order.json", "mnq_timemachine.json"):
+        try:
+            os.remove(repo_path("trader", stale))
+        except OSError:
+            pass
+    with open(repo_path("trader", "plan.json"), "w", encoding="utf-8") as fh:
+        json.dump(plan, fh, indent=2)
+    risk_pts = abs(plan["entry"] - plan["stop"])
+    E(stage="plan", agent="max", state="working", where="foundry", task="Build the plan", to="quinn", dur=10,
+      message="Plan: %s %.2f, stop %.2f (%.0f pt), target %.2f (%.1fR), out by %s ET at the latest." % (
+          "buy" if plan["side"] == "buy" else "sell", plan["entry"], plan["stop"], risk_pts, plan["target"], plan["target_r"], plan["exit_by"]))
+
+    # ---- Quinn: the odds
+    ev_s = setup["evidence"]
+    back = "Backtest: PF %.2f over %d out-of-sample trades (%.0f%% wins); train PF %.2f." % (ev_s["test_pf"], ev_s["test_n"], ev_s["test_win_pct"], ev_s["train_pf"])
+    odds_msg, odds_note = None, None
+    if args.csv or args.no_odds or text is None:
+        odds_note = "replay skipped (%s)" % ("local-file run" if args.csv else "offline/--no-odds")
+    else:
+        try:
+            tm_plan = normalize_futures_plan(dict(plan, symbol=data_sym, target=plan["target"]), tm)
+            until = None if setup["exit"] == "eod" else SM.clock12(plan["exit_by"])
+            tm_doc = tm.time_machine(text, tm_plan, now_utc, replays=10000, seed=19, until=until)
+            with open(repo_path("trader", "mnq_timemachine.json"), "w", encoding="utf-8") as fh:
+                json.dump(tm_doc, fh, indent=2)
+            mc = tm_doc["mc"]
+            odds_msg = "%s replays of the rest of the session: target first %.1f%%, stop first %.1f%%, average %+.2fR." % (
+                format(mc["replays"], ","), 100 * mc["p_target"], 100 * mc["p_stop"], mc["avg_R"])
+        except Exception as e:  # noqa: BLE001
+            odds_note = "replay unavailable (%s)" % str(e).splitlines()[0][:100]
+    E(stage="odds", agent="quinn", state="working", where="foundry", task="Replay 10,000 sessions", to="mia", dur=12,
+      message=(odds_msg + " " if odds_msg else (odds_note.capitalize() + ". " if odds_note else "")) + back, view=_jarvis_summary())
+
+    # ---- Mia: the ticket (sizing)
+    acct = account_state(cfg)
+    order = size_order(dict(plan), cfg, acct)
+    hf = halted(cfg)
+    if hf:
+        order["status"] = "BLOCK"
+        order["blocks"] = ["kill switch is on (%s) — trading halted" % os.path.relpath(hf, REPO)] + order["blocks"]
+    with open(repo_path("trader", "mnq_order.json"), "w", encoding="utf-8") as fh:
+        json.dump(order, fh, indent=2)
+    per = order["risk_per_contract_usd"]
+    if order["contracts"] > 0:
+        tmsg = "Ticket: %d MNQ (limited by %s). $%.0f at risk at the stop, $%.0f at the target." % (
+            order["contracts"], ", ".join(order["decided_by"]), order["total_risk_usd"], order["total_reward_usd"])
+    else:
+        tmsg = "0 contracts: the stop is $%.0f per contract, over the $%.0f max-loss cap." % (per, cfg["max_loss_per_trade_usd"])
+    E(stage="ticket", agent="mia", state="working", where="studio", task="Write the ticket", to="iris", dur=10, message=tmsg, view=_jarvis_summary())
+
+    # ---- Iris: the risk check
+    if order["status"] == "READY":
+        imsg = "READY. $%.0f of risk is inside the $%.0f cap, $%.0f of room to the trailing floor, kill switch clear, %s." % (
+            order["total_risk_usd"], cfg["max_loss_per_trade_usd"], acct["floor_headroom"], "paper" if order["paper"] else "LIVE")
+    else:
+        if order["contracts"] == 0 and per > 0:
+            imsg = "BLOCK. One contract risks $%.0f at the stop and the cap is $%.0f a trade, so no size fits. Nothing goes out." % (per, cfg["max_loss_per_trade_usd"])
+        else:
+            imsg = "BLOCK. " + "; ".join(order["blocks"])
+    E(stage="risk", agent="iris", state="working", where="hq", task="Check the risk limits", to="rudy", dur=10, message=imsg, view=_jarvis_summary())
+
+    # ---- Rudy: dispatch (hands over; never places an order)
+    ready = order["status"] == "READY"
+    E(stage="dispatch", agent="rudy", state="working", where="tower", task="Hand over the ticket", launch=ready, dur=14,
+      message=("Ticket handed to the trader. Route it by hand via Topstep/Tradovate (%s). I placed nothing." % ("paper" if order["paper"] else "LIVE"))
+      if ready else "Held at the gate: this ticket does not go out.")
+    E(stage="done", agent="jarvis", state="idle", where="hq", dur=6, release=team, view=_jarvis_summary(),
+      message="Desk closed: %s → %s (%d MNQ, $%.0f at risk). Paper only." % (setup["id"], order["status"], order["contracts"], order["total_risk_usd"]))
+    return 0
+
+
 def build_parser():
     p = argparse.ArgumentParser(description="MNQ day-trade runner (paper by default; never places an order)")
     p.add_argument("--config", help="path to mnq.config.json")
@@ -379,6 +546,14 @@ def build_parser():
     s = sub.add_parser("size", help="size in MNQ contracts + Topstep risk")
     common(s); s.add_argument("--plan", default=None); s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_size)
+
+    s = sub.add_parser("desk", help="run a mined setup through the desk (each step a town agent) and log events")
+    common(s)
+    s.add_argument("--setup", default="nq_1100_orb15_long_biggap"); s.add_argument("--date", help="session date (default: today, New York)")
+    s.add_argument("--csv", help="read bars from a local 5-minute CSV instead of Yahoo")
+    s.add_argument("--window", type=int, default=45, help="with --csv: how many sessions to keep (Yahoo gives ~41)")
+    s.add_argument("--no-odds", action="store_true"); s.add_argument("--list", action="store_true")
+    s.set_defaults(func=cmd_desk)
 
     s = sub.add_parser("run", help="signal -> plan -> odds -> size")
     common(s)

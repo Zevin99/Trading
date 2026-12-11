@@ -1,0 +1,69 @@
+{
+  "_about": "Setups selected from backtest/miner.py (NQ 5m, 2016-2026, train <2022 / test 2022+, ATR and 20d mean use prior sessions only, gap as % of prior close, costs+slippage in). Stats are for 1 NQ-priced contract risk-sized to $100 in the backtest. Long-biased over a bull decade: paper-trade before trusting.",
+  "data_symbol": "NQ=F",
+  "trade_symbol": "MNQ=F",
+  "gap_thr_pct": 0.003476733977172959,
+  "gap_thr_note": "train median |gap|/prior close, years<2022",
+  "setups": [
+    {
+      "id": "nq_1100_orb15_long_biggap",
+      "label": "11:00 opening-range breakout (long) on big-gap days",
+      "side": "long",
+      "signal": "orb15+",
+      "entry_bar_start": "11:00",
+      "filter": "biggap",
+      "stop_atr": 0.3,
+      "target_r": 2.0,
+      "exit": "1h",
+      "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+      }
+    },
+    {
+      "id": "nq_1100_momopen_long_trend",
+      "label": "11:00 above the day's open (long) in an uptrend",
+      "side": "long",
+      "signal": "mom_open+",
+      "entry_bar_start": "11:00",
+      "filter": "with_trend",
+      "stop_atr": 0.3,
+      "target_r": 2.0,
+      "exit": "eod",
+      "evidence": {
+        "train_n": 564,
+        "train_pf": 1.2,
+        "train_t": 1.74,
+        "test_n": 367,
+        "test_pf": 1.29,
+        "test_t": 2.01,
+        "test_win_pct": 52.0
+      }
+    },
+    {
+      "id": "nq_0945_orb15_long_trend",
+      "label": "09:45 opening-range breakout (long) in an uptrend",
+      "side": "long",
+      "signal": "orb15+",
+      "entry_bar_start": "09:45",
+      "filter": "with_trend",
+      "stop_atr": 0.3,
+      "target_r": 2.0,
+      "exit": "eod",
+      "evidence": {
+        "train_n": 154,
+        "train_pf": 1.27,
+        "train_t": 1.27,
+        "test_n": 122,
+        "test_pf": 1.48,
+        "test_t": 1.85,
+        "test_win_pct": 48.4
+      }
+    }
+  ]
+}

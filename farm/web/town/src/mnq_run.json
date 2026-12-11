@@ -1,0 +1,752 @@
+{
+ "runs": [
+  {
+   "run": "20261211T062207Z",
+   "label": "NQ 2026-12-09 \u00b7 real limits ($200 max loss per trade)",
+   "events": [
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:07Z",
+     "stage": "kickoff",
+     "agent": "jarvis",
+     "state": "working",
+     "task": "MNQ desk \u2014 11:00 opening-range breakout (long) on big-gap days",
+     "message": "Desk is open. Testing \u201c11:00 opening-range breakout (long) on big-gap days\u201d. Limits: $200 a trade, $600 a day, paper.",
+     "dur": 8,
+     "where": "hq",
+     "to": "sam",
+     "view": {
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       }
+      },
+      "paper": true,
+      "halted": false
+     }
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:07Z",
+     "stage": "data",
+     "agent": "sam",
+     "state": "working",
+     "task": "Pull NQ=F 5-minute bars",
+     "message": "Loaded 47 prior sessions of NQ=F from Yahoo (latest 2026-12-08) and 78 bars for 2026-12-09.",
+     "dur": 10,
+     "where": "archive"
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:07Z",
+     "stage": "features",
+     "agent": "sam",
+     "state": "working",
+     "task": "ATR, gap and trend",
+     "message": "ATR(14) 725 pts \u00b7 gap -0.48% \u00b7 open 26588 vs 20-session mean 27095.",
+     "dur": 9,
+     "where": "archive",
+     "to": "max"
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:07Z",
+     "stage": "signal",
+     "agent": "max",
+     "state": "working",
+     "task": "Test the orb15+ signal at the 11:05 close",
+     "message": "TRIGGERED \u2014 signal met at the 11:05 close. the opening gap is -0.48% (at or over the 0.35% big-gap bar)",
+     "dur": 10,
+     "where": "foundry",
+     "view": {
+      "signal": {
+       "status": "TRIGGERED",
+       "why": "signal met at the 11:05 close. the opening gap is -0.48% (at or over the 0.35% big-gap bar)"
+      }
+     }
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:07Z",
+     "stage": "plan",
+     "agent": "max",
+     "state": "working",
+     "task": "Build the plan",
+     "message": "Plan: buy 26902.50, stop 26685.00 (218 pt), target 27337.50 (2.0R), out by 12:05 ET at the latest.",
+     "dur": 10,
+     "where": "foundry",
+     "to": "quinn"
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:08Z",
+     "stage": "odds",
+     "agent": "quinn",
+     "state": "working",
+     "task": "Replay 10,000 sessions",
+     "message": "10,000 replays of the rest of the session: target first 0.2%, stop first 11.0%, average +0.01R. Backtest: PF 1.33 over 276 out-of-sample trades (56% wins); train PF 1.31.",
+     "dur": 12,
+     "where": "foundry",
+     "to": "mia",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "PLAN (not sized)",
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "reward_risk": 2.0
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:08Z",
+     "stage": "ticket",
+     "agent": "mia",
+     "state": "working",
+     "task": "Write the ticket",
+     "message": "0 contracts: the stop is $435 per contract, over the $200 max-loss cap.",
+     "dur": 10,
+     "where": "studio",
+     "to": "iris",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "BLOCK",
+       "contracts": 0,
+       "decided_by": [
+        "max loss / trade"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 0.0,
+       "total_reward_usd": 0.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [
+        "stop is too far for the risk limits \u2014 0 contracts (max loss / trade 0, max contracts 5, daily loss left 1, trailing floor 4)"
+       ],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:08Z",
+     "stage": "risk",
+     "agent": "iris",
+     "state": "working",
+     "task": "Check the risk limits",
+     "message": "BLOCK. One contract risks $435 at the stop and the cap is $200 a trade, so no size fits. Nothing goes out.",
+     "dur": 10,
+     "where": "hq",
+     "to": "rudy",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "BLOCK",
+       "contracts": 0,
+       "decided_by": [
+        "max loss / trade"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 0.0,
+       "total_reward_usd": 0.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [
+        "stop is too far for the risk limits \u2014 0 contracts (max loss / trade 0, max contracts 5, daily loss left 1, trailing floor 4)"
+       ],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:08Z",
+     "stage": "dispatch",
+     "agent": "rudy",
+     "state": "working",
+     "task": "Hand over the ticket",
+     "message": "Held at the gate: this ticket does not go out.",
+     "dur": 14,
+     "where": "tower"
+    },
+    {
+     "run": "20261211T062207Z",
+     "ts": "2026-12-11T06:22:08Z",
+     "stage": "done",
+     "agent": "jarvis",
+     "state": "idle",
+     "task": "",
+     "message": "Desk closed: nq_1100_orb15_long_biggap \u2192 BLOCK (0 MNQ, $0 at risk). Paper only.",
+     "dur": 6,
+     "where": "hq",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "BLOCK",
+       "contracts": 0,
+       "decided_by": [
+        "max loss / trade"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 0.0,
+       "total_reward_usd": 0.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [
+        "stop is too far for the risk limits \u2014 0 contracts (max loss / trade 0, max contracts 5, daily loss left 1, trailing floor 4)"
+       ],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     },
+     "release": [
+      "sam",
+      "max",
+      "quinn",
+      "mia",
+      "iris",
+      "rudy"
+     ]
+    }
+   ]
+  },
+  {
+   "run": "20261211T062210Z",
+   "label": "NQ 2026-12-09 \u00b7 what-if: $500 max loss per trade (so the ticket can go out)",
+   "events": [
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "kickoff",
+     "agent": "jarvis",
+     "state": "working",
+     "task": "MNQ desk \u2014 11:00 opening-range breakout (long) on big-gap days",
+     "message": "Desk is open. Testing \u201c11:00 opening-range breakout (long) on big-gap days\u201d. Limits: $500 a trade, $600 a day, paper.",
+     "dur": 8,
+     "where": "hq",
+     "to": "sam",
+     "view": {
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       }
+      },
+      "paper": true,
+      "halted": false
+     }
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "data",
+     "agent": "sam",
+     "state": "working",
+     "task": "Pull NQ=F 5-minute bars",
+     "message": "Loaded 47 prior sessions of NQ=F from Yahoo (latest 2026-12-08) and 78 bars for 2026-12-09.",
+     "dur": 10,
+     "where": "archive"
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "features",
+     "agent": "sam",
+     "state": "working",
+     "task": "ATR, gap and trend",
+     "message": "ATR(14) 725 pts \u00b7 gap -0.48% \u00b7 open 26588 vs 20-session mean 27095.",
+     "dur": 9,
+     "where": "archive",
+     "to": "max"
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "signal",
+     "agent": "max",
+     "state": "working",
+     "task": "Test the orb15+ signal at the 11:05 close",
+     "message": "TRIGGERED \u2014 signal met at the 11:05 close. the opening gap is -0.48% (at or over the 0.35% big-gap bar)",
+     "dur": 10,
+     "where": "foundry",
+     "view": {
+      "signal": {
+       "status": "TRIGGERED",
+       "why": "signal met at the 11:05 close. the opening gap is -0.48% (at or over the 0.35% big-gap bar)"
+      }
+     }
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "plan",
+     "agent": "max",
+     "state": "working",
+     "task": "Build the plan",
+     "message": "Plan: buy 26902.50, stop 26685.00 (218 pt), target 27337.50 (2.0R), out by 12:05 ET at the latest.",
+     "dur": 10,
+     "where": "foundry",
+     "to": "quinn"
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "odds",
+     "agent": "quinn",
+     "state": "working",
+     "task": "Replay 10,000 sessions",
+     "message": "10,000 replays of the rest of the session: target first 0.2%, stop first 11.0%, average +0.01R. Backtest: PF 1.33 over 276 out-of-sample trades (56% wins); train PF 1.31.",
+     "dur": 12,
+     "where": "foundry",
+     "to": "mia",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "PLAN (not sized)",
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "reward_risk": 2.0
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "ticket",
+     "agent": "mia",
+     "state": "working",
+     "task": "Write the ticket",
+     "message": "Ticket: 1 MNQ (limited by max loss / trade, daily loss left). $435 at risk at the stop, $870 at the target.",
+     "dur": 10,
+     "where": "studio",
+     "to": "iris",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "READY",
+       "contracts": 1,
+       "decided_by": [
+        "max loss / trade",
+        "daily loss left"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 435.0,
+       "total_reward_usd": 870.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "risk",
+     "agent": "iris",
+     "state": "working",
+     "task": "Check the risk limits",
+     "message": "READY. $435 of risk is inside the $500 cap, $2000 of room to the trailing floor, kill switch clear, paper.",
+     "dur": 10,
+     "where": "hq",
+     "to": "rudy",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "READY",
+       "contracts": 1,
+       "decided_by": [
+        "max loss / trade",
+        "daily loss left"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 435.0,
+       "total_reward_usd": 870.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     }
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "dispatch",
+     "agent": "rudy",
+     "state": "working",
+     "task": "Hand over the ticket",
+     "message": "Ticket handed to the trader. Route it by hand via Topstep/Tradovate (paper). I placed nothing.",
+     "dur": 14,
+     "where": "tower",
+     "launch": true
+    },
+    {
+     "run": "20261211T062210Z",
+     "ts": "2026-12-11T06:22:10Z",
+     "stage": "done",
+     "agent": "jarvis",
+     "state": "idle",
+     "task": "",
+     "message": "Desk closed: nq_1100_orb15_long_biggap \u2192 READY (1 MNQ, $435 at risk). Paper only.",
+     "dur": 6,
+     "where": "hq",
+     "view": {
+      "halted": false,
+      "paper": true,
+      "setup": {
+       "id": "nq_1100_orb15_long_biggap",
+       "label": "11:00 opening-range breakout (long) on big-gap days",
+       "evidence": {
+        "train_n": 269,
+        "train_pf": 1.31,
+        "train_t": 1.64,
+        "test_n": 276,
+        "test_pf": 1.33,
+        "test_t": 1.79,
+        "test_win_pct": 56.2
+       },
+       "exit_by": "12:05",
+       "exit_rule": "1h"
+      },
+      "order": {
+       "symbol": "MNQ=F",
+       "side": "buy",
+       "date": "2026-12-09",
+       "status": "READY",
+       "contracts": 1,
+       "decided_by": [
+        "max loss / trade",
+        "daily loss left"
+       ],
+       "entry": 26902.5,
+       "stop": 26685.0,
+       "target": 27337.5,
+       "risk_points": 217.5,
+       "reward_points": 435.0,
+       "reward_risk": 2.0,
+       "total_risk_usd": 435.0,
+       "total_reward_usd": 870.0,
+       "risk_per_contract_usd": 435.0,
+       "blocks": [],
+       "account": {
+        "floor_headroom": 2000.0
+       }
+      },
+      "odds": {
+       "target_first": 0.0023,
+       "stop_first": 0.1097,
+       "neither": 0.888,
+       "green": 0.5084,
+       "avg_R": 0.009,
+       "replays": 10000,
+       "pool_sessions": 45,
+       "median_close": 26905.92,
+       "data_last_bar": "2026-12-10 15:55 ET",
+       "plan": {
+        "date": "2026-12-09",
+        "entry": 26902.5,
+        "stop": 26685.0,
+        "target": 27337.5,
+        "entry_time": "11:05 AM"
+       },
+       "matches_order": true
+      }
+     },
+     "release": [
+      "sam",
+      "max",
+      "quinn",
+      "mia",
+      "iris",
+      "rudy"
+     ]
+    }
+   ]
+  }
+ ]
+}

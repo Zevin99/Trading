@@ -30,8 +30,9 @@ Nasdaq-100 futures, CME; $2.00/point, 0.25 tick). The equity scanner/budget/
 risk/broker skills don't fit a futures contract, so a dedicated module wraps the
 parts that do:
 
-- `.claude/skills/mnq-daytrade/` — `mnq.py` (`signal`/`plan`/`odds`/`size`/`run`),
-  `mnq.config.json` (copy into `trader/`), `SKILL.md`, `test_mnq.py`.
+- `.claude/skills/mnq-daytrade/` — `mnq.py` (`signal`/`plan`/`odds`/`size`/`run`/`desk`),
+  `setups.json` + `setups.py` (the mined setups and their evaluator), `events.py` (the desk event log),
+  `mnq.config.json` (copy into `trader/`), `SKILL.md`, `test_mnq.py`, `test_setups.py`.
 - Reuses `trader-entry` + `trader-exit` for the signal/plan and the
   `trader-timemachine` engine for the odds; adds MNQ contract sizing + Topstep
   risk (trailing drawdown, daily-loss stop) aligned with the farm's 50K combine.
@@ -42,7 +43,9 @@ parts that do:
 ```bash
 python3 .claude/skills/mnq-daytrade/mnq.py run                 # during RTH: signal->plan->odds->size
 python3 .claude/skills/mnq-daytrade/mnq.py run --plan-ahead --entry N --or-high N --or-low N
-python3 .claude/skills/mnq-daytrade/test_mnq.py               # 9 offline tests
+python3 .claude/skills/mnq-daytrade/mnq.py desk --setup nq_1100_orb15_long_biggap   # a mined setup, each step an agent
+python3 .claude/skills/mnq-daytrade/test_mnq.py               # 9 offline sizing tests
+python3 .claude/skills/mnq-daytrade/test_setups.py            # evaluator tests + day-for-day match with the miner
 ```
 
 Network: the market-data hosts live on the personal `trading-data` cloud
@@ -55,3 +58,17 @@ ticket (contracts, stop/target dollars, Topstep floor room, BLOCK reasons), the 
 odds and the kill-switch state, refreshing every 5 s from `GET /api/mnq`. It is read-only and
 reads the files `mnq.py` writes under `trader/`. If the stored odds were run for a different
 plan than the current ticket, the page says so instead of showing them as if they applied.
+
+### The desk in the Christmas Agent Town
+
+`mnq.py desk` logs one event per step to `trader/mnq_events.jsonl` (who, what they did, the message, which
+building). Jarvis serves them at `GET /api/mnq/events?after=N`, and the town (`/town`) acts them out: Jarvis opens
+the desk at HQ, Sam pulls the NQ bars and features at the Archive, Max reads the signal and writes the plan in the
+Foundry, Quinn (the quant, added for this) replays 10,000 sessions, Mia writes the ticket in the Studio, Iris checks the
+risk at HQ and Rudy hands it over at the Dispatch Tower — the sleigh launches only on a READY ticket. Every message is built
+from a number that step computed. In the hosted artifact (no Jarvis behind it) the same town replays two **recorded** real runs
+embedded at build time (`farm/web/town/src/mnq_run.json`, written by `farm/web/town/embed_run.py`) and labels them as recorded.
+Test: `node farm/web/town/test/desk.cjs`.
+
+The panel and the card show the setup and the backtest evidence next to the ticket. Remember the evidence is modest and
+unproven (see `backtest/README.md`), and that the desk never places an order.

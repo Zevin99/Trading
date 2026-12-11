@@ -20,7 +20,7 @@ export const CHATTER = [
   ["max", "OTE entry filled on the sim, risk is one point."], ["jarvis", "Merry Christmas, team — keep it paper until it's proven."],
 ];
 const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for the Topstep/MNQ eval bot", mia: "the crypto 'marina' paper-trading agent",
-  sam: "the Kalshi sports scout who hunts betting edges", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
+  sam: "the Kalshi sports scout who hunts betting edges", quinn: "the quant who replays 10,000 sessions to price the odds before a ticket goes out", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
 const COMP2AGENT = { executor: "max", desk: "iris", kalshi: "sam", crypto_dock: "mia", crypto: "mia" };
 const numOrNull = (v) => (typeof v === "number" && isFinite(v) ? v : null);
 
@@ -32,7 +32,8 @@ export function createData(ctx) {
   const { bus, agents, wf } = ctx;
   let D; try { D = Object.assign(DEFAULT(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { D = DEFAULT(); }
   if (!Array.isArray(D.tasks) || !D.tasks.length) D.tasks = DEFAULT().tasks; if (!Array.isArray(D.feed)) D.feed = [];
-  const S = { D, mode: "demo", brain: null, busy: false, conn: "demo mode — simulated team", sub: "the Prop Farm night shift", halted: false, wf: null };
+  const S = { D, mode: "demo", brain: null, busy: false, conn: "demo mode — simulated team", sub: "the Prop Farm night shift", halted: false, wf: null,
+    desk: { playing: false, owned: new Set() } }; // desk.js fills this in: the agents acting out the MNQ pipeline
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ project: D.project, prog: D.prog, tasks: D.tasks, feed: D.feed.slice(-40) })); } catch (e) {} };
   const changed = () => { save(); bus.emit("data", S); };
   const postMsg = (k, t) => { D.feed.push({ k, t, tm: now() }); D.feed = D.feed.slice(-40); changed(); };
@@ -84,6 +85,7 @@ export function createData(ctx) {
   /** "Give the team a task": the 3D pipeline runs the work, the brain writes the words */
   function giveTask(txt) {
     txt = (txt || "").trim(); if (!txt) return false;
+    if (S.desk.playing) { postMsg("jarvis", "The MNQ desk is mid-run — I'll take “" + txt + "” when it closes."); return false; }
     if (wf.running) { postMsg("jarvis", "The pipeline is mid-delivery — I'll take “" + txt + "” as soon as the sleigh is away."); return false; }
     if (S.mode === "live" && !S.brain) postMsg("jarvis", "Live farm state is shown on the town. To brief the team in words I need a Claude key on the server — set ANTHROPIC_API_KEY (or jarvis/anthropic_key.txt) and restart Jarvis.");
     wf.run({ task: txt }); brainTask(txt); return true;
@@ -120,17 +122,19 @@ export function createData(ctx) {
     S.sub = S.brain ? "live AI agents · the Prop Farm" : "live farm state · the Prop Farm";
     const byName = {}; (s.components || []).forEach((c) => (byName[c.name] = c));
     agents.list.forEach((a) => {
+      if (S.desk.owned.has(a.k)) return; // the desk is acting out a real pipeline run: leave this agent to it
       let st, sub;
       if (a.k === "jarvis") { st = s.up > 0 && !s.halted ? "working" : "idle"; sub = s.up + "/" + s.total + " up · brain " + s.brain; }
       else if (a.k === "rudy") { st = "idle"; sub = "sleigh on standby"; }
+      else if (a.k === "quinn") { st = "idle"; sub = "replays run when the desk opens"; }
       else { const cn = Object.keys(COMP2AGENT).find((k) => COMP2AGENT[k] === a.k && byName[k]), c = cn ? byName[cn] : null; st = c && c.up && !c.halted ? "working" : "idle"; sub = subFor(a.k, c); }
       a.task = sub; a.hold = agents.time + 1e9;
       if (!a.locked && a.state !== st) agents.setState(a, st, { task: sub });
     });
     const ex = byName.executor && byName.executor.data;
     if (ex) { const st = numOrNull(ex.starting_balance), bal = numOrNull(ex.balance), tg = numOrNull(ex.target);
-      if (st != null && bal != null && tg != null && tg > st && !wf.running) { D.prog = Math.max(0, Math.min(1, (bal - st) / (tg - st))); D.project = "Eval: " + (ex.account || "account") + " — $" + Math.round(bal).toLocaleString() + " / $" + Math.round(tg).toLocaleString(); } }
-    if ((pay.accounts || []).length && !wf.running) D.tasks = pay.accounts.slice(0, 6).map((a) => ({ t: (a.label || a.source) + (a.payouts > 0 ? " — $" + Math.round(a.payouts) + " paid" : a.status ? " — " + a.status : ""), s: a.payouts > 0 ? "done" : "go" }));
+      if (st != null && bal != null && tg != null && tg > st && !wf.running && !S.desk.playing) { D.prog = Math.max(0, Math.min(1, (bal - st) / (tg - st))); D.project = "Eval: " + (ex.account || "account") + " — $" + Math.round(bal).toLocaleString() + " / $" + Math.round(tg).toLocaleString(); } }
+    if ((pay.accounts || []).length && !wf.running && !S.desk.playing) D.tasks = pay.accounts.slice(0, 6).map((a) => ({ t: (a.label || a.source) + (a.payouts > 0 ? " — $" + Math.round(a.payouts) + " paid" : a.status ? " — " + a.status : ""), s: a.payouts > 0 ? "done" : "go" }));
     // real events: component up/down, kill switch, booked payouts (a payout sends the sleigh out)
     if (prevSnap) {
       const prev = {}; (prevSnap.components || []).forEach((c) => (prev[c.name] = c));
@@ -138,15 +142,16 @@ export function createData(ctx) {
         if (c.up && !p.up) postMsg(ag, c.label + " is back up."); if (!c.up && p.up) postMsg(ag, c.label + " went down.");
         if (c.halted && !p.halted) postMsg(ag, "Kill switch ON — " + c.label + " halted."); if (!c.halted && p.halted) postMsg(ag, "Kill switch cleared — " + c.label + " resumed."); });
       const a = s.payouts && s.payouts.payouts_total, b = prevSnap.payouts && prevSnap.payouts.payouts_total;
-      if (typeof a === "number" && typeof b === "number" && a > b) { postMsg("jarvis", "Payout booked: +$" + Math.round(a - b).toLocaleString() + " (harvest $" + Math.round(a).toLocaleString() + ")."); if (!wf.running) wf.run({ task: "Payout +$" + Math.round(a - b).toLocaleString() + " — deliver it!" }); }
+      if (typeof a === "number" && typeof b === "number" && a > b) { postMsg("jarvis", "Payout booked: +$" + Math.round(a - b).toLocaleString() + " (harvest $" + Math.round(a).toLocaleString() + ")."); if (!wf.running && !S.desk.playing) wf.run({ task: "Payout +$" + Math.round(a - b).toLocaleString() + " — deliver it!" }); }
     }
     prevSnap = s; changed();
   }
 
   // MNQ day-trade summary (read-only; Jarvis /api/mnq). Live mode only — never invented in demo.
   async function pollMnq() {
+    if (S.desk.playing) return; // the desk is showing this run step by step; the finished state comes back after
     try { const r = await fetch("/api/mnq", { cache: "no-store" }); if (!r.ok) throw 0; S.mnq = await r.json(); } catch (e) { S.mnq = null; }
-    bus.emit("mnq", S.mnq);
+    bus.emit("mnq", S.mnq && Object.assign({}, S.mnq, { desk: { source: "live", playing: false, canReplay: !!(S.desk.canReplay && S.desk.canReplay()) } }));
   }
 
   /* ───── start up: detect live vs demo ───── */
@@ -157,9 +162,10 @@ export function createData(ctx) {
     else {
       S.mode = "demo"; syncFarmSnapshot(); setInterval(syncFarmSnapshot, 6000);
       try { const cap = window.claude && window.claude.use ? await window.claude.use("sample") : null; if (cap) { S.brain = cap; S.conn += " · Claude brain on"; S.sub = "live AI agents · the Prop Farm"; } } catch (e) {}
-      setInterval(() => { if (!S.busy && !wf.running) { const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
+      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
     }
     changed();
+    if (S.desk.start) S.desk.start();
   }
   S.boot = boot;
   return S;

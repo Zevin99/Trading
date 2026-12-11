@@ -47,6 +47,40 @@ python3 .claude/skills/mnq-daytrade/mnq.py run                          # all fo
 python3 .claude/skills/mnq-daytrade/mnq.py run --plan-ahead --entry N --or-high N --or-low N
 ```
 
+### The desk: mined setups, each step done by a town agent
+
+```bash
+python3 .claude/skills/mnq-daytrade/mnq.py desk --list                      # the three mined setups + their backtest numbers
+python3 .claude/skills/mnq-daytrade/mnq.py desk --setup nq_1100_orb15_long_biggap            # today, live from Yahoo (NQ=F)
+python3 .claude/skills/mnq-daytrade/mnq.py desk --setup nq_1100_orb15_long_biggap --date 2026-12-09   # a finished session
+python3 .claude/skills/mnq-daytrade/mnq.py desk --setup ... --csv data/NQ_5m.csv --date 2026-11-20    # your own file (no odds)
+```
+
+`desk` evaluates a setup from `setups.json` on the day's bars (`setups.py`), writes `trader/plan.json`, replays the
+odds (Time Machine, 10,000 sessions), sizes the ticket and runs the risk check — and logs one event per step to
+`trader/mnq_events.jsonl`. Jarvis serves them at `/api/mnq/events`; the Christmas Agent Town acts them out (Jarvis opens
+the desk, Sam pulls the bars and features, Max reads the signal and writes the plan, Quinn replays the odds, Mia writes the
+ticket, Iris checks the risk, Rudy hands it over — and the sleigh goes up only on a READY ticket). Every line an agent says
+is built from a number that step computed. Nothing is placed: Rudy hands the ticket to you to route by hand.
+
+The three setups were mined from 10 years of NQ (`backtest/miner.py`, train <2022 / test 2022+, costs and slippage in):
+
+| setup | train (pre-2022) | test (2022+) |
+|---|---|---|
+| `nq_1100_orb15_long_biggap` — 11:00 opening-range breakout, big-gap days, 0.3 ATR stop, 2R, out within 1 h | n 269, PF 1.31, t 1.64 | n 276, PF 1.33, t 1.79, 56% wins |
+| `nq_1100_momopen_long_trend` — 11:00 above the day's open, uptrend, 0.3 ATR, 2R, hold to the close | n 564, PF 1.20, t 1.74 | n 367, PF 1.29, t 2.01, 52% wins |
+| `nq_0945_orb15_long_trend` — 09:45 opening-range breakout, uptrend, 0.3 ATR, 2R, hold to the close | n 154, PF 1.27, t 1.27 | n 122, PF 1.48, t 1.85, 48% wins |
+
+`test_setups.py` replays all 2,770 NQ sessions through the live evaluator and requires the same trades and the same P&L
+(to 1e-6) as the miner. **Read these as modest and unproven**: none survives a multiple-testing (Bonferroni) bar, the edge is
+long-only across a decade-long bull market, and 2022 (a bear year) is the only down year in the test half.
+
+Two practical notes. (1) A 0.30 ATR stop on NQ is often $400+ per MNQ contract (the late-2026 ATR is ~700 points), so with
+the default `max_loss_per_trade_usd` of 200 the desk will correctly BLOCK (0 contracts) rather than widen the risk; raise the
+cap in `trader/mnq.config.json` only if you mean to. (2) Live ATR comes from Yahoo's ~47-session window; against the full
+history that is within ~0.6% on average (1.2% worst case in the last 25 sessions). Yahoo also has the odd bad tick (one
+NQ bar on 2026-10-30 spiked ~700 points above Databento's high): if a signal looks off, run it with `--csv` on your own file.
+
 `signal`/`plan` write `trader/entry.json` and `trader/plan.json` (shared with the
 pack). `odds` writes `trader/mnq_timemachine.json`. `size` writes
 `trader/mnq_order.json`.
@@ -85,6 +119,10 @@ negative in 2016-2020 and about zero in 2021+. Of 24 opening-range configs only 
 halves (long only, stop at the far side of the range), and by a thin margin. The Time Machine's 45-session
 odds are a sanity check, not evidence of edge. Size small and paper-trade until a rule survives out of sample.
 
+The grid miner (`backtest/miner.py`, 7,200 rules per symbol) finds a modest, concentrated signal on NQ — 10.5% of rules are
+profitable in both halves with PF > 1.1 against 0.8% for random strategies (~13×) — but **0 survive a multiple-testing bar**, and the
+numbers in the first version of the README were inflated by a lookahead bug (fixed; see `backtest/README.md`).
+
 ## Safety
 
 - **Paper by default.** This tool never places an order. Day-trade futures route
@@ -96,4 +134,5 @@ odds are a sanity check, not evidence of edge. Size small and paper-trade until 
   simulation from the last ~45 sessions, not a prediction: earnings, halts and
   news do things those sessions never did.
 
-Tests: `python3 .claude/skills/mnq-daytrade/test_mnq.py` (offline).
+Tests: `python3 .claude/skills/mnq-daytrade/test_mnq.py` (offline sizing) and `test_setups.py` (evaluator unit tests, plus the
+day-for-day match against the miner when `data/NQ_5m.csv` is present).

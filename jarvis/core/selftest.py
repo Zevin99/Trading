@@ -68,6 +68,23 @@ def run(cfg):
     ok("phone agent inert/fenced", not ph.key_present() or True,
        "no BLAND key" if not ph.key_present() else "key present (still allowlist+confirm gated)")
 
+    # 14 MNQ desk event reader (temp log, read only, only the newest run, only fresh lines)
+    try:
+        import json as _j, os as _o, tempfile as _t
+        from . import mnq as _m
+        fd, tmp = _t.mkstemp(suffix=".jsonl"); _o.close(fd)
+        with open(tmp, "w", encoding="utf-8") as fh:
+            for r, a in (("old", "sam"), ("new", "sam"), ("new", "max")):
+                fh.write(_j.dumps({"run": r, "agent": a, "stage": "x"}) + "\n")
+            fh.write("not json\n")
+        got = _m.events(0, path=tmp)
+        again = _m.events(got["last"], path=tmp)
+        _o.remove(tmp)
+        ok("mnq event reader", got["run"] == "new" and [e["agent"] for e in got["events"]] == ["sam", "max"]
+           and got["last"] == 3 and again["events"] == [], f"run={got['run']} last={got['last']}")
+    except Exception as exc:
+        ok("mnq event reader", False, str(exc))
+
     passed = sum(1 for c in checks if c[0])
     print(f"Jarvis selftest — {passed}/{len(checks)} checks passed\n")
     for good, name, detail in checks:

@@ -80,6 +80,10 @@ def build(path):
         for i in range(15, S):
             atr[i] = (atr[i - 1] * 13 + tr[i]) / 14
     sma20 = pd.Series(d_close).rolling(20).mean().to_numpy()
+    # NO LOOKAHEAD: the ATR and the 20-day mean at session i must use sessions up to i-1 only; the
+    # day's own range and close are not known at the entry bar. (Earlier versions leaked them.)
+    atr = np.concatenate([[np.nan], atr[:-1]])
+    sma20 = np.concatenate([[np.nan], sma20[:-1]])
     gap = d_open - pc
     # cumulative session VWAP up to each slot
     typ = (H + L + C) / 3.0
@@ -115,9 +119,9 @@ def filter_mask(D, filt, direction, gap_thr):
     if filt == "none":
         return np.ones(len(D["gap"]), bool)
     if filt == "biggap":
-        return np.abs(D["gap"]) >= gap_thr
+        return np.abs(D["gapx"]) >= gap_thr
     if filt == "smallgap":
-        return np.abs(D["gap"]) < gap_thr
+        return np.abs(D["gapx"]) < gap_thr
     if filt == "with_trend":
         up = D["C"][:, FLAT_SLOT] * 0 + D["d_open"] > D["sma20"]  # trend by open vs sma20
         up = D["d_open"] > D["sma20"]
@@ -182,7 +186,7 @@ def metrics(pnl):
 
 def run_symbol(D, sym, split, risk, rng):
     tr_mask_year = D["years"] < split
-    gap_thr = float(np.nanmedian(np.abs(D["gap"][tr_mask_year])))
+    gap_thr = float(np.nanmedian(np.abs(D["gapx"][tr_mask_year])))
     rows = []
     for entry, sig, filt, sa, tr_, ex in itertools.product(ENTRY_SLOT, SIGNALS, FILTERS, STOP_ATR, TARGET_R, EXITS):
         r = simulate(D, sym, entry, sig, filt, sa, tr_, ex, risk, gap_thr)
@@ -244,6 +248,8 @@ def main(argv=None):
     ap.add_argument("--split", type=int, default=2022, help="first out-of-sample year")
     ap.add_argument("--risk", type=float, default=100.0, help="$ risk per trade")
     ap.add_argument("--noise", type=int, default=400, help="random-strategy trials for the yardstick")
+    ap.add_argument("--gap-mode", choices=("pct", "pts"), default="pct",
+                    help="gap size as %% of prior close (default) or raw points (drifts with price level)")
     ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
     rng = np.random.default_rng(19)
@@ -252,6 +258,8 @@ def main(argv=None):
     for path in a.csv:
         sym = a.sym or ("ES" if "ES" in os.path.basename(path).upper() else "NQ")
         D = build(path)
+        # gap in % of the prior close by default: a fixed point threshold drifts as the index price rises
+        D["gapx"] = D["gap"] / (D["d_open"] - D["gap"]) if a.gap_mode == "pct" else D["gap"]
         rows, gap_thr = run_symbol(D, sym, a.split, a.risk, rng)
         ns, nt = noise_rate(D, sym, a.split, a.risk, gap_thr, a.noise, rng)
         all_rows += rows
@@ -261,6 +269,7 @@ def main(argv=None):
         surv = df[(df.net_tr > 0) & (df.pf_tr > 1.1) & (df.net_te > 0) & (df.pf_te > 1.1) & (df.t_te >= bonf_t)] if n else df
         print("\n===== %s  (%d sessions %d-%d, split %d; MNQ/MES $%.0f risk/trade) =====" % (
             sym, len(D["days"]), D["years"].min(), D["years"].max(), a.split, a.risk))
+        print("gap threshold (train median |gap|, %s): %.4f" % (a.gap_mode, gap_thr))
         print("%d configs scored. TEST profitable: %.1f%%. Bonferroni t bar for %d tests: %.2f" % (
             n, 100 * (df.net_te > 0).mean() if n else 0, n, bonf_t))
         noise_pct = (100.0 * ns / nt) if nt else 0.0

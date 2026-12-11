@@ -96,19 +96,28 @@ It sizes to a fixed $ risk/trade (MNQ $2/pt, MES $5/pt). The gap/trend threshold
 python backtest/miner.py data/NQ_5m.csv data/ES_5m.csv --out backtest/out/miner.parquet
 ```
 
-What it reports, and why it's honest about multiple testing:
+What it reports, and why it's honest about multiple testing (numbers from the corrected run, see the note below):
 - With a **Bonferroni** bar (t ≥ ~4.5 for 7,200 tests), **0 configs survive** on either symbol — no
   single rule is individually "proven," and the highest TEST t-stats belong to rules that *lose* in
   2016-2021 and only work post-2022 (regime luck, not edge).
 - Fairer middle ground — profitable in **both** halves with PF > 1.1:
-  **NQ 7.9% of configs vs ~0.2% for random strategies (~40× noise); ES 1.7% vs ~0%.** So there is
-  real, if modest, signal on NQ — concentrated, not a single magic setting.
-- The robust NQ cluster (positive and t ≥ 1.5 in **both** halves, 35 configs) is written to
-  `backtest/finalists_reproduced.csv`. It centres on: **09:45 `orb15+` with `biggap` or `with_trend`,
-  0.15-0.30 ATR stop, ~2R** and **10:30 `orb15-`/`orb30-` on `biggap` days**. This independently
-  reproduces the *family* of setups in the uploaded `finalists.csv` from the raw bars — not the exact
-  numbers (signal/filter definitions here are my own).
+  **NQ 10.5% of configs (756 of 7,200) vs 0.8% for random strategies (~13× noise); ES 2.0% vs 0.0%.**
+  So there is a modest signal on NQ — concentrated in a few families, not a single magic setting.
+- The robust NQ cluster (positive and t ≥ 1.5 in **both** halves) is 31 configs (ES: 1), written to
+  `backtest/finalists_reproduced.csv`. By family: **11:00 `orb15+` on big-gap days (10 configs)**,
+  **09:45 `orb15+` with the trend (7)**, **11:00 `mom_open+` with the trend (5)**, then singles. Three
+  of them are wired into `mnq-daytrade` as paper-only setups (see `.claude/skills/mnq-daytrade/setups.json`)
+  and `test_setups.py` proves the live evaluator takes the same trades and books the same P&L as the miner
+  on all 2,770 sessions.
 
-Caveats: NQ's edge is long-biased across a decade-long bull, so some of the 7.9% is beta, not skill;
-the strongest single config still fails Bonferroni; and in-sample selection of a "best" rule will
-overstate live results. Paper-trade any pick and size small.
+**Correction.** An earlier version of this file said "NQ 7.9% vs ~0.2% (~40× noise), 35 robust configs,
+centred on 09:45 `orb15+`". That run had two flaws, both fixed in `miner.py`: (1) the gap-filter threshold was
+a fixed number of points, so as NQ rose from ~4,000 to ~26,000 "big gap" became true on 74-90% of days (it is
+now a percent of the prior close, train median); (2) **lookahead** — the daily ATR and 20-session mean used
+the session being traded, so the stop and trend filter knew that day's range and close (both are now shifted
+one session). Those numbers are superseded; the ones above are the corrected ones. I did not re-check the
+claim that the family matches your uploaded `finalists.csv` after the fix.
+
+Caveats: NQ's edge is long-biased across a decade-long bull, so some of the 10.5% is beta, not skill; the
+test half (2022+) contains one bear year; the strongest single config still fails Bonferroni; and in-sample
+selection of a "best" rule will overstate live results. Paper-trade any pick and size small.

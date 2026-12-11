@@ -8,6 +8,7 @@ Routes:
   GET  /chart            live equity curves (web/chart.html)
   GET  /mnq              MNQ day-trade panel (web/mnq.html)
   GET  /api/mnq          MNQ plan / sized order / Time Machine odds (read only)
+  GET  /api/mnq/events   what each desk agent did, step by step (?after=N, ?run=ID; read only)
   GET  /api/equity       logged equity time series (real points only)
   GET  /api/status       farm status JSON (real data only)
   GET  /api/history      last conversation turns
@@ -19,6 +20,7 @@ so a page on another origin cannot drive it.
 """
 import json
 import os
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import brain, config, equity, mnq, status
@@ -78,6 +80,9 @@ class Handler(BaseHTTPRequestHandler):
             self._file("mnq.html", "text/html; charset=utf-8")
         elif self.path == "/api/mnq":
             self._send(200, mnq.summary(cfg))
+        elif self.path.split("?")[0] == "/api/mnq/events":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            self._send(200, mnq.events((q.get("after") or ["0"])[0], (q.get("run") or [None])[0]))
         elif self.path == "/api/equity":
             self._send(200, equity.series(cfg))
         elif self.path == "/api/status":

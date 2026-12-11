@@ -19,6 +19,7 @@ import { Workflow } from "./workflow.js";
 import { createData } from "./data.js";
 import { installHooks } from "./hooks.js";
 import { initHUD } from "./hud.js";
+import { createDesk } from "./desk.js";
 
 const canvas = document.getElementById("stage");
 let renderer;
@@ -93,6 +94,7 @@ canvas.addEventListener("pointerup", (e) => {
 const S = createData(ctx); ctx.data = S;
 const hooks = installHooks(ctx, S);
 initHUD(ctx, S, hooks);
+ctx.desk = createDesk(ctx, S, hooks);
 if (!window.__TOWN_MANUAL) S.boot(); else S.changed();
 
 let time = 0;
@@ -103,7 +105,7 @@ function frame(dt) {
   ctx.world.update(dt, time); ctx.square.update(dt, time);
   // simulation runs on scaled time (1x / 2x / 5x), in small fixed steps so walking stays stable at 5x
   let sdt = dt * sim.speed; const n = Math.max(1, Math.ceil(sdt / 0.045)); sdt /= n;
-  for (let i = 0; i < n; i++) { agents.update(sdt, time); wf.update(sdt); ctx.town.update(sdt, time, agents.list); }
+  for (let i = 0; i < n; i++) { agents.update(sdt, time); wf.update(sdt); ctx.desk.update(sdt); ctx.town.update(sdt, time, agents.list); }
   fx.snow.update(dt, controls.target, lighting.cur.snowTint);
   rig.update(sdt * n, dt, time);
   agents.project(camera, W, H, dt);

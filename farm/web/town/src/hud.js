@@ -83,29 +83,39 @@ export function initHUD(ctx, S, hooks) {
   const usd = (n) => (n == null ? "—" : "$" + Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 }));
   const pc = (p) => (p == null ? "—" : (100 * p).toFixed(1) + "%");
   function renderMnq(d) {
-    const card = $("c-mnq"), o = d && d.order;
-    if (!d || !o) { card.style.display = "none"; return; }
+    const card = $("c-mnq"), o = (d && d.order) || null, dk = (d && d.desk) || null, sg = d && d.signal, su = d && d.setup;
+    if (!d || (!o && !su && !sg && !(dk && dk.idle))) { card.style.display = "none"; return; }
     card.style.display = "";
-    const st = d.halted ? "HALTED" : o.status || "—", ok = st === "READY";
-    const b = $("mnq-st"); b.textContent = st; b.style.background = ok ? "#16a34a" : "#b91c1c"; b.style.color = "#fff"; b.style.borderColor = "transparent";
-    $("mnq-n").textContent = o.contracts != null ? o.contracts : "—"; $("mnq-n").style.color = o.contracts ? "var(--green)" : "var(--red)";
-    $("mnq-by").textContent = o.decided_by && o.decided_by.length ? "limited by " + o.decided_by.join(", ") : "";
-    $("mnq-entry").textContent = px(o.entry);
-    $("mnq-stop").textContent = px(o.stop) + (o.risk_points != null ? ` (${o.risk_points} pt)` : "");
-    $("mnq-tgt").textContent = px(o.target) + (o.reward_points != null ? ` (${o.reward_points} pt)` : "");
-    $("mnq-risk").textContent = usd(o.total_risk_usd) + (o.total_reward_usd != null ? " → " + usd(o.total_reward_usd) : "");
-    const a = o.account || {}; $("mnq-room").textContent = usd(a.floor_headroom);
+    const st = d.halted ? "HALTED" : o ? o.status || "—" : sg ? sg.status.replace("_", " ") : "IDLE", ok = st === "READY", bad = st === "BLOCK" || st === "HALTED";
+    const b = $("mnq-st"); b.textContent = st; b.style.background = ok ? "#16a34a" : bad ? "#b91c1c" : "#475569"; b.style.color = "#fff"; b.style.borderColor = "transparent";
+    const ev = su && su.evidence;
+    $("mnq-setup").textContent = su ? su.label + (ev ? ` · backtest out-of-sample PF ${ev.test_pf} on ${ev.test_n} trades` : "") : "";
+    $("mnq-signal").textContent = sg ? sg.why : "";
+    const oo = o || {};
+    $("mnq-n").textContent = oo.contracts != null ? oo.contracts : "—"; $("mnq-n").style.color = oo.contracts ? "var(--green)" : oo.contracts === 0 ? "var(--red)" : "var(--dim)";
+    $("mnq-by").textContent = oo.decided_by && oo.decided_by.length ? "limited by " + oo.decided_by.join(", ") : "";
+    $("mnq-entry").textContent = px(oo.entry);
+    $("mnq-stop").textContent = px(oo.stop) + (oo.risk_points != null ? ` (${oo.risk_points} pt)` : "");
+    $("mnq-tgt").textContent = px(oo.target) + (oo.reward_points != null ? ` (${oo.reward_points} pt)` : "");
+    $("mnq-risk").textContent = usd(oo.total_risk_usd) + (oo.total_reward_usd != null ? " → " + usd(oo.total_reward_usd) : "");
+    const a = oo.account || {}; $("mnq-room").textContent = usd(a.floor_headroom);
     const od = d.odds, bar = $("mnq-bar"), line = $("mnq-odds"), warn = $("mnq-warn");
     if (!od) { bar.innerHTML = ""; line.textContent = "no replay yet"; warn.style.display = "none"; }
     else {
       bar.innerHTML = `<i style="width:${100 * (od.target_first || 0)}%;background:var(--green)"></i><i style="width:${100 * (od.stop_first || 0)}%;background:var(--red)"></i><i style="width:${100 * (od.neither || 0)}%;background:#64748b"></i>`;
       line.textContent = `target ${pc(od.target_first)} · stop ${pc(od.stop_first)} · avg ${od.avg_R != null ? od.avg_R.toFixed(2) + "R" : "—"}`;
-      const mism = od.matches_order === false;
+      const mism = od.matches_order === false && !!o;
       warn.style.display = mism ? "" : "none"; if (mism) warn.textContent = "Odds are for a different plan — re-run them for this ticket.";
     }
-    const bl = (o.blocks || []).concat(d.halted ? ["kill switch is on — trading halted"] : []);
+    const bl = (oo.blocks || []).concat(d.halted ? ["kill switch is on — trading halted"] : []);
     $("mnq-blocks").textContent = bl.join(" · ");
+    // where this is coming from: a recorded real run (demo), a run happening now, or the latest files
+    const src = $("mnq-src"), rp = $("mnq-replay");
+    src.textContent = !dk ? "" : dk.playing ? (dk.source === "recorded" ? "● replaying a recorded real run — " : "● the desk is working — ") + (dk.label || "")
+      : dk.source === "recorded" ? "recorded real run — " + (dk.label || "") : dk.idle ? "recorded real runs are embedded in this page" : "";
+    rp.style.display = dk && dk.canReplay ? "" : "none"; rp.disabled = !!(dk && dk.playing); rp.textContent = dk && dk.playing ? "desk is working…" : "▶ Replay desk run";
   }
+  $("mnq-replay").onclick = () => { if (S.desk && S.desk.replay) S.desk.replay(); };
   bus.on("mnq", renderMnq);
 
   bus.on("state", () => { renderStats(); renderAgents(); renderInspector(false); });
