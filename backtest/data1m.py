@@ -15,11 +15,14 @@ SLOTS = 390
 OPEN_MIN = 9 * 60 + 30
 
 
-def build(path="data/NQ_1m.parquet", cache="backtest/out/nq1m_sessions.npz", force=False):
+def build(path="data/NQ_1m.parquet", cache="backtest/out/nq1m_sessions.npz", force=False, scale=1.0):
     if os.path.exists(cache) and not force:
         z = np.load(cache, allow_pickle=True)
         return {k: z[k] for k in z.files}
     d = pd.read_parquet(path, columns=["open", "high", "low", "close", "volume", "instrument_id"])
+    if scale != 1.0:                                       # e.g. ES x4 as an NQ-sized stand-in (same relative costs)
+        for c_ in ("open", "high", "low", "close"):
+            d[c_] = d[c_] * scale
     et = d.index.tz_convert("America/New_York")
     mod = (et.hour * 60 + et.minute).to_numpy()
     tday = (et + pd.Timedelta(hours=6)).normalize().tz_localize(None)       # Globex trading date (18:00 ET rolls to next day)
