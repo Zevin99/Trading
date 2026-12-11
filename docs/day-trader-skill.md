@@ -47,3 +47,11 @@ python3 .claude/skills/mnq-daytrade/test_mnq.py               # 9 offline tests
 
 Network: the market-data hosts live on the personal `trading-data` cloud
 environment (Yahoo, Nasdaq, SEC, House Clerk, Stooq, NYSE), not the Default.
+
+### MNQ panel in Jarvis
+
+`http://127.0.0.1:8788/mnq` (linked from the Jarvis home page) shows the latest sized
+ticket (contracts, stop/target dollars, Topstep floor room, BLOCK reasons), the Time Machine
+odds and the kill-switch state, refreshing every 5 s from `GET /api/mnq`. It is read-only and
+reads the files `mnq.py` writes under `trader/`. If the stored odds were run for a different
+plan than the current ticket, the page says so instead of showing them as if they applied.

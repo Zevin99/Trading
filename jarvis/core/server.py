@@ -6,6 +6,8 @@ Routes:
   GET  /office           3D Agent Office, live farm data (web/office.html)
   GET  /town             Christmas Agent Town (3D island), live farm data (web/town.html)
   GET  /chart            live equity curves (web/chart.html)
+  GET  /mnq              MNQ day-trade panel (web/mnq.html)
+  GET  /api/mnq          MNQ plan / sized order / Time Machine odds (read only)
   GET  /api/equity       logged equity time series (real points only)
   GET  /api/status       farm status JSON (real data only)
   GET  /api/history      last conversation turns
@@ -19,7 +21,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import brain, config, equity, status
+from . import brain, config, equity, mnq, status
 
 WEB = os.path.join(config.HERE, "web")
 _ALLOWED_HOSTS = None  # filled in by serve()
@@ -72,6 +74,10 @@ class Handler(BaseHTTPRequestHandler):
             self._file("town.html", "text/html; charset=utf-8")
         elif self.path.rstrip("/") == "/chart":
             self._file("chart.html", "text/html; charset=utf-8")
+        elif self.path.rstrip("/") == "/mnq":
+            self._file("mnq.html", "text/html; charset=utf-8")
+        elif self.path == "/api/mnq":
+            self._send(200, mnq.summary(cfg))
         elif self.path == "/api/equity":
             self._send(200, equity.series(cfg))
         elif self.path == "/api/status":
