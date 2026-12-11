@@ -26,9 +26,8 @@ export const AGENTS = [
   { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Working" },
 ];
 
-// Standing duties: the town has NO idle time on screen. When no real task is in front of an agent it shows a routine
-// chore of its role (data, evaluator, odds, risk floors, dispatch). These are LABELS ONLY - nothing is executing behind
-// them (the only real work is a desk run, `mnq.py desk`, which owns its agents while it plays). No numbers in them.
+// Standing duties FALLBACK labels. The real chores run in jarvis/core/duties.py (`jarvis.py duties`, started by `jarvis.py serve`) and
+// src/duties.js plays their real results; these labels show only when no runner is live and no recorded results are embedded.
 // [task, building, kind]  kind "think" = at the strategy board instead of a desk.
 export const DUTIES = {
   jarvis: [["reading the farm status board", "hq", "work"], ["checking the TRADING_HALTED kill switch", "hq", "work"], ["reviewing the MNQ desk log", "hq", "work"], ["setting the loss budget for the day", "hq", "think"], ["walking the plan past Iris", "hq", "work"], ["checking in at the foundry", "foundry", "work"]],

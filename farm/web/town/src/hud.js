@@ -121,6 +121,16 @@ export function initHUD(ctx, S, hooks) {
 
   bus.on("state", () => { renderStats(); renderAgents(); renderInspector(false); });
   bus.on("data", () => { renderStats(); renderTimeline(); renderFeed(); });
+  function renderJobs() {
+    const d = S.duties, st = d && d.state, el = $("jobstext"); if (!st || !el) return;
+    const n = st.finished, f = st.failed ? ` (${st.failed} failed)` : "";
+    let t, on = true;
+    if (st.source === "live" && st.alive) t = `real jobs: runner live · ${n} done${f}`;
+    else if (st.source === "recorded") { const ts = (d.recorded[d.recorded.length - 1] || {}).ts; t = `real jobs: replaying ${d.recorded.length} recorded results${ts ? " from " + new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""} · ${n} shown${f}`; }
+    else { t = "real jobs: runner offline — run  python jarvis/jarvis.py duties"; on = false; }
+    el.textContent = t; $("jobsline").classList.toggle("off", !on);
+  }
+  bus.on("dutyrunner", renderJobs); bus.on("duty", renderJobs);
   bus.on("wf", (e) => { renderSteps(e); renderStats(); });
 
   // manual state triggers + location

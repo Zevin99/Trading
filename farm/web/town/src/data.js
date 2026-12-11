@@ -50,7 +50,6 @@ export function createData(ctx) {
   const postMsg = (k, t, o) => { D.feed.push({ k, t, tm: now(), ai: !!(o && o.ai) }); D.feed = D.feed.slice(-40); changed(); };
   S.postMsg = postMsg; S.changed = changed;
   agents.dutyHold = (a) => S.desk.owned.has(a.k) || S.desk.playing || wf.running; // a real run / workflow owns the agent: duty rotation waits
-  if (!D.feed.length) CHATTER.slice(0, 5).forEach(([k, t]) => D.feed.push({ k, t, tm: now() }));
 
   // agent speech → the communication feed (only lines flagged for it)
   bus.on("say", ({ agent, text }) => postMsg(agent.k, text));
@@ -175,10 +174,11 @@ export function createData(ctx) {
     else {
       S.mode = "demo"; syncFarmSnapshot(); setInterval(syncFarmSnapshot, 6000);
       try { const cap = window.claude && window.claude.use ? await window.claude.use("sample") : null; if (cap) { S.brain = cap; S.conn += " · Claude brain on"; S.sub = "live AI agents · the Prop Farm"; } } catch (e) {}
-      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { if (S.desk.talk && Math.random() < 0.4 && !(S.chat && S.chat.ready())) { const [a, b, l, r] = pick(CONVOS); S.desk.talk(a, b, l, r); return; } const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
+      setInterval(() => { if (S.duties && S.duties.active()) return; /* real jobs are flowing: no simulated chatter */ if (!S.busy && !wf.running && !S.desk.playing) { if (S.desk.talk && Math.random() < 0.4 && !(S.chat && S.chat.ready())) { const [a, b, l, r] = pick(CONVOS); S.desk.talk(a, b, l, r); return; } const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
     }
     changed();
     if (S.desk.start) S.desk.start();
+    if (S.duties) S.duties.start();
   }
   S.boot = boot;
   return S;

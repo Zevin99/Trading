@@ -67,11 +67,30 @@ Edit the array at the top of **`src/config.js`** (`AGENTS`) to add / rename / re
 
 Three states, **no idle and no breaks**: **Working** (seated, typing, green ring, glass speech bubble) ·
 **Collaborating** (pair at the holographic table, candy-cane/gold energy arc, ends after ~30-40 s) · **Thinking**
-(pace at the holo whiteboard, `…` bubble). When no real task is in front of an agent it works a **standing duty** of
-its role (`DUTIES` in `src/config.js`: routine chores of that role, shown as labels only - nothing runs behind them; e.g. Iris "checking the trailing-drawdown floor",
-Sam "refreshing the 1-minute NQ bars"), rotating every 30-50 s and sometimes walking to another building. In live mode the
-real farm status rides on the same line ("... · DOWN · offline"), so nothing is hidden. Asking for `Idle` (hook, UI, desk
-release) gives the next duty. A real desk run (the only actual work) still takes over its agents and hands them back to a duty. Test: `test/duty.cjs`.
+(pace at the holo whiteboard, `…` bubble).
+
+**Every chore is a real job.** `python jarvis/jarvis.py duties` (also started automatically by `jarvis.py serve`; `--no-duties`
+turns it off) works through the agents in turn and RUNS each one's standing jobs - `jarvis/core/duties.py`, 21 jobs, all read-only
+except the journal append:
+
+| agent | jobs it actually runs |
+|---|---|
+| Sam | live delayed NQ quote (Yahoo) · 1-minute bar coverage / roll days · bad-tick scan of the last 60 sessions |
+| Max | candidate A on the latest session · backtest of a variant of A · the setup-evaluator test suite vs the miner |
+| Quinn | 300-run random-direction control on A · A's out-of-sample years · A priced on the MFFU Rapid 25K rules |
+| Iris | A's stop vs the 125-pt / $250 cap at today's ATR · A's drawdown vs the $1,000 floor · the account-rule test suite |
+| Jarvis | farm status board · TRADING_HALTED kill switch · the latest MNQ desk run |
+| Mia | crypto paper book · MFFU paper account · files the day's results into trader/duty_journal.md |
+| Rudy | the MNQ dispatch ticket · git pre-flight (committed / pushed) · kill switch |
+
+Each job logs `start` and `done` to `trader/duty_events.jsonl`; Jarvis serves it at `/api/duties` and `src/duties.js` plays it: the agent
+walks to the job's building and works on "▶ job", then says the result it computed ("✓ job — result", "✗ couldn't finish — why" on failure),
+which also goes to the team feed and the inspector log. While real jobs flow, the canned status bubbles and the simulated chatter are off
+and an agent never falls back to a label: between jobs it keeps its last real result. The published artifact has no Jarvis, so it replays the
+latest real result of every job, embedded at build time (`python3 embed_duties.py` -> `src/duty_run.json`, marked "recorded <date>").
+The HUD line under the connection status says which: "runner live · N done", "replaying N recorded results", or "runner offline".
+The `DUTIES` labels in `src/config.js` are only the fallback when neither exists. A desk run or the Santa's Pipeline still owns its agents.
+Tests: `test/duties.cjs` (recorded), `test/duties_live.cjs` (spawns `jarvis.py serve`), `python jarvis/test_duties.py`; `test/duty.cjs` (no idle).
 Movement is grid A\* (brick paths are cheaper than snow, string-pulled), agents sidestep each other, leave
 temporary footprints in untouched snow and the doors swing open as they arrive.
 

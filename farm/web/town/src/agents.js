@@ -114,7 +114,9 @@ export class Agents {
   /** the public way to change what an agent is doing. opts: {task, message, targetBuilding, spot, instant, quiet, noMove, partner} */
   setState(a, st, o = {}) {
     st = normState(st) || a.state;
-    if (st === "idle") { // there is no idle in this town: it is the next standing duty (a real chore of the role)
+    const real = st === "idle" ? this.afterIdle(a) : null; // real jobs are running: show the agent's last REAL result, not a label
+    if (real) { st = "working"; o = Object.assign({}, o, { task: real.task, targetBuilding: o.targetBuilding || real.where, spot: undefined }); }
+    if (st === "idle") { // there is no idle in this town: it is the next standing duty (a label of a chore of the role)
       const d = this.nextDuty(a), keep = WORK_BUILDINGS.includes(o.targetBuilding) && !o.spot;
       st = d.kind === "think" ? "thinking" : "working"; a.dutyText = d.text;
       o = Object.assign({}, o, { task: this.shown(a, d.text), targetBuilding: keep ? o.targetBuilding : (d.kind === "think" ? undefined : d.loc), spot: undefined, duty: true });
@@ -159,6 +161,10 @@ export class Agents {
   refreshTask(a) { if (a.isDuty && a.dutyText) { a.task = this.shown(a, a.dutyText); this.bus.emit("state", { agent: a, state: a.state }); } }
   /** predicate set by the data layer: true while a real run / workflow owns this agent */
   dutyHold() { return false; }
+  /** set by duties.js: true while real jobs are flowing (the canned status lines stay quiet) */
+  realOnly() { return false; }
+  /** set by duties.js: {task, where} of the agent's last real job result, or null */
+  afterIdle() { return null; }
 
   /** the next autonomous action once an agent has been sitting in a spot for long enough */
   idleAction(a) {
@@ -244,7 +250,7 @@ export class Agents {
       this.finish(a, dt, t);
     }
     this.updateArcs(dt);
-    if (this.autoDrift) for (const a of this.list) if (!a.locked && this.time > a.nextDrift && this.time > a.hold) this.drift(a);
+    if (this.autoDrift) for (const a of this.list) if (!a.locked && this.time > a.nextDrift && this.time > a.hold && !this.dutyHold(a)) this.drift(a);
   }
 
   /** demo behaviour: every so often an agent picks a new state so the town stays alive without a backend */
@@ -355,7 +361,7 @@ export class Agents {
     a.ringMat.opacity = strength * (0.75 + 0.25 * Math.sin(t * 3 + a.av.t0));
     a.pulse.scale.setScalar(1 + k * 1.1); a.pulseMat.opacity = a.state === "idle" ? 0 : (1 - k) * 0.5;
     // chatter while working
-    if (!a.locked && this.time > a.nextChat && a.state === "working" && a.mode === "at") { a.nextChat = this.time + rnd(26, 44); const l = SUBS[a.k]; if (l && a.bubble.until < this.time) this.say(a, pick(l), 5); }
+    if (!a.locked && this.time > a.nextChat && a.state === "working" && a.mode === "at") { a.nextChat = this.time + rnd(26, 44); const l = SUBS[a.k]; if (l && a.bubble.until < this.time && !this.realOnly()) this.say(a, pick(l), 5); }
   }
 
   /* ───────────────────────── arcs between collaborators ───────────────────────── */

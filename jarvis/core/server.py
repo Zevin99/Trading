@@ -9,6 +9,7 @@ Routes:
   GET  /mnq              MNQ day-trade panel (web/mnq.html)
   GET  /api/mnq          MNQ plan / sized order / Time Machine odds (read only)
   GET  /api/mnq/events   what each desk agent did, step by step (?after=N, ?run=ID; read only)
+  GET  /api/duties       the agents' real standing jobs, start/done events (?after=N; read only)
   GET  /api/equity       logged equity time series (real points only)
   GET  /api/status       farm status JSON (real data only)
   GET  /api/history      last conversation turns
@@ -23,7 +24,7 @@ import os
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import brain, config, equity, mnq, status
+from . import brain, config, duties, equity, mnq, status
 
 WEB = os.path.join(config.HERE, "web")
 _ALLOWED_HOSTS = None  # filled in by serve()
@@ -83,6 +84,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.split("?")[0] == "/api/mnq/events":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
             self._send(200, mnq.events((q.get("after") or ["0"])[0], (q.get("run") or [None])[0]))
+        elif self.path.split("?")[0] == "/api/duties":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            self._send(200, duties.events((q.get("after") or ["0"])[0]))
         elif self.path == "/api/equity":
             self._send(200, equity.series(cfg))
         elif self.path == "/api/status":
@@ -114,11 +118,15 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-def serve(cfg=None, open_browser=False):
+def serve(cfg=None, open_browser=False, run_duties=True, duty_gap=8.0):
     cfg = cfg or config.load()
     httpd = ThreadingHTTPServer((cfg.host, cfg.jarvis_port), Handler)
     url = f"http://{cfg.host}:{cfg.jarvis_port}/"
     print(f"Jarvis serving {url}  (console at {url}console)")
+    if run_duties:   # the town's agents run their standing jobs for real (read-only) while the site is up
+        import threading
+        threading.Thread(target=duties.run, kwargs=dict(cfg=cfg, gap=duty_gap, quiet=True), daemon=True, name="duties").start()
+        print("Duty runner on: the town's agents run their real jobs (read-only); --no-duties to turn it off")
     if open_browser:
         try:
             import webbrowser

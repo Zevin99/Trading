@@ -53,6 +53,8 @@ body.clean #left,body.clean #right,body.clean #dock,body.clean .panel{display:no
 .tab.on{background:var(--ac);border-color:transparent;color:#fff}.tab.on2{color:#cbb8ff;border-color:rgba(139,92,246,.5)}
 .conn{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--green);margin-bottom:12px}
 .conn .d{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex:none}
+.conn.jobs{margin-top:-8px;color:var(--blue)}.conn.jobs .d{background:var(--blue);box-shadow:0 0 8px var(--blue)}
+.conn.jobs.off{color:var(--gold)}.conn.jobs.off .d{background:var(--gold);box-shadow:none}
 .conn.halt{color:var(--red)}.conn.halt .d{background:var(--red);box-shadow:0 0 8px var(--red)}
 #demo-tag{margin-left:auto;font-size:9px;letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(245,179,1,.5);color:var(--gold);border-radius:999px;padding:1px 7px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
@@ -143,6 +145,7 @@ a{color:inherit}
   <div class="brand"><div class="logo">★</div><div><h1>Agent Town</h1><div class="s" id="brandsub">the Prop Farm night shift</div></div></div>
   <div class="tabs"><span class="tab on">Command Center</span><a class="tab on2" id="lfarm" href="#">Prop Farm ↗</a><a class="tab on2" href="https://claude.ai/artifact/9YqXXTgzXWJwLqFK398oJC">Agent Office ↗</a></div>
   <div class="conn" id="conn"><span class="d"></span><span id="conntext">connecting…</span><span id="demo-tag">demo</span></div>
+  <div class="conn jobs off" id="jobsline" title="Every chore an agent shows is a real job run by `python jarvis/jarvis.py duties` (read-only)"><span class="d"></span><span id="jobstext">real jobs: …</span></div>
   <div class="grid2">
     <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/7</div></div>
     <div class="stat"><div class="k">Ongoing tasks</div><div class="v" id="s-ongoing" style="color:var(--gold)">0</div></div>

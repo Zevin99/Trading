@@ -7,7 +7,7 @@ through the registry in jarvis.config.json (settings.farm_root points at the rep
 Usage:
   jarvis.py status                      whole farm: up/down + payouts
   jarvis.py up                          start the read-only feeds (NOT the bots)
-  jarvis.py serve [--open]              website on :8788 (landing / + console /console)
+  jarvis.py serve [--open] [--no-duties]   website on :8788; also runs the agents' real standing jobs
   jarvis.py start|stop|restart <name>   name = a component, a group, or 'all'
   jarvis.py halt                        trip kill switches + stop bots (feeds stay up)
   jarvis.py resume                      clear kill switches (does NOT start bots)
@@ -16,6 +16,8 @@ Usage:
   jarvis.py brain [--test]              is the Claude brain on?
   jarvis.py watch [--once]              periodic status poll
   jarvis.py selftest                    sanity checks; touches nothing
+  jarvis.py duties [--rounds N] [--gap S] [--only a,b]   the town's agents run their REAL standing jobs
+                                        (read-only checks, backtests, quotes, tests) -> trader/duty_events.jsonl
   jarvis.py call <e164> [purpose] [--confirm]   fenced phone agent (inert by default)
   jarvis.py call-me ["purpose"] [--confirm]     call your own phone (JARVIS_PHONE_ME)
 
@@ -53,7 +55,7 @@ def cmd_up(cfg, args):
 
 def cmd_serve(cfg, args):
     from core import server
-    server.serve(cfg, open_browser="--open" in args)
+    server.serve(cfg, open_browser="--open" in args, run_duties="--no-duties" not in args)
 
 
 def cmd_start(cfg, args):
@@ -142,13 +144,25 @@ def cmd_selftest(cfg, args):
     sys.exit(rc)
 
 
+def cmd_duties(cfg, args):
+    from core import duties
+    def opt(name, cast, default):
+        return cast(args[args.index(name) + 1]) if name in args and args.index(name) + 1 < len(args) else default
+    only = opt("--only", lambda v: v.split(","), None)
+    print("Duty runner: every agent's standing job runs for real (read-only). Ctrl-C to stop.")
+    try:
+        duties.run(cfg, rounds=opt("--rounds", int, 0), gap=opt("--gap", float, 6.0), only=only)
+    except KeyboardInterrupt:
+        print("\nduty runner stopped.")
+
+
 COMMANDS = {
     "status": cmd_status, "up": cmd_up, "serve": cmd_serve,
     "start": cmd_start, "stop": cmd_stop, "restart": cmd_restart,
     "halt": cmd_halt, "resume": cmd_resume, "ask": cmd_ask,
     "history": cmd_history, "requests": cmd_requests, "brain": cmd_brain,
     "watch": cmd_watch, "selftest": cmd_selftest, "call": cmd_call,
-    "call-me": cmd_call_me,
+    "call-me": cmd_call_me, "duties": cmd_duties,
 }
 
 

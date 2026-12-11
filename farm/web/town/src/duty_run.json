@@ -1,0 +1,236 @@
+{
+ "source": "trader/duty_events.jsonl",
+ "events": [
+  {
+   "agent": "sam",
+   "job": "live_quote",
+   "task": "fetching the latest NQ futures quote",
+   "where": "archive",
+   "kind": "work",
+   "ok": true,
+   "ms": 136,
+   "message": "NQ futures 26,359.00 at Dec 11 20:55 (delayed quote, Yahoo), +1.32% vs prior close 26,015.00",
+   "ts": "2026-12-11T21:05:25+00:00"
+  },
+  {
+   "agent": "max",
+   "job": "a_latest",
+   "task": "running candidate A on the latest session",
+   "where": "foundry",
+   "kind": "work",
+   "ok": true,
+   "ms": 665,
+   "message": "candidate A on the latest session (2026-11-26): no trade (gap +0.52% qualified but no 5-minute close above the 45-minute high by 14:00); last trade 2026-11-11, $68",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "quinn",
+   "job": "control",
+   "task": "running the random-direction control on A",
+   "where": "foundry",
+   "kind": "work",
+   "ok": true,
+   "ms": 54,
+   "message": "random-direction control: 300 coin-flip versions of A's trades made $3,853 on average (best $14,524); A's real $17,817 beats 100.0% of them",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "iris",
+   "job": "stop_cap",
+   "task": "checking A's stop against the $250 cap",
+   "where": "hq",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "ATR is 885 pts: A's 0.25 ATR stop would be 221 pts = $443 per MNQ; with the 125-pt cap it is 125 pts = $250 (25% of the $1,000 floor)",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "jarvis",
+   "job": "farm_status",
+   "task": "reading the farm status board",
+   "where": "hq",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "0 of 5 farm components up (down: executor, crypto_dock, kalshi, desk, crypto); kill switch off; brain: rules",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "mia",
+   "job": "crypto_book",
+   "task": "updating the crypto paper book",
+   "where": "studio",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "crypto paper book $25,016 ($16 on $25,000 start), floor $23,750, action 'trade', state from 2026-12-10T21:27",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "rudy",
+   "job": "ticket",
+   "task": "checking the MNQ dispatch ticket",
+   "where": "tower",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "MNQ ticket nq_1100_orb15_long_biggap for 2026-12-09: READY, 1 contract; paper only, nothing routed",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "sam",
+   "job": "bars_check",
+   "task": "checking the 1-minute NQ bars",
+   "where": "archive",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "2,770 sessions of 1-minute NQ bars, 2016-01-04 to 2026-11-26; 19 of the last 20 sessions are full; 1 roll day in the last 60",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "max",
+   "job": "variant",
+   "task": "backtesting a variant of A",
+   "where": "foundry",
+   "kind": "work",
+   "ok": true,
+   "ms": 2,
+   "message": "backtested A with a 30-minute range on 5-minute bars, stop 0.25 ATR: 670 trades, $14,795, PF 1.43 (A itself: 590 trades, $17,817)",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "quinn",
+   "job": "holdout",
+   "task": "checking A's out-of-sample years",
+   "where": "foundry",
+   "kind": "think",
+   "ok": true,
+   "ms": 0,
+   "message": "A out of sample - 2024: 61 trades $3,367; 2025: 52 trades $54; 2026: 52 trades $2,453",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "iris",
+   "job": "dd_floor",
+   "task": "checking A's drawdown against the $1,000 floor",
+   "where": "hq",
+   "kind": "think",
+   "ok": true,
+   "ms": 0,
+   "message": "A's worst closed-P&L drawdown over the last 250 sessions at 1 MNQ: $1,196, BEYOND the $1,000 trailing floor; worst single trade -$341",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "jarvis",
+   "job": "kill_switch",
+   "task": "checking the TRADING_HALTED kill switch",
+   "where": "hq",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "TRADING_HALTED is not set: the kill switch is off, bots stay paper",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "mia",
+   "job": "prop_book",
+   "task": "reading the MFFU paper account",
+   "where": "studio",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "MFFU 25K (paper/sim) paper account: balance $25,000, 0 trades, $0 payouts, target $26,250, trailing floor $24,000 (state from 2026-12-08T20:36)",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "rudy",
+   "job": "git",
+   "task": "pre-flight: is everything committed and pushed?",
+   "where": "tower",
+   "kind": "work",
+   "ok": true,
+   "ms": 6,
+   "message": "pre-flight on branch claude/eager-cray-tir2r9: 15 uncommitted changes, 0 commits not pushed",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "sam",
+   "job": "bad_ticks",
+   "task": "scanning the tape for bad ticks",
+   "where": "archive",
+   "kind": "work",
+   "ok": true,
+   "ms": 1,
+   "message": "scanned 23,400 one-minute bars (last 60 sessions): 0 bars wider than 12x the day's median, 0 minute-to-minute jumps over 0.5%; widest bar 9.6x median",
+   "ts": "2026-12-11T21:05:26+00:00"
+  },
+  {
+   "agent": "max",
+   "job": "setup_tests",
+   "task": "re-running the setup evaluator against the miner",
+   "where": "foundry",
+   "kind": "work",
+   "ok": true,
+   "ms": 10232,
+   "message": "setup evaluator vs the miner: Ran 13 tests, OK (10 s)",
+   "ts": "2026-12-11T21:05:36+00:00"
+  },
+  {
+   "agent": "quinn",
+   "job": "account_odds",
+   "task": "pricing A on the MFFU 25K account rules",
+   "where": "foundry",
+   "kind": "work",
+   "ok": true,
+   "ms": 13,
+   "message": "priced A on MFFU Rapid 25K (3 MNQ in the eval, 1 funded, 227 start dates, 2-year life): paid 72%, paid within a year 37%, median 50 weeks to the first payout, net after fees $1,527 per trader",
+   "ts": "2026-12-11T21:05:36+00:00"
+  },
+  {
+   "agent": "iris",
+   "job": "rule_tests",
+   "task": "re-running the account-rule tests",
+   "where": "hq",
+   "kind": "work",
+   "ok": true,
+   "ms": 801,
+   "message": "MFFU 25K account-rule tests: ALL 23 CHECKS PASSED (1 s)",
+   "ts": "2026-12-11T21:05:37+00:00"
+  },
+  {
+   "agent": "jarvis",
+   "job": "desk_log",
+   "task": "reviewing the MNQ desk log",
+   "where": "hq",
+   "kind": "think",
+   "ok": true,
+   "ms": 0,
+   "message": "last desk run 20261211 063212Z: 10 steps, ended at 'done'; setup 11:00 opening-range breakout (long) on big-gap days; ticket READY",
+   "ts": "2026-12-11T21:05:37+00:00"
+  },
+  {
+   "agent": "mia",
+   "job": "journal",
+   "task": "filing the duty journal",
+   "where": "studio",
+   "kind": "think",
+   "ok": true,
+   "ms": 0,
+   "message": "filed 12 of today's 48 finished jobs into trader/duty_journal.md (0 failed today)",
+   "ts": "2026-12-11T21:05:37+00:00"
+  },
+  {
+   "agent": "rudy",
+   "job": "kill_switch",
+   "task": "re-checking the kill-switch file",
+   "where": "tower",
+   "kind": "work",
+   "ok": true,
+   "ms": 0,
+   "message": "TRADING_HALTED is not set: the kill switch is off, bots stay paper",
+   "ts": "2026-12-11T21:05:37+00:00"
+  }
+ ]
+}
