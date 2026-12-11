@@ -16,10 +16,14 @@ def build_R(P, arr, cfgs, control, seed, batch=5000):
         r = np.full((len(p), S), np.nan); M.run_batch(p, *arr, SG, r); R[b0:b0 + batch] = r
     return R
 
-def stats(R, m):
-    X_ = R[:, m].astype(np.float64); ok = ~np.isnan(X_); n = ok.sum(1); Z = np.where(ok, X_, 0.0)
-    mean = Z.sum(1) / np.maximum(n, 1); sd = np.sqrt((np.where(ok, X_ - mean[:, None], 0.0) ** 2).sum(1) / np.maximum(n - 1, 1))
-    return n, mean, np.where(n > 2, mean / np.maximum(sd, 1e-9) * np.sqrt(n), 0.0)
+def stats(R, m, chunk=8000):
+    """per-config n, mean, t over the sessions in mask m (chunked: R can be 150k x 2.8k)"""
+    ns, ms, ts = [], [], []
+    for b in range(0, len(R), chunk):
+        X_ = R[b:b + chunk][:, m].astype(np.float64); ok = ~np.isnan(X_); n = ok.sum(1); Z = np.where(ok, X_, 0.0)
+        mean = Z.sum(1) / np.maximum(n, 1); sd = np.sqrt((np.where(ok, X_ - mean[:, None], 0.0) ** 2).sum(1) / np.maximum(n - 1, 1))
+        ns.append(n); ms.append(mean); ts.append(np.where(n > 2, mean / np.maximum(sd, 1e-9) * np.sqrt(n), 0.0))
+    return np.concatenate(ns), np.concatenate(ms), np.concatenate(ts)
 
 def wf(R, yrs, K, tmin, nmin, label):
     rows = []
