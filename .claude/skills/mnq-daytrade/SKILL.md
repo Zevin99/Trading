@@ -77,6 +77,14 @@ drawdown 2000). It reads live account state from `account.state_file`
 `max_loss_per_trade_usd`, `max_contracts`, `max_daily_loss_usd`,
 `max_trades_per_day`, `min_reward_risk`, `flat_by`, `paper`.
 
+## Backtest evidence (read before trusting a ticket)
+
+10 years of NQ 5-minute bars (2016-2026), 1 MNQ, fees and slippage in, run by `backtest/orb_study.py`.
+The default plan (15-minute range, stop at the range midpoint, 2R) has **no reliable edge**: average R was
+negative in 2016-2020 and about zero in 2021+. Of 24 opening-range configs only 2 were positive in both
+halves (long only, stop at the far side of the range), and by a thin margin. The Time Machine's 45-session
+odds are a sanity check, not evidence of edge. Size small and paper-trade until a rule survives out of sample.
+
 ## Safety
 
 - **Paper by default.** This tool never places an order. Day-trade futures route

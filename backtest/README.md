@@ -64,3 +64,22 @@ CSV input needs nothing beyond pandas.
   to 0, which flatters results. MNQ is ~$0.62/side; set it.
 - Past backtest performance is not a prediction. These are the same two edges the farm
   trades, tested on your data so the numbers are yours, not a QQQ stand-in.
+
+## 10-year ES/NQ data and the ORB study
+
+`data/ES_5m.csv` / `data/NQ_5m.csv` (columns `ts,o,h,l,c,v`, unix seconds UTC; from
+`get_databento.py`, Jan 2016 - Nov 2026) load as-is: `python backtest/run.py orb data/NQ_5m.csv --contracts 1 --mult 2 --fee-per-unit 0.62`.
+NQ prices are MNQ prices (MNQ is 1/10 the dollars per point, so `--mult 2`). `data/` is gitignored.
+
+`orb_study.py` tests the `mnq-daytrade` setup (opening-range breakout, stop at the range midpoint or
+far side, 1R/2R target, flat 15:55 ET) over the full history with costs and slippage, in-sample
+(2016-2020) vs out-of-sample (2021+), printing the whole 24-config grid:
+
+```bash
+python backtest/orb_study.py data/NQ_5m.csv
+```
+
+Result on NQ, 1 MNQ, $1.24 RT fees + 1 tick slippage each way: the default stop-at-range-midpoint has no
+reliable edge (avg R -0.04..-0.09 in 2016-2020, +0.01..+0.06 in 2021+). Only 2 of 24 configs are
+positive in both halves (long only, stop at the far side of the range, 2R: avg R +0.03 / +0.07).
+With 24 configs tried, treat that as weak evidence, not an edge.
