@@ -403,6 +403,7 @@ def cmd_desk(args):
 
     team = ["sam", "max", "quinn", "mia", "iris", "rudy"]
     E(stage="kickoff", agent="jarvis", state="working", where="hq", task="MNQ desk — " + setup["label"], to="sam", dur=8,
+      reply="On it. Pulling %s 5-minute bars and the last sessions for the averages." % data_sym,
       message="Desk is open. Testing “%s”. Limits: $%.0f a trade, $%.0f a day, paper." % (
           setup["label"], cfg["max_loss_per_trade_usd"], cfg["max_daily_loss_usd"]),
       view={"setup": {"id": setup["id"], "label": setup["label"], "evidence": setup["evidence"]}, "paper": True, "halted": bool(halted(cfg))})
@@ -432,7 +433,9 @@ def cmd_desk(args):
       message="Loaded %d prior sessions of %s from %s (latest %s) and %d bars for %s." % (len(prior), data_sym, src, last_prior, len(today), date))
     ev = SM.evaluate(setup, prior, today, doc["gap_thr_pct"])
     if "atr" in ev:
+        sd = setup["stop_atr"] * ev["atr"]
         E(stage="features", agent="sam", state="working", where="archive", task="ATR, gap and trend", to="max", dur=9,
+          reply="Thanks. A %.2f ATR stop is %.0f points here, and I'll read the %s close for the signal." % (setup["stop_atr"], sd, SM.clock12(ev["entry_time"])),
           message="ATR(14) %.0f pts · gap %+.2f%% · open %.0f vs 20-session mean %.0f." % (ev["atr"], ev["gap_pct"], ev["day_open"], ev["sma20"]))
     # ---- Max: the signal
     E(stage="signal", agent="max", state="working", where="foundry", task="Test the %s signal at the %s close" % (setup["signal"], ev["entry_time"]), dur=10,
@@ -454,6 +457,7 @@ def cmd_desk(args):
         json.dump(plan, fh, indent=2)
     risk_pts = abs(plan["entry"] - plan["stop"])
     E(stage="plan", agent="max", state="working", where="foundry", task="Build the plan", to="quinn", dur=10,
+      reply="Got it. Replaying a %s from %.2f, stop %.2f, target %.2f, out by %s ET." % ("buy" if plan["side"] == "buy" else "sell", plan["entry"], plan["stop"], plan["target"], plan["exit_by"]),
       message="Plan: %s %.2f, stop %.2f (%.0f pt), target %.2f (%.1fR), out by %s ET at the latest." % (
           "buy" if plan["side"] == "buy" else "sell", plan["entry"], plan["stop"], risk_pts, plan["target"], plan["target_r"], plan["exit_by"]))
 
@@ -475,7 +479,10 @@ def cmd_desk(args):
                 format(mc["replays"], ","), 100 * mc["p_target"], 100 * mc["p_stop"], mc["avg_R"])
         except Exception as e:  # noqa: BLE001
             odds_note = "replay unavailable (%s)" % str(e).splitlines()[0][:100]
-    E(stage="odds", agent="quinn", state="working", where="foundry", task="Replay 10,000 sessions", to="mia", dur=12,
+    per0 = risk_pts * float(cfg["point_value"])
+    areply = ("Thanks. The stop comes first %.0f%% of the time, so I size on the stop: $%.0f a contract." % (100 * mc["p_stop"], per0)) if odds_msg \
+        else ("Noted, there is no replay this time. Sizing on the stop: $%.0f a contract." % per0)
+    E(stage="odds", agent="quinn", state="working", where="foundry", task="Replay 10,000 sessions", to="mia", dur=12, reply=areply,
       message=(odds_msg + " " if odds_msg else (odds_note.capitalize() + ". " if odds_note else "")) + back, view=_jarvis_summary())
 
     # ---- Mia: the ticket (sizing)
@@ -493,7 +500,10 @@ def cmd_desk(args):
             order["contracts"], ", ".join(order["decided_by"]), order["total_risk_usd"], order["total_reward_usd"])
     else:
         tmsg = "0 contracts: the stop is $%.0f per contract, over the $%.0f max-loss cap." % (per, cfg["max_loss_per_trade_usd"])
-    E(stage="ticket", agent="mia", state="working", where="studio", task="Write the ticket", to="iris", dur=10, message=tmsg, view=_jarvis_summary())
+    ireply = ("Checking %d MNQ ($%.0f at risk) against the $%.0f cap, the $%.0f day limit and the trailing floor." % (
+        order["contracts"], order["total_risk_usd"], cfg["max_loss_per_trade_usd"], cfg["max_daily_loss_usd"])) if order["contracts"] > 0 else (
+        "Checking: one contract is $%.0f at the stop and the cap is $%.0f." % (per, cfg["max_loss_per_trade_usd"]))
+    E(stage="ticket", agent="mia", state="working", where="studio", task="Write the ticket", to="iris", dur=10, message=tmsg, reply=ireply, view=_jarvis_summary())
 
     # ---- Iris: the risk check
     if order["status"] == "READY":
@@ -504,11 +514,13 @@ def cmd_desk(args):
             imsg = "BLOCK. One contract risks $%.0f at the stop and the cap is $%.0f a trade, so no size fits. Nothing goes out." % (per, cfg["max_loss_per_trade_usd"])
         else:
             imsg = "BLOCK. " + "; ".join(order["blocks"])
-    E(stage="risk", agent="iris", state="working", where="hq", task="Check the risk limits", to="rudy", dur=10, message=imsg, view=_jarvis_summary())
+    rreply = "Understood. Loading the ticket for the trader." if order["status"] == "READY" else "Understood. The gate stays shut and nothing leaves the tower."
+    E(stage="risk", agent="iris", state="working", where="hq", task="Check the risk limits", to="rudy", dur=10, message=imsg, reply=rreply, view=_jarvis_summary())
 
     # ---- Rudy: dispatch (hands over; never places an order)
     ready = order["status"] == "READY"
-    E(stage="dispatch", agent="rudy", state="working", where="tower", task="Hand over the ticket", launch=ready, dur=14,
+    E(stage="dispatch", agent="rudy", state="working", where="tower", task="Hand over the ticket", launch=ready, dur=14, to="jarvis",
+      reply=("Thanks, Rudy. Logged as READY, paper only. Nothing was placed." if ready else "Thanks, Rudy. Logged as blocked. Nothing was placed."),
       message=("Ticket handed to the trader. Route it by hand via Topstep/Tradovate (%s). I placed nothing." % ("paper" if order["paper"] else "LIVE"))
       if ready else "Held at the gate: this ticket does not go out.")
     E(stage="done", agent="jarvis", state="idle", where="hq", dur=6, release=team, view=_jarvis_summary(),

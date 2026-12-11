@@ -23,7 +23,7 @@ const { chromium } = require("playwright"); const path = require("path");
     const events = await ev((i) => window.__town.ctx.desk.recorded[i].events, idx);
     await ev((i) => { const d = window.__town.ctx.desk; d.nextRec = i; d.count = 0; window.__sleighSeen = false; d.replay(); }, idx);
     ok("replay starts the desk", await ev(() => window.__town.ctx.desk.playing === true));
-    let launched = false, bad = [];
+    let launched = false, bad = [], replies = 0;
     for (let i = 0; i < events.length; i++) {
       for (let g = 0; g < 400 && (await ev(() => window.__town.ctx.desk.count)) < i + 1; g++) await ev(() => window.__run(0.5));
       const e = events[i];
@@ -33,10 +33,19 @@ const { chromium } = require("playwright"); const path = require("path");
       if (e.state !== "idle" && (got.state !== e.state || (want && got.loc !== want))) bad.push(`${e.stage}: ${e.agent} wanted ${e.state}@${want}, got ${got.state}@${got.loc}/${got.mode}`);
       if (e.state !== "idle" && e.task && got.task !== e.task) bad.push(`${e.stage}: task "${got.task}" != "${e.task}"`);
       if (e.launch) { await ev(() => window.__run(1)); launched = await ev(() => window.__town.ctx.town.sleigh.flying); }
-      const fed = await ev((m) => window.__town.ctx.data.D.feed.some((f) => f.t === m), e.message);
-      if (!fed) bad.push(`${e.stage}: "${e.message.slice(0, 40)}…" not in the feed`);
+      const nm = (k) => k[0].toUpperCase() + k.slice(1);
+      const said = (e.to ? "→ " + nm(e.to) + " · " : "") + e.message;
+      const fed = await ev(([k, m]) => window.__town.ctx.data.D.feed.some((f) => f.k === k && f.t === m), [e.agent, said]);
+      if (!fed) bad.push(`${e.stage}: "${said.slice(0, 40)}…" not in the feed`);
+      if (e.reply) { // the other agent answered, from the same numbers
+        replies++;
+        const want = "→ " + nm(e.agent) + " · " + e.reply;
+        const got = await ev(([k, m]) => window.__town.ctx.data.D.feed.some((f) => f.k === k && f.t === m), [e.to, want]);
+        if (!got) bad.push(`${e.stage}: ${e.to} did not answer "${e.reply.slice(0, 40)}…"`);
+      }
     }
     ok(`every step: the named agent is in the named building, state and task set, message in the feed (${events.length} steps)`, bad.length === 0, bad.slice(0, 3).join(" | "));
+    ok(`agents talk to each other: ${replies} hand-offs were answered by the receiving agent`, replies >= 5 && bad.length === 0, "replies=" + replies);
     await ev(() => window.__run(14));
     const want = events.some((e) => e.launch);
     ok("the sleigh launches exactly when the ticket is READY", launched === want, `ready=${want} launched=${launched}`);
@@ -48,6 +57,12 @@ const { chromium } = require("playwright"); const path = require("path");
     ok("card says it is a recorded run", /recorded real run/.test(card.src), card.src);
     await page.screenshot({ path: (process.argv[2] || "/tmp/desk") + "_run" + (idx + 1) + ".png" });
   }
+  // free conversation between two agents (also used for the demo chatter): line, arc, then the answer
+  await ev(() => { window.__town.ctx.desk.talk("sam", "max", "Found a thin edge tonight.", "Paper only. Log it."); });
+  await ev(() => window.__run(2));
+  ok("talk(): the arc links the two and the first line is up", await ev(() => window.__town.agents.links.length >= 1 && /thin edge/.test(window.__town.agents.byKey.sam.bubble.text)));
+  await ev(() => window.__run(7));
+  ok("talk(): the other agent answers, both lines in the channel", await ev(() => { const F = window.__town.ctx.data.D.feed; return F.some((f) => f.k === "sam" && f.t === "→ Max · Found a thin edge tonight.") && F.some((f) => f.k === "max" && f.t === "→ Sam · Paper only. Log it."); }));
   ok("project timeline shows the real steps", await ev(() => window.__town.ctx.data.D.tasks.length >= 6 && window.__town.ctx.data.D.tasks.every((t) => t.s === "done")));
   ok("no console errors", logs.length === 0, logs.slice(0, 3).join(" | "));
   console.log(fails ? "\n" + fails + " FAILED" : "\nall desk checks passed"); await browser.close(); process.exit(fails ? 1 : 0);

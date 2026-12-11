@@ -24,7 +24,26 @@ export function createDesk(ctx, S, hooks) {
   const { agents, wf, bus } = ctx, D = S.D, desk = S.desk;
   const recorded = (RECORDED && Array.isArray(RECORDED.runs) ? RECORDED.runs : []).filter((r) => r && r.events && r.events.length);
   Object.assign(desk, { recorded, source: null, label: "", view: null, stage: -1, lastLive: null, nextRec: 0, seen: 0, count: 0 });
-  let queue = [], hold = 0, quiet = 0, runId = null, rows = [], lastSeq = 0, polling = false;
+  let queue = [], hold = 0, quiet = 0, runId = null, rows = [], lastSeq = 0, polling = false, later = [];
+
+  /* ───────── agents talking to each other ───────── */
+  /** one line, said aloud (bubble), posted to the channel as "→ Name · text" and kept in the inspector log */
+  function speak(a, text, dur, to) {
+    if (!a || !text) return;
+    if (to) to.bubble.until = Math.min(to.bubble.until, agents.time); // taking turns: the one being answered stops talking
+    agents.say(a, text, dur, false);
+    S.postMsg(a.k, (to ? "→ " + to.name + " · " : "") + text);
+    agents.logEvent(a, (to ? "→ " + to.name + ": " : "") + text, "collab");
+  }
+  /** a short exchange: `a` says `line` to `b`, an arc links them, then `b` answers `reply` */
+  function talk(from, to, line, reply, o = {}) {
+    const a = agents.byKey[from], b = agents.byKey[to]; if (!a || !b || a.locked || b.locked) return false;
+    const gap = o.gap || 4.5;
+    hooks.triggerWorkflowEvent({ type: "handoff", from: a.k, to: b.k, seconds: gap + (o.tail || 4) });
+    if (line) speak(a, line, gap + 1, b);
+    if (reply) later.push({ t: gap, fn: () => speak(b, reply, o.tail ? o.tail + 1 : 6, a) });
+    return true;
+  }
 
   /* ───────── what the MNQ card shows ───────── */
   function card() {
@@ -47,9 +66,15 @@ export function createDesk(ctx, S, hooks) {
     desk.count++;
     const a = agents.byKey[ev.agent]; if (!a) return;
     desk.owned.add(ev.agent); if (ev.to) desk.owned.add(ev.to);
-    hooks.updateAgentState(ev.agent, { state: STATE[ev.state] || "Working", task: ev.task || undefined, message: ev.message || undefined, targetBuilding: ev.where || undefined });
-    if (ev.message) agents.say(a, ev.message, Math.max(6, (ev.dur || 8) - 1)); // keep the real result on screen for the whole step (no generic chatter in between)
-    if (ev.to && agents.byKey[ev.to]) hooks.triggerWorkflowEvent({ type: "handoff", from: ev.agent, to: ev.to, seconds: Math.max(4, Math.min(ev.dur || 8, 10)) });
+    hooks.updateAgentState(ev.agent, { state: STATE[ev.state] || "Working", task: ev.task || undefined, targetBuilding: ev.where || undefined });
+    const dur = ev.dur || 8, to = ev.to && agents.byKey[ev.to];
+    // the real result stays on screen for the whole step (no generic chatter in between); a hand-off is a real exchange:
+    // the next agent answers with a line built from the same numbers
+    speak(a, ev.message, Math.max(6, dur - 1), to || null);
+    if (to) {
+      hooks.triggerWorkflowEvent({ type: "handoff", from: ev.agent, to: ev.to, seconds: Math.max(5, Math.min(dur, 10)) });
+      if (ev.reply) later.push({ t: Math.min(6, Math.max(3.5, dur * 0.45)), fn: () => speak(to, ev.reply, Math.max(4, dur * 0.4), a) });
+    }
     if (ev.launch) hooks.triggerWorkflowEvent({ type: "sleigh", seconds: 24 });
     if (ev.view) desk.view = Object.assign({}, desk.view, ev.view);
     const i = STAGES.indexOf(ev.stage); desk.stage = i;
@@ -71,6 +96,7 @@ export function createDesk(ctx, S, hooks) {
 
   /* ───────── the clock ───────── */
   function update(dt) {
+    if (later.length) { later.forEach((x) => (x.t -= dt)); const due = later.filter((x) => x.t <= 0); if (due.length) { later = later.filter((x) => x.t > 0); due.forEach((x) => x.fn()); } }
     if (!desk.playing) return;
     if (hold > 0) { hold -= dt; return; }
     if (queue.length) {
@@ -83,7 +109,7 @@ export function createDesk(ctx, S, hooks) {
 
   /* ───────── entry points ───────── */
   function play(events, meta) {
-    queue = events.map((e) => [e, meta || {}]); hold = 0; quiet = 0; runId = null; desk.source = (meta && meta.source) || "recorded";
+    queue = events.map((e) => [e, meta || {}]); later = []; hold = 0; quiet = 0; runId = null; desk.source = (meta && meta.source) || "recorded";
     desk.playing = queue.length > 0; desk.owned.clear(); if (queue.length) { agents.list.forEach((a) => (a.hold = agents.time + 180)); }
     refresh(); return desk.playing;
   }
@@ -122,6 +148,6 @@ export function createDesk(ctx, S, hooks) {
       if (recorded.length && q.get("desk") !== "0" && !window.__TOWN_MANUAL) setTimeout(() => { if (!wf.running && !desk.playing) replay(); }, 3500);
     }
   }
-  desk.update = update; desk.start = start; desk.replay = replay; desk.play = play; desk.canReplay = canReplay; desk.card = card;
+  desk.talk = talk; desk.update = update; desk.start = start; desk.replay = replay; desk.play = play; desk.canReplay = canReplay; desk.card = card;
   return desk;
 }

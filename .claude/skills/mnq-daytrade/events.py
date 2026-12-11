@@ -13,6 +13,7 @@ Event fields
   state    working | collab | thinking | idle    where   town building id (hq archive foundry studio tower square ...)
   task     short label                           message what the agent says (a real result)
   to       optional agent key: draws a hand-off link from `agent` to `to`
+  reply    optional line the `to` agent answers with (built from the same numbers: a real reply, not chatter)
   dur      seconds the town gives this step on screen (before the next one)
   view     partial dashboard state ({order, odds, signal, setup, halted, paper}) merged as steps arrive
   launch   true on the dispatch step of a READY ticket (the sleigh goes up)
@@ -34,7 +35,7 @@ def new_run_id():
 
 
 def emit(run, stage, agent, state="working", task="", message="", where=None, to=None, dur=11,
-         view=None, launch=False, release=None, path=None, echo=True):
+         view=None, launch=False, release=None, reply=None, path=None, echo=True):
     path = path or PATH
     os.makedirs(os.path.dirname(path), exist_ok=True)
     rec = {"run": run, "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -45,6 +46,8 @@ def emit(run, stage, agent, state="working", task="", message="", where=None, to
         rec["to"] = to
     if view:
         rec["view"] = view
+    if reply and to:
+        rec["reply"] = reply
     if launch:
         rec["launch"] = True
     if release:
@@ -53,6 +56,8 @@ def emit(run, stage, agent, state="working", task="", message="", where=None, to
         fh.write(json.dumps(rec) + "\n")
     if echo:
         print("  [%s · %s] %s" % (AGENT_NAMES.get(agent, agent), stage, message or task))
+        if rec.get("reply"):
+            print("  [%s → %s] %s" % (AGENT_NAMES.get(to, to), AGENT_NAMES.get(agent, agent), reply))
     return rec
 
 

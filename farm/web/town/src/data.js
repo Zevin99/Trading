@@ -19,6 +19,17 @@ export const CHATTER = [
   ["sam", "De-vigged the consensus; edge is thin tonight."], ["iris", "Floor buffer looks healthy across the farm."],
   ["max", "OTE entry filled on the sim, risk is one point."], ["jarvis", "Merry Christmas, team — keep it paper until it's proven."],
 ];
+// two-way demo chatter ([from, to, line, reply]) — simulated, like CHATTER, and only ever shown in demo mode
+export const CONVOS = [
+  ["sam", "max", "Found a thin +EV under in tonight's slate. Want it on your sim book?", "Paper only for now. Log it and I'll check the fill model."],
+  ["iris", "max", "Floor buffer looks healthy across the farm. Keep the size small anyway.", "Copy that. One contract until the eval clears."],
+  ["mia", "iris", "The crypto marina is flat into the close. No edge, no trade.", "Good. Flat is a position I can sign off on."],
+  ["quinn", "max", "The 11:00 breakout holds up out of sample, but nothing survives the multiple-testing bar.", "So it stays on paper. Thanks for not letting me fool myself."],
+  ["jarvis", "rudy", "Anything waiting at the tower?", "Sleigh's fuelled with cocoa, nothing is cleared to go out."],
+  ["max", "quinn", "Can you replay that setup with a wider stop?", "Sure. A wider stop costs more per contract, so Iris will ask about the cap."],
+  ["sam", "iris", "De-vigged the consensus. The edge is thin tonight.", "Thin edges need small stakes. Log it, don't chase it."],
+  ["rudy", "jarvis", "Reindeer fed. Do we have a ticket to deliver?", "Not yet. Nothing goes out until Iris clears it."],
+];
 const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for the Topstep/MNQ eval bot", mia: "the crypto 'marina' paper-trading agent",
   sam: "the Kalshi sports scout who hunts betting edges", quinn: "the quant who replays 10,000 sessions to price the odds before a ticket goes out", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
 const COMP2AGENT = { executor: "max", desk: "iris", kalshi: "sam", crypto_dock: "mia", crypto: "mia" };
@@ -162,7 +173,7 @@ export function createData(ctx) {
     else {
       S.mode = "demo"; syncFarmSnapshot(); setInterval(syncFarmSnapshot, 6000);
       try { const cap = window.claude && window.claude.use ? await window.claude.use("sample") : null; if (cap) { S.brain = cap; S.conn += " · Claude brain on"; S.sub = "live AI agents · the Prop Farm"; } } catch (e) {}
-      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
+      setInterval(() => { if (!S.busy && !wf.running && !S.desk.playing) { if (S.desk.talk && Math.random() < 0.4) { const [a, b, l, r] = pick(CONVOS); S.desk.talk(a, b, l, r); return; } const [k, t] = pick(CHATTER); if (Math.random() < 0.7) postMsg(k, t); } }, 7200); // demo chatter only — labelled as simulated
     }
     changed();
     if (S.desk.start) S.desk.start();

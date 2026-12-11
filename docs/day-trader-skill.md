@@ -68,6 +68,11 @@ Foundry, Quinn (the quant, added for this) replays 10,000 sessions, Mia writes t
 risk at HQ and Rudy hands it over at the Dispatch Tower — the sleigh launches only on a READY ticket. Every message is built
 from a number that step computed. In the hosted artifact (no Jarvis behind it) the same town replays two **recorded** real runs
 embedded at build time (`farm/web/town/src/mnq_run.json`, written by `farm/web/town/embed_run.py`) and labels them as recorded.
+The agents also **talk to each other**: every hand-off is a short exchange. The sender says its real result ("→ Max · …" in
+the channel feed), an arc links the two, and the receiving agent answers with a line built from the same numbers (Max: "a 0.30 ATR
+stop is 217 points here"; Mia: "the stop comes first 11% of the time, so I size on the stop: $435 a contract"; Rudy: "the gate stays
+shut"). Replies are logged in the event (`reply`), so the recorded and live runs carry them. In the hosted demo, idle agents also
+hold short two-way chats, clearly the simulated kind like the rest of the demo chatter.
 Test: `node farm/web/town/test/desk.cjs`.
 
 The panel and the card show the setup and the backtest evidence next to the ticket. Remember the evidence is modest and
