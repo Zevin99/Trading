@@ -1,0 +1,583 @@
+desc,n_tr,mean_tr,pf_tr,n_va,mean_va,pf_va,t_tv,n_ho,mean_ho,pf_ho,t_ho
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",249,0.297,1.787,147,0.388,2.104,5.364,156,0.153,1.394,1.71
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-12:30, long | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",179,0.343,1.891,115,0.494,2.377,5.287,125,0.082,1.17,0.742
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit 15:55",219,0.435,1.842,134,0.451,1.883,5.039,135,0.244,1.457,1.875
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 2.0R target | exit 15:55",145,0.357,2.015,85,0.382,2.154,4.889,84,0.132,1.328,1.117
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, long | filter gap_up | stop 0.25 ATR | no target | exit 15:55",206,0.348,1.857,130,0.392,1.969,4.875,135,0.105,1.218,0.938
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",248,0.372,1.686,144,0.486,1.936,4.607,147,0.223,1.403,1.627
+"follow break of the 45m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit 15:55",277,0.172,1.616,166,0.216,1.72,4.595,177,0.058,1.189,0.961
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit 15:55",185,0.239,1.923,117,0.204,1.714,4.585,116,0.025,1.078,0.341
+"follow break of the 60m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",210,0.261,1.673,127,0.345,1.96,4.514,124,0.147,1.362,1.403
+"follow break of the 5m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",354,0.322,1.478,193,0.579,1.941,4.464,206,0.156,1.236,1.205
+"follow break of the overnight high/low on 1m bars until 12:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",357,0.361,1.52,216,0.534,1.804,4.387,208,0.098,1.136,0.703
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-12:30, long | filter on_up | stop 0.15 ATR | no target | exit 15:55",232,0.355,1.594,149,0.531,2.023,4.37,149,0.079,1.122,0.576
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:00-12:30, long | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",224,0.305,1.707,147,0.322,1.701,4.362,144,0.119,1.246,1.124
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",239,0.164,1.654,140,0.207,1.82,4.346,143,0.104,1.409,1.636
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",239,0.164,1.654,140,0.207,1.82,4.346,143,0.104,1.409,1.636
+"follow break of the 60m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | 2.0R target | exit 15:55",155,0.468,2.031,97,0.234,1.448,4.324,96,0.161,1.292,1.155
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",305,0.195,1.403,182,0.388,1.864,4.286,179,-0.024,0.956,-0.26
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-11:30, long | filter gap_up | stop 0.60 ATR | 1.0R target | exit 15:55",126,0.177,1.936,91,0.187,2.09,4.269,97,-0.017,0.939,-0.26
+"follow break of the 60m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",189,0.214,1.768,118,0.232,1.785,4.267,117,0.063,1.196,0.814
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 09:45-14:00, long | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",338,0.224,1.538,216,0.207,1.45,4.266,201,0.14,1.321,1.73
+"follow break of the 5m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | 3.0R target | exit 15:55",301,0.195,1.425,166,0.356,1.923,4.248,180,-0.082,0.838,-1.051
+"follow break of the 30m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",222,0.388,1.627,139,0.522,1.924,4.239,139,0.215,1.358,1.432
+"follow break of the 45m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit 15:55",230,0.122,1.641,139,0.157,1.842,4.23,137,0.027,1.118,0.516
+"follow break of the overnight high/low on 5m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",349,0.321,1.472,206,0.54,1.835,4.216,202,-0.009,0.988,-0.069
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",248,0.141,1.594,144,0.186,1.871,4.184,146,0.06,1.265,1.119
+"follow break of the overnight high/low on 30m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",265,0.199,1.394,162,0.43,1.96,4.183,157,-0.022,0.961,-0.22
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | no target | exit 15:55",185,0.087,1.755,117,0.101,1.948,4.175,116,0.017,1.127,0.497
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | no target | exit 15:55",302,0.156,1.396,172,0.312,1.932,4.157,163,0.122,1.322,1.444
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",297,0.17,1.399,172,0.309,1.82,4.146,166,0.104,1.246,1.241
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",249,0.14,1.596,147,0.178,1.799,4.139,155,0.073,1.326,1.387
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",249,0.14,1.595,147,0.176,1.791,4.137,155,0.07,1.313,1.352
+"follow break of the prior-day high/low on 15m bars until 14:00, long,  | filter prior_down | stop 0.15 ATR | no target | exit 15:55",156,0.594,1.937,90,0.691,2.231,4.104,104,0.229,1.377,1.244
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.0R target | exit 15:55",249,0.125,1.541,147,0.165,1.765,4.1,155,0.069,1.308,1.377
+enter 15:00: follow the gap | filter down50 | stop 0.25 ATR | 1.5R target | exit after 120m,254,0.104,1.395,273,0.163,1.74,4.076,206,-0.016,0.947,-0.315
+"follow break of the 30m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit 15:55",271,0.151,1.545,160,0.184,1.638,4.073,161,0.052,1.167,0.828
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter prior_down | stop 0.25 ATR | no target | exit 15:55",248,0.221,1.51,139,0.358,1.911,4.068,142,-0.019,0.959,-0.199
+"follow break of the 60m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",155,0.339,1.885,97,0.266,1.673,4.048,96,0.123,1.289,1.044
+"follow break of the 30m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 2.0R target | exit 15:55",246,0.11,1.559,148,0.151,1.802,4.047,148,0.018,1.074,0.346
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, long | filter on_up | stop 0.40 ATR | no target | exit 15:55",264,0.149,1.473,167,0.224,1.792,4.042,162,0.054,1.167,0.808
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | no target | exit after 60m",219,0.029,1.584,134,0.044,2.065,4.02,135,0.017,1.347,1.402
+"follow break of the 45m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit 15:55",257,0.117,1.556,155,0.146,1.708,3.969,157,0.057,1.261,1.153
+"follow break of the 60m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",168,0.082,1.704,105,0.108,2.08,3.95,106,0.027,1.206,0.754
+"follow break of the 15m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",349,0.202,1.396,200,0.33,1.661,3.943,206,0.045,1.081,0.473
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",145,0.225,1.914,85,0.194,1.72,3.943,84,0.057,1.19,0.66
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:00-14:00, long | filter gap_up | stop 0.15 ATR | no target | exit after 120m",261,0.279,1.607,164,0.272,1.589,3.941,162,0.021,1.04,0.216
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit after 60m",249,0.025,1.499,147,0.043,2.016,3.931,156,0.018,1.379,1.613
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit 15:55",329,0.114,1.413,186,0.182,1.667,3.923,183,0.026,1.087,0.469
+"follow break of the 10m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit 15:55",358,0.227,1.353,201,0.4,1.659,3.918,219,0.162,1.259,1.477
+"follow break of the overnight high/low on 15m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",328,0.2,1.408,199,0.302,1.601,3.913,190,0.009,1.016,0.094
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 120m",265,0.178,1.673,160,0.126,1.418,3.905,165,0.173,1.619,2.62
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 3.0R target | exit 15:55",340,0.219,1.365,194,0.371,1.686,3.899,192,0.12,1.203,1.102
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | no target | exit 15:55",254,0.064,1.553,149,0.09,1.8,3.891,156,0.034,1.288,1.195
+"follow break of the prior-day high/low on 5m bars until 12:30, long,  | filter prior_down | stop 1.00 ATR | 2.0R target | exit 15:55",159,0.149,2.241,84,0.073,1.422,3.888,102,-0.006,0.971,-0.115
+enter 15:00: follow the move since the open | filter down50 | stop 0.25 ATR | 2.0R target | exit after 120m,253,0.07,1.245,273,0.195,1.915,3.883,206,0.022,1.081,0.441
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",252,0.304,1.492,147,0.451,1.817,3.883,142,0.122,1.197,0.876
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 1.5R target | exit 15:55",334,0.117,1.28,190,0.284,1.798,3.878,191,0.097,1.248,1.356
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter prior_down | stop 0.25 ATR | 3.0R target | exit 15:55",232,0.249,1.52,138,0.326,1.719,3.875,148,-0.146,0.74,-1.648
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",340,0.121,1.425,194,0.178,1.618,3.867,192,0.046,1.156,0.819
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",452,0.13,1.28,248,0.276,1.667,3.863,242,-0.082,0.834,-1.232
+"follow break of the 15m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",293,0.131,1.412,167,0.23,1.71,3.855,177,0.004,1.011,0.063
+"follow break of the prior-day high/low on 1m bars until 14:00, long,  | filter prior_down | stop 1.00 ATR | 1.5R target | exit 15:55",171,0.142,2.133,96,0.077,1.414,3.842,119,-0.038,0.83,-0.794
+"follow break of the 45m opening range on 5m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit 15:55",243,0.115,1.567,151,0.138,1.672,3.841,144,0.072,1.365,1.461
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",368,0.298,1.419,190,0.528,1.79,3.832,217,0.075,1.102,0.551
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 2.0R target | exit 15:55",233,0.108,1.534,140,0.15,1.79,3.825,146,0.048,1.226,0.978
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.5R target | exit after 60m",249,0.055,1.528,147,0.08,1.87,3.825,155,0.023,1.198,0.852
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 120m",233,0.193,1.759,140,0.11,1.374,3.82,146,0.062,1.179,0.862
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit after 120m",254,0.182,1.664,149,0.134,1.481,3.815,156,0.05,1.154,0.751
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | no target | exit 15:55",355,0.156,1.35,207,0.287,1.671,3.814,203,0.177,1.454,2.178
+"follow break of the 45m opening range on 30m bars until 11:30, either side,  | filter gap_up | range-opposite stop | 1.5R target | exit 15:55",318,0.101,1.33,193,0.189,1.84,3.778,203,0.074,1.293,1.469
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit 15:55",340,0.115,1.406,194,0.166,1.576,3.774,192,0.035,1.118,0.641
+"follow break of the 45m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | 1.0R target | exit after 120m",176,0.117,1.872,111,0.086,1.609,3.757,109,0.019,1.105,0.404
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | no target | exit after 120m",254,0.252,1.573,149,0.238,1.572,3.746,156,0.088,1.182,0.894
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-14:00, long | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",228,0.062,1.519,133,0.104,1.938,3.743,146,0.021,1.164,0.675
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit 15:55",275,0.244,1.388,155,0.419,1.733,3.73,173,0.005,1.008,0.046
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-11:30, long | filter gap_up | stop 0.25 ATR | 1.5R target | exit 15:55",126,0.242,1.609,93,0.334,1.843,3.72,97,0.084,1.182,0.757
+enter 11:30: follow the move since the open | filter gap_up | stop 0.60 ATR | 2.0R target | exit 15:55,513,0.06,1.287,296,0.126,1.646,3.713,317,0.046,1.221,1.296
+"follow break of the 15m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",342,0.128,1.368,195,0.21,1.591,3.706,211,0.036,1.094,0.56
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:00-11:30, either side | filter on_up | stop 0.40 ATR | 3.0R target | exit 15:55",316,0.114,1.293,215,0.262,1.801,3.706,219,0.025,1.063,0.365
+"follow break of the 45m opening range on 1m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",377,0.102,1.32,214,0.2,1.66,3.699,216,0.057,1.183,1.008
+"follow break of the prior-day high/low on 15m bars until 14:00, long,  | filter prior_down | stop 1.00 ATR | no target | exit 15:55",156,0.134,2.168,90,0.074,1.447,3.682,104,-0.0,0.999,-0.004
+"follow break of the 60m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",189,0.066,1.519,118,0.107,2.026,3.677,117,0.022,1.156,0.607
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-14:00, either side | filter gap_up | stop 0.25 ATR | 2.0R target | exit 15:55",364,0.099,1.206,234,0.319,1.746,3.677,241,0.031,1.063,0.412
+"follow break of the overnight high/low on 30m bars until 10:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",213,0.322,1.481,133,0.585,1.967,3.675,128,-0.169,0.767,-1.256
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 1.5R target | exit after 60m",249,0.04,1.484,147,0.067,1.896,3.675,156,0.031,1.379,1.613
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",323,0.275,1.441,179,0.341,1.604,3.675,178,0.204,1.344,1.562
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",239,0.099,1.552,140,0.125,1.685,3.675,143,0.052,1.276,1.123
+"follow break of the 15m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",268,0.212,1.432,158,0.304,1.646,3.674,171,0.076,1.147,0.78
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-14:00, long | filter on_up | stop 0.60 ATR | 2.0R target | exit 15:55",310,0.083,1.393,193,0.136,1.684,3.66,187,0.037,1.171,0.846
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | range-opposite stop | 2.0R target | exit after 120m",259,0.102,1.652,156,0.076,1.492,3.644,166,0.03,1.161,0.761
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 2.0R target | exit 15:55",302,0.135,1.249,172,0.377,1.843,3.643,163,0.031,1.055,0.313
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",256,0.135,1.41,149,0.234,1.716,3.641,164,-0.004,0.988,-0.064
+"follow break of the overnight high/low on 15m bars until 11:30, long,  | filter not_wed | stop 0.15 ATR | no target | exit 15:55",387,0.219,1.306,247,0.465,1.72,3.64,224,0.027,1.039,0.231
+"follow break of the 45m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 0.15 ATR | no target | exit after 120m",219,0.246,1.584,132,0.274,1.636,3.637,131,0.057,1.12,0.548
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",220,0.068,1.505,135,0.101,1.843,3.635,133,0.029,1.206,0.831
+"follow break of the 30m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",246,0.06,1.494,148,0.089,1.767,3.635,148,0.016,1.11,0.49
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",220,0.067,1.499,135,0.102,1.849,3.632,133,0.029,1.205,0.827
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",239,0.059,1.554,140,0.079,1.726,3.621,143,0.035,1.309,1.192
+"follow break of the 30m opening range on 30m bars until 14:00, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",271,0.136,1.479,160,0.155,1.6,3.618,161,0.07,1.246,1.068
+"follow break of the 10m opening range on 15m bars until 14:00, long,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",344,0.126,1.283,192,0.272,1.689,3.618,205,0.058,1.125,0.749
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit after 60m",259,0.068,1.548,156,0.08,1.661,3.615,167,0.03,1.208,0.965
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-11:30, long | filter on_up | stop 0.40 ATR | 1.0R target | exit 15:55",156,0.127,1.415,98,0.268,2.098,3.612,105,0.041,1.12,0.519
+"follow break of the prior-day high/low on 1m bars until 12:30, long,  | filter prior_down | stop 1.00 ATR | 1.5R target | exit 15:55",165,0.14,2.092,87,0.065,1.344,3.609,110,-0.05,0.784,-1.008
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.5R target | exit after 120m",259,0.098,1.622,156,0.076,1.496,3.602,166,0.03,1.161,0.761
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.5R target | exit after 120m",259,0.098,1.622,156,0.076,1.496,3.602,166,0.03,1.161,0.761
+"follow break of the 30m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",279,0.125,1.358,161,0.244,1.744,3.597,165,0.043,1.115,0.6
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 3.0R target | exit 15:55",459,0.155,1.224,255,0.386,1.634,3.594,261,0.004,1.005,0.037
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | 2.0R target | exit 15:55",232,0.142,1.409,138,0.245,1.791,3.587,148,-0.118,0.706,-1.848
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",248,0.059,1.52,144,0.083,1.719,3.578,147,0.036,1.316,1.26
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",293,0.087,1.288,166,0.243,1.932,3.577,184,-0.002,0.993,-0.035
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | range-opposite stop | 3.0R target | exit after 120m",248,0.093,1.635,144,0.086,1.598,3.57,146,0.033,1.205,0.871
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | no target | exit after 120m",220,0.126,1.644,135,0.106,1.523,3.562,133,0.052,1.226,0.98
+"follow break of the 15m opening range on 30m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.5R target | exit 15:55",311,0.121,1.331,175,0.208,1.647,3.561,186,-0.016,0.961,-0.236
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 120m",199,0.136,1.57,118,0.169,1.76,3.559,109,0.008,1.023,0.102
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter prior_down | stop 0.25 ATR | no target | exit 15:55",256,0.19,1.375,146,0.361,1.803,3.554,157,-0.125,0.774,-1.417
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-12:30, either side | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",313,0.147,1.291,210,0.314,1.702,3.551,219,0.003,1.007,0.04
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | no target | exit after 120m",334,0.121,1.452,190,0.151,1.535,3.546,191,0.037,1.118,0.632
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",275,0.118,1.344,155,0.249,1.762,3.545,173,-0.016,0.961,-0.227
+enter 11:00: always long | filter prior_down | stop 0.60 ATR | 3.0R target | exit 15:55,514,0.113,1.467,332,0.057,1.203,3.527,339,-0.032,0.892,-0.831
+"follow break of the overnight high/low on 30m bars until 12:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",290,0.105,1.3,173,0.249,1.748,3.524,172,-0.049,0.881,-0.715
+"follow break of the 60m opening range on 5m bars until 11:30, long,  | filter on_up | stop 0.25 ATR | no target | exit 15:55",232,0.193,1.436,134,0.285,1.713,3.52,130,0.105,1.239,1.053
+"follow break of the 45m opening range on 30m bars until 12:30, long,  | filter gap_up | range-opposite stop | no target | exit after 120m",219,0.098,1.673,132,0.089,1.634,3.519,130,0.019,1.114,0.476
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter prior_down | stop 1.00 ATR | 2.0R target | exit 15:55",142,0.153,2.233,71,0.062,1.334,3.516,94,-0.01,0.953,-0.183
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",393,0.126,1.266,234,0.247,1.531,3.504,218,-0.012,0.976,-0.161
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter on_up | range-opposite stop | 1.5R target | exit 15:55",328,0.08,1.311,186,0.162,1.75,3.499,182,0.048,1.202,0.98
+"follow break of the 15m opening range on 5m bars until 12:30, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",328,0.127,1.358,190,0.201,1.552,3.492,199,0.059,1.147,0.813
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit after 60m",233,0.07,1.54,140,0.085,1.701,3.485,146,0.038,1.268,1.148
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter prior_down | range-opposite stop | no target | exit 15:55",271,0.078,1.287,152,0.23,2.049,3.481,172,-0.019,0.928,-0.378
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit after 120m",185,0.09,1.781,117,0.063,1.515,3.478,116,0.001,1.004,0.018
+enter 11:30: follow the gap | filter gap_up | stop 0.60 ATR | 1.5R target | exit 15:55,514,0.072,1.369,297,0.079,1.361,3.476,317,0.006,1.027,0.185
+"follow break of the 15m opening range on 5m bars until 10:30, either side,  | filter gap_up | stop 0.15 ATR | no target | exit 15:55",453,0.213,1.287,274,0.472,1.692,3.476,285,0.095,1.132,0.762
+"follow break of the 10m opening range on 30m bars until 11:30, either side,  | filter gap_big | stop 0.15 ATR | no target | exit 15:55",360,0.472,1.67,307,0.182,1.251,3.47,284,-0.033,0.954,-0.3
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-11:30, either side | filter gap_up | stop 0.15 ATR | 2.0R target | exit 15:55",235,0.127,1.207,168,0.421,1.841,3.467,170,0.063,1.102,0.588
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 3.0R target | exit 15:55",452,0.173,1.267,248,0.302,1.498,3.446,242,-0.0,0.999,-0.004
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 3.0R target | exit 15:55",248,0.118,1.375,139,0.229,1.829,3.441,142,-0.048,0.856,-0.744
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",275,0.141,1.34,155,0.266,1.731,3.439,173,-0.032,0.929,-0.408
+"follow break of the 30m opening range on 15m bars until 12:30, long,  | filter gap_up | range-opposite stop | 1.5R target | exit 15:55",264,0.133,1.431,161,0.158,1.542,3.438,160,0.04,1.123,0.619
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit after 120m",224,0.167,1.456,131,0.233,1.682,3.429,141,-0.058,0.869,-0.749
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",256,0.144,1.38,149,0.221,1.656,3.424,164,-0.035,0.918,-0.479
+"follow break of the 10m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 2.0R target | exit 15:55",325,0.163,1.275,180,0.314,1.594,3.424,193,0.035,1.059,0.365
+"follow break of the overnight high/low on 5m bars until 10:30, either side,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",362,0.163,1.279,212,0.375,1.695,3.423,210,0.054,1.09,0.508
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter prior_down | stop 0.15 ATR | 3.0R target | exit 15:55",248,0.17,1.285,139,0.477,1.945,3.418,142,-0.007,0.989,-0.057
+"follow break of the 60m opening range on 5m bars until 11:30, either side,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",317,0.04,1.251,194,0.111,1.993,3.405,208,0.035,1.244,1.187
+"follow break of the 30m opening range on 15m bars until 12:30, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",264,0.143,1.457,161,0.155,1.522,3.397,160,0.071,1.219,0.992
+"follow break of the 30m opening range on 30m bars until 14:00, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",294,0.103,1.337,165,0.195,1.696,3.386,178,-0.037,0.872,-0.75
+"follow break of the 5m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 3.0R target | exit 15:55",476,0.085,1.231,264,0.197,1.54,3.385,261,-0.006,0.987,-0.095
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter prior_down | stop 0.15 ATR | 1.0R target | exit after 120m",165,0.203,1.559,93,0.188,1.5,3.381,111,0.007,1.014,0.074
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 2.0R target | exit after 120m",256,0.148,1.421,149,0.192,1.594,3.376,164,-0.032,0.922,-0.46
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit after 60m",145,0.049,1.658,85,0.069,1.981,3.375,84,0.008,1.082,0.29
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",199,0.061,1.585,118,0.077,1.7,3.369,109,0.033,1.281,0.972
+"follow break of the prior-day high/low on 15m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",366,0.172,1.324,198,0.292,1.582,3.362,214,0.047,1.079,0.479
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 3.0R target | exit 15:55",292,0.09,1.245,163,0.271,1.903,3.362,184,-0.041,0.883,-0.688
+enter 15:00: follow the move since the open | filter down50 | stop 0.40 ATR | 3.0R target | exit after 60m,253,0.044,1.226,273,0.116,1.839,3.353,206,0.006,1.031,0.161
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit after 120m",254,0.098,1.525,149,0.095,1.533,3.351,156,0.035,1.169,0.78
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 09:45-11:30, either side | filter on_up | stop 0.15 ATR | no target | exit 15:55",434,0.178,1.247,289,0.442,1.691,3.35,270,0.223,1.318,1.393
+"follow break of the 30m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",400,0.093,1.281,228,0.18,1.545,3.348,229,0.035,1.104,0.622
+"follow break of the 15m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 3.0R target | exit 15:55",419,0.182,1.287,243,0.272,1.447,3.345,234,0.186,1.303,1.747
+"follow break of the overnight high/low on 15m bars until 10:30, either side,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",322,0.165,1.305,194,0.3,1.578,3.344,190,-0.069,0.889,-0.716
+"follow break of the 45m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit after 120m",199,0.309,1.692,128,0.158,1.33,3.341,121,0.234,1.535,2.024
+"follow break of the 10m opening range on 30m bars until 14:00, either side,  | filter gap_big | stop 0.25 ATR | no target | exit 15:55",382,0.28,1.505,322,0.14,1.248,3.34,298,0.008,1.015,0.1
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter none | stop 0.15 ATR | 3.0R target | exit 15:55",333,0.168,1.269,189,0.36,1.652,3.339,191,-0.064,0.903,-0.615
+"follow break of the 15m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",311,0.08,1.357,175,0.139,1.605,3.336,186,0.029,1.114,0.596
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, either side | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",476,0.079,1.158,297,0.258,1.571,3.329,289,-0.014,0.973,-0.204
+enter 13:30: follow the gap | filter down50 | stop 0.40 ATR | 1.5R target | exit 15:55,253,0.113,1.443,273,0.107,1.404,3.328,206,-0.013,0.951,-0.284
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",353,0.086,1.277,200,0.187,1.646,3.326,202,0.071,1.25,1.28
+"follow break of the prior-day high/low on 5m bars until 12:30, long,  | filter prior_down | stop 0.60 ATR | 2.0R target | exit 15:55",159,0.218,1.979,84,0.083,1.259,3.324,102,-0.039,0.885,-0.524
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit after 120m",265,0.105,1.565,160,0.085,1.405,3.306,165,0.093,1.533,2.167
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter not_wed | stop 0.25 ATR | 2.0R target | exit 15:55",258,0.091,1.186,151,0.371,2.013,3.306,145,-0.027,0.941,-0.314
+"follow break of the 5m opening range on 30m bars until 12:30, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",432,0.108,1.22,233,0.25,1.528,3.3,234,0.056,1.112,0.725
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 2.0R target | exit after 120m",233,0.075,1.636,140,0.056,1.438,3.298,146,0.024,1.168,0.742
+"follow a VWAP stretch of 0.35 ATR on 30m bars, 09:45-14:00, long | filter not_wed | stop 0.25 ATR | 1.5R target | exit 15:55",153,0.215,1.536,117,0.215,1.571,3.296,94,0.048,1.106,0.442
+"follow break of the prior-day high/low on 15m bars until 11:30, long,  | filter down20 | stop 0.15 ATR | 1.0R target | exit after 60m",104,0.074,1.172,81,0.426,2.579,3.296,73,-0.047,0.908,-0.407
+"follow break of the prior-day high/low on 30m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 2.0R target | exit 15:55",151,0.217,1.724,86,0.179,1.577,3.292,97,0.04,1.127,0.493
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-11:30, long | filter gap_up | stop 0.15 ATR | 1.5R target | exit 15:55",145,0.229,1.462,105,0.295,1.622,3.291,104,0.132,1.248,1.096
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter gap_big | range-opposite stop | 3.0R target | exit 15:55",176,0.232,1.592,136,0.213,1.502,3.291,139,-0.085,0.813,-1.051
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-14:00, either side | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",356,0.124,1.256,230,0.264,1.605,3.291,236,0.007,1.015,0.094
+"follow a VWAP stretch of 0.35 ATR on 5m bars, 10:30-14:00, long | filter on_up | stop 0.15 ATR | 3.0R target | exit 15:55",120,0.337,1.602,83,0.426,1.898,3.286,70,0.211,1.398,1.172
+"follow break of the 5m opening range on 30m bars until 11:30, either side,  | filter gap_big | stop 0.25 ATR | 2.0R target | exit 15:55",380,0.188,1.35,319,0.142,1.259,3.283,294,0.133,1.255,1.765
+"follow break of the 60m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | no target | exit after 60m",210,0.023,1.471,127,0.034,1.788,3.28,124,0.006,1.121,0.494
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.0R target | exit after 120m",254,0.09,1.543,149,0.07,1.454,3.267,155,0.044,1.256,1.098
+enter 15:00: follow the gap | filter down50 | stop 0.60 ATR | 1.5R target | exit after 60m,254,0.059,1.481,273,0.053,1.499,3.264,206,-0.017,0.874,-0.71
+enter 15:00: follow the gap | filter vol_hi | stop 0.60 ATR | 1.5R target | exit after 60m,522,0.031,1.263,325,0.057,1.583,3.256,469,-0.002,0.979,-0.167
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter gap_up | range-opposite stop | 1.0R target | exit 15:55",231,0.097,1.47,132,0.115,1.588,3.253,131,0.067,1.356,1.372
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:00-11:30, long | filter on_up | stop 0.40 ATR | 1.0R target | exit 15:55",167,0.125,1.413,111,0.209,1.722,3.248,117,0.061,1.183,0.818
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | no target | exit after 120m",382,0.169,1.267,209,0.365,1.669,3.248,224,-0.067,0.902,-0.68
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 3.0R target | exit 15:55",302,0.087,1.326,172,0.162,1.625,3.247,163,0.066,1.253,1.141
+"follow break of the 45m opening range on 1m bars until 10:30, either side,  | filter on_up | stop 0.40 ATR | 3.0R target | exit 15:55",262,0.082,1.213,173,0.294,1.871,3.245,165,-0.034,0.917,-0.452
+"follow break of the 45m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | no target | exit after 60m",176,0.078,1.603,111,0.085,1.653,3.244,110,0.029,1.199,0.725
+"follow break of the 45m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | 1.0R target | exit after 60m",176,0.054,1.64,111,0.055,1.615,3.241,110,0.02,1.203,0.713
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:00-14:00, long | filter none | stop 0.25 ATR | no target | exit 15:55",525,0.136,1.272,341,0.176,1.366,3.24,333,-0.043,0.913,-0.68
+enter 11:00: follow vs VWAP | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55,514,0.081,1.234,297,0.165,1.497,3.234,317,0.042,1.12,0.791
+"follow break of the 45m opening range on 1m bars until 10:30, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",139,0.334,1.505,92,0.58,2.013,3.227,86,-0.039,0.942,-0.224
+"follow break of the 60m opening range on 15m bars until 14:00, either side,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",418,0.078,1.234,254,0.185,1.627,3.223,256,0.076,1.251,1.355
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | 1.0R target | exit 15:55",200,0.155,1.374,127,0.205,1.518,3.221,125,0.05,1.109,0.568
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-11:30, long | filter gap_up | stop 0.60 ATR | no target | exit after 120m",126,0.08,1.603,91,0.107,2.028,3.22,97,-0.038,0.802,-0.846
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter prior_down | stop 0.15 ATR | 3.0R target | exit 15:55",256,0.192,1.295,146,0.426,1.726,3.219,157,-0.012,0.983,-0.096
+"follow break of the 45m opening range on 15m bars until 14:00, either side,  | filter gap_up | range-opposite stop | 1.5R target | exit 15:55",439,0.063,1.206,265,0.148,1.618,3.215,274,0.045,1.174,1.06
+"follow break of the 45m opening range on 15m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | no target | exit 15:55",246,0.126,1.351,147,0.216,1.657,3.215,152,-0.124,0.694,-1.94
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 1.5R target | exit after 120m",340,0.123,1.434,194,0.099,1.329,3.214,192,0.032,1.102,0.568
+"follow break of the 10m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",320,0.096,1.251,186,0.236,1.646,3.208,196,0.027,1.063,0.369
+"follow break of the 15m opening range on 30m bars until 10:30, either side,  | filter gap_big | stop 0.25 ATR | no target | exit 15:55",285,0.301,1.543,250,0.171,1.301,3.206,233,-0.02,0.965,-0.218
+enter 13:30: follow the move since the open | filter gap_big | stop 0.15 ATR | 2.0R target | exit after 120m,389,0.115,1.233,322,0.191,1.399,3.196,303,-0.003,0.994,-0.043
+"follow break of the prior-day high/low on 15m bars until 14:00, long,  | filter prior_down | stop 0.60 ATR | 2.0R target | exit 15:55",156,0.187,1.878,90,0.104,1.36,3.196,104,-0.007,0.977,-0.098
+"follow break of the overnight high/low on 1m bars until 10:30, long,  | filter gap_big | stop 0.15 ATR | no target | exit 15:55",180,0.582,1.865,124,0.27,1.364,3.196,106,0.096,1.132,0.497
+"follow break of the overnight high/low on 1m bars until 10:30, long,  | filter gap_big | stop 0.15 ATR | no target | exit 15:55",180,0.582,1.865,124,0.27,1.364,3.196,106,0.096,1.132,0.497
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter prior_down | stop 0.15 ATR | no target | exit 15:55",294,0.26,1.369,171,0.447,1.673,3.192,182,-0.148,0.789,-1.352
+"follow a VWAP stretch of 0.35 ATR on 30m bars, 10:00-12:30, long | filter not_wed | stop 0.25 ATR | 1.5R target | exit 15:55",111,0.272,1.641,78,0.256,1.612,3.19,60,0.047,1.098,0.332
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit after 120m",259,0.041,1.576,156,0.035,1.451,3.189,167,0.01,1.113,0.517
+"follow break of the 30m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 1.0R target | exit 15:55",358,0.092,1.24,204,0.175,1.483,3.189,199,0.056,1.145,0.895
+"follow break of the 15m opening range on 1m bars until 11:30, long,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",326,0.108,1.219,191,0.275,1.638,3.184,195,0.007,1.013,0.084
+"follow break of the 10m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",320,0.096,1.25,186,0.228,1.624,3.181,196,0.01,1.023,0.139
+"follow break of the 15m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",419,0.099,1.297,243,0.148,1.418,3.18,234,0.017,1.046,0.293
+"follow break of the 15m opening range on 30m bars until 12:30, long,  | filter on_wide | range-opposite stop | no target | exit 15:55",343,0.164,1.453,191,0.106,1.271,3.18,241,-0.017,0.958,-0.277
+"follow break of the 30m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",264,0.092,1.43,161,0.113,1.498,3.18,160,0.015,1.058,0.289
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 1.0R target | exit after 120m",233,0.148,1.583,140,0.08,1.273,3.18,146,0.079,1.241,1.18
+"follow break of the overnight high/low on 30m bars until 12:30, either side,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",392,0.053,1.332,236,0.079,1.504,3.177,243,0.007,1.043,0.247
+"follow break of the 30m opening range on 15m bars until 11:30, long,  | filter gap_up | range-opposite stop | no target | exit 15:55",222,0.15,1.466,139,0.156,1.521,3.17,139,0.053,1.154,0.68
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | range-opposite stop | 3.0R target | exit after 60m",233,0.058,1.471,140,0.07,1.687,3.164,145,0.023,1.171,0.726
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-14:00, either side | filter down20 | stop 0.15 ATR | 3.0R target | exit 15:55",278,0.294,1.443,250,0.189,1.284,3.162,222,-0.011,0.985,-0.097
+enter 11:00: follow the move since the open | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55,512,0.075,1.216,297,0.167,1.507,3.158,317,0.074,1.227,1.425
+"follow break of the prior-day high/low on 5m bars until 11:30, either side,  | filter mon_tue | stop 0.15 ATR | 2.0R target | exit 15:55",346,0.199,1.33,211,0.189,1.317,3.157,207,0.069,1.108,0.692
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-11:30, either side | filter vol_hi | stop 0.25 ATR | 2.0R target | exit 15:55",279,0.136,1.26,201,0.259,1.536,3.154,277,-0.065,0.889,-0.891
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter on_wide | stop 0.25 ATR | no target | exit 15:55",327,0.237,1.43,179,0.193,1.353,3.151,231,0.007,1.013,0.082
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 60m",259,0.107,1.534,156,0.089,1.393,3.149,167,0.043,1.176,0.855
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, either side | filter gap_up | stop 0.25 ATR | no target | exit 15:55",382,0.157,1.3,237,0.247,1.526,3.149,243,0.055,1.103,0.57
+"follow break of the 30m opening range on 5m bars until 14:00, long,  | filter gap_up | range-opposite stop | 3.0R target | exit 15:55",304,0.113,1.318,178,0.182,1.553,3.148,188,0.062,1.184,0.945
+"follow break of the 45m opening range on 30m bars until 11:30, either side,  | filter vol_hi | stop 0.25 ATR | 2.0R target | exit 15:55",327,0.095,1.185,206,0.288,1.664,3.147,301,0.063,1.13,0.933
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter prior_down | range-opposite stop | no target | exit 15:55",290,0.063,1.209,163,0.225,1.937,3.141,182,-0.007,0.974,-0.136
+enter 13:30: follow the move since the open | filter gap_big | stop 0.60 ATR | 3.0R target | exit after 120m,389,0.055,1.354,322,0.064,1.407,3.139,303,0.018,1.123,0.73
+"follow break of the overnight high/low on 5m bars until 14:00, long,  | filter none | stop 0.15 ATR | no target | exit 15:55",630,0.176,1.244,392,0.275,1.394,3.138,362,-0.105,0.857,-1.158
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | 1.0R target | exit after 120m",220,0.085,1.636,135,0.055,1.372,3.134,133,0.038,1.248,1.021
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 3.0R target | exit after 120m",340,0.13,1.454,194,0.092,1.302,3.133,192,0.022,1.07,0.39
+"follow break of the 45m opening range on 1m bars until 10:30, long,  | filter on_up | range-opposite stop | no target | exit 15:55",139,0.143,1.429,92,0.263,2.049,3.132,85,0.011,1.034,0.121
+"follow break of the 30m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit 15:55",321,0.163,1.255,184,0.361,1.601,3.13,195,0.11,1.18,0.985
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | no target | exit after 60m",185,0.033,1.629,117,0.029,1.533,3.126,116,0.01,1.16,0.602
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",290,0.063,1.209,163,0.221,1.921,3.126,182,-0.01,0.961,-0.21
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter prior_down | stop 0.25 ATR | 2.0R target | exit after 30m",142,0.15,1.687,71,0.176,1.825,3.125,94,0.0,1.001,0.005
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:00-11:30, long | filter on_up | stop 0.25 ATR | 1.5R target | exit 15:55",220,0.226,1.553,161,0.116,1.235,3.123,145,0.174,1.393,1.865
+"follow break of the 15m opening range on 15m bars until 10:30, either side,  | filter gap_big | stop 0.25 ATR | no target | exit 15:55",309,0.268,1.469,267,0.177,1.313,3.117,242,0.056,1.1,0.592
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter mon_tue | stop 0.15 ATR | 3.0R target | exit after 60m",254,0.246,1.541,135,0.156,1.305,3.111,134,0.012,1.023,0.115
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",305,0.093,1.293,169,0.181,1.628,3.111,164,0.051,1.163,0.789
+"follow break of the prior-day high/low on 5m bars until 12:30, either side,  | filter gap_up | stop 0.25 ATR | no target | exit 15:55",419,0.148,1.261,235,0.272,1.494,3.11,254,0.011,1.018,0.121
+enter 12:30: follow the move since the open | filter down50 | stop 1.00 ATR | no target | exit 15:55,254,0.049,1.387,273,0.058,1.473,3.11,206,0.036,1.29,1.232
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-11:30, either side | filter not_wed | stop 0.15 ATR | 3.0R target | exit 15:55",486,0.154,1.221,353,0.237,1.363,3.107,334,0.036,1.052,0.396
+enter 15:00: follow the gap | filter vol_hi | stop 0.40 ATR | 1.5R target | exit after 60m,522,0.033,1.187,325,0.088,1.622,3.107,469,-0.005,0.971,-0.228
+"follow break of the 45m opening range on 30m bars until 11:30, either side,  | filter gap_up | range-opposite stop | no target | exit 15:55",318,0.075,1.239,193,0.183,1.781,3.102,203,0.107,1.422,1.76
+"follow break of the 60m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | no target | exit after 60m",145,0.059,1.7,85,0.058,1.65,3.097,84,0.008,1.065,0.232
+"follow break of the prior-day high/low on 1m bars until 11:30, long,  | filter prior_down | stop 0.60 ATR | no target | exit 15:55",150,0.233,2.027,77,0.055,1.151,3.094,102,-0.091,0.768,-1.164
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.60 ATR | no target | exit 15:55",355,0.065,1.307,207,0.111,1.515,3.09,203,0.056,1.295,1.425
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | 1.5R target | exit 15:55",205,0.11,1.332,122,0.219,1.74,3.086,112,-0.1,0.732,-1.421
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter on_up | stop 0.60 ATR | no target | exit 15:55",353,0.051,1.239,200,0.13,1.681,3.082,202,0.043,1.215,1.08
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter gap_big | range-opposite stop | no target | exit 15:55",176,0.229,1.583,136,0.18,1.417,3.079,139,-0.086,0.812,-1.057
+"follow break of the 60m opening range on 5m bars until 12:30, either side,  | filter gap_up | stop 0.60 ATR | 2.0R target | exit 15:55",392,0.05,1.206,243,0.14,1.678,3.078,246,0.054,1.239,1.277
+enter 15:00: follow the gap | filter down50 | stop 1.00 ATR | 1.0R target | exit after 60m,254,0.035,1.477,273,0.03,1.449,3.075,206,-0.015,0.829,-0.938
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 1.5R target | exit 15:55",343,0.072,1.301,188,0.131,1.511,3.073,199,0.01,1.037,0.211
+"follow break of the 5m opening range on 30m bars until 11:30, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",322,0.119,1.242,188,0.275,1.605,3.07,195,-0.133,0.739,-1.814
+"follow break of the 5m opening range on 30m bars until 14:00, either side,  | filter gap_big | stop 0.25 ATR | 3.0R target | exit 15:55",388,0.188,1.337,324,0.153,1.27,3.068,300,0.099,1.184,1.244
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter prior_down | stop 0.25 ATR | no target | exit 15:55",279,0.135,1.262,158,0.335,1.716,3.064,175,-0.128,0.751,-1.621
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter mon_tue | stop 0.15 ATR | 3.0R target | exit after 30m",254,0.21,1.588,135,0.119,1.279,3.064,134,0.084,1.217,0.946
+"follow break of the prior-day high/low on 15m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | no target | exit 15:55",147,0.278,1.867,82,0.124,1.303,3.059,93,0.027,1.07,0.286
+enter 14:30: follow the gap | filter down50 | stop 1.00 ATR | no target | exit after 120m,254,0.04,1.457,273,0.04,1.464,3.058,206,-0.014,0.844,-0.864
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter gap_big | range-opposite stop | no target | exit 15:55",214,0.202,1.516,166,0.154,1.358,3.056,170,-0.059,0.867,-0.798
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit after 120m",185,0.049,1.668,117,0.036,1.477,3.056,116,0.001,1.009,0.039
+"follow break of the overnight high/low on 15m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 2.0R target | exit 15:55",314,0.13,1.259,190,0.244,1.488,3.054,184,-0.007,0.989,-0.072
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-12:30, long | filter on_up | stop 0.60 ATR | 2.0R target | exit 15:55",216,0.071,1.314,139,0.151,1.821,3.05,134,0.022,1.094,0.415
+"follow break of the 60m opening range on 15m bars until 12:30, long,  | filter on_up | stop 0.15 ATR | 1.5R target | exit 15:55",276,0.145,1.284,163,0.223,1.473,3.049,152,0.02,1.035,0.204
+"follow break of the 60m opening range on 15m bars until 12:30, long,  | filter on_up | stop 0.15 ATR | 1.5R target | exit 15:55",276,0.145,1.284,163,0.223,1.473,3.049,152,0.02,1.035,0.204
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter on_wide | range-opposite stop | 2.0R target | exit 15:55",305,0.158,1.422,172,0.118,1.303,3.044,220,-0.045,0.892,-0.728
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit after 120m",219,0.063,1.528,134,0.065,1.531,3.044,135,0.034,1.26,1.057
+"follow break of the 5m opening range on 1m bars until 11:30, long,  | filter gap_up | range-opposite stop | 3.0R target | exit 15:55",391,0.133,1.209,219,0.322,1.553,3.04,222,-0.002,0.997,-0.019
+"follow break of the 15m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | no target | exit after 120m",408,0.138,1.268,231,0.245,1.476,3.037,224,0.008,1.015,0.096
+"follow break of the 10m opening range on 15m bars until 11:30, long,  | filter on_up | stop 0.40 ATR | 2.0R target | exit 15:55",398,0.087,1.243,219,0.176,1.486,3.036,219,0.001,1.003,0.02
+"follow break of the overnight high/low on 15m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",328,0.087,1.234,199,0.21,1.566,3.034,190,-0.001,0.998,-0.012
+"follow break of the overnight high/low on 1m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | no target | exit after 120m",472,0.194,1.316,283,0.199,1.323,3.033,257,-0.058,0.913,-0.621
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",231,0.053,1.506,132,0.061,1.532,3.032,131,0.038,1.365,1.319
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter on_up | stop 0.60 ATR | no target | exit 15:55",259,0.067,1.359,152,0.108,1.611,3.028,135,0.039,1.197,0.811
+"follow break of the 30m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit after 120m",264,0.151,1.475,161,0.108,1.339,3.022,160,0.08,1.238,1.143
+enter 14:30: follow the gap | filter vol_hi | stop 0.60 ATR | no target | exit 15:55,523,0.041,1.296,325,0.058,1.447,3.022,469,-0.007,0.946,-0.432
+"follow break of the 45m opening range on 30m bars until 12:30, either side,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",381,0.053,1.171,235,0.171,1.742,3.016,236,0.082,1.337,1.709
+"follow break of the 5m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",498,0.173,1.243,281,0.323,1.469,3.014,281,0.113,1.169,1.029
+"follow break of the 30m opening range on 15m bars until 10:30, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",136,0.195,1.621,97,0.179,1.533,3.006,95,0.106,1.329,1.162
+"follow break of the 45m opening range on 30m bars until 11:30, long,  | filter on_up | stop 1.00 ATR | 1.0R target | exit 15:55",240,0.05,1.399,137,0.077,1.638,3.006,134,0.004,1.028,0.122
+"follow break of the 45m opening range on 30m bars until 11:30, long,  | filter on_up | stop 1.00 ATR | 1.5R target | exit 15:55",240,0.05,1.399,137,0.077,1.638,3.006,134,0.004,1.028,0.122
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | no target | exit 15:55",459,0.128,1.228,255,0.254,1.469,3.004,261,-0.007,0.989,-0.078
+"follow break of the overnight high/low on 30m bars until 11:30, long,  | filter prior_down | stop 0.25 ATR | 3.0R target | exit 15:55",217,0.195,1.36,130,0.308,1.579,3.001,124,-0.049,0.91,-0.458
+"follow break of the prior-day high/low on 5m bars until 10:30, long,  | filter prior_down | stop 1.00 ATR | no target | exit 15:55",119,0.161,2.349,63,0.033,1.155,3.001,82,-0.013,0.938,-0.228
+enter 10:15: follow the gap | filter vol_hi | stop 0.60 ATR | 1.5R target | exit 15:55,524,0.066,1.237,325,0.102,1.347,2.998,469,0.012,1.042,0.361
+"follow break of the 5m opening range on 30m bars until 11:30, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit after 120m",403,0.114,1.309,214,0.135,1.358,2.997,217,-0.011,0.973,-0.175
+"follow break of the 30m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 2.0R target | exit 15:55",279,0.115,1.231,161,0.285,1.634,2.994,165,0.08,1.16,0.852
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter on_up | range-opposite stop | 1.0R target | exit 15:55",305,0.071,1.233,169,0.166,1.622,2.99,164,0.063,1.21,1.06
+"follow break of the 60m opening range on 5m bars until 14:00, either side,  | filter gap_up | stop 0.40 ATR | 1.0R target | exit 15:55",434,0.049,1.156,262,0.153,1.535,2.989,275,0.043,1.141,0.96
+"follow break of the 15m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",311,0.051,1.376,175,0.071,1.468,2.986,186,0.025,1.173,0.839
+"follow break of the 60m opening range on 30m bars until 14:00, long,  | filter gap_big | stop 0.25 ATR | 3.0R target | exit 15:55",188,0.233,1.59,136,0.158,1.341,2.984,133,-0.015,0.966,-0.166
+"follow break of the 45m opening range on 15m bars until 11:30, either side,  | filter gap_up | stop 1.00 ATR | 2.0R target | exit 15:55",345,0.038,1.241,207,0.09,1.707,2.98,216,0.052,1.371,1.638
+enter 13:30: follow the move since the open | filter vol_hi | stop 1.00 ATR | 2.0R target | exit 15:55,522,0.031,1.298,323,0.041,1.418,2.978,469,0.008,1.081,0.597
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter prior_down | stop 0.15 ATR | no target | exit 15:55",258,0.269,1.394,162,0.365,1.558,2.977,153,-0.134,0.804,-1.107
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter prior_down | stop 1.00 ATR | 3.0R target | exit 15:55",272,0.043,1.302,152,0.1,1.719,2.971,174,-0.017,0.886,-0.564
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",277,0.102,1.339,154,0.144,1.527,2.969,151,0.036,1.118,0.557
+enter 13:30: follow the gap | filter down50 | stop 0.40 ATR | 1.0R target | exit 15:55,253,0.091,1.36,273,0.091,1.344,2.968,206,0.003,1.011,0.065
+enter 11:00: follow the gap | filter on_up | stop 0.15 ATR | no target | exit 15:55,656,0.138,1.21,382,0.251,1.382,2.968,384,0.213,1.341,1.984
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter prior_down | stop 1.00 ATR | 1.5R target | exit 15:55",272,0.043,1.302,152,0.099,1.713,2.964,174,-0.022,0.85,-0.793
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_big | stop 1.00 ATR | no target | exit 15:55",202,0.076,1.671,154,0.05,1.342,2.963,155,-0.005,0.959,-0.196
+"follow break of the 60m opening range on 5m bars until 11:30, long,  | filter on_up | stop 0.25 ATR | 1.0R target | exit 15:55",232,0.102,1.265,134,0.206,1.617,2.961,130,0.062,1.156,0.782
+"follow break of the 45m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 1.0R target | exit after 120m",257,0.123,1.447,155,0.092,1.306,2.958,157,0.123,1.401,1.913
+"follow break of the 60m opening range on 15m bars until 11:30, either side,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit 15:55",288,0.111,1.22,172,0.302,1.71,2.956,183,0.066,1.143,0.739
+"follow break of the 60m opening range on 15m bars until 11:30, long,  | filter on_up | stop 0.40 ATR | 1.0R target | exit 15:55",209,0.102,1.361,124,0.155,1.592,2.954,116,0.055,1.186,0.798
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 0.25 ATR | 3.0R target | exit 15:55",166,0.326,1.732,134,0.125,1.231,2.952,131,0.006,1.013,0.062
+"follow break of the prior-day high/low on 15m bars until 11:30, long,  | filter down20 | stop 0.15 ATR | no target | exit after 60m",104,0.103,1.2,81,0.573,2.448,2.952,73,0.059,1.101,0.366
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter prior_down | stop 0.25 ATR | no target | exit 15:55",221,0.225,1.407,138,0.312,1.542,2.95,153,-0.166,0.707,-1.933
+enter 15:00: follow the gap | filter down20 | stop 0.40 ATR | 3.0R target | exit 15:55,328,0.049,1.231,295,0.095,1.613,2.948,252,-0.03,0.858,-0.907
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 1.00 ATR | no target | exit 15:55",340,0.038,1.303,194,0.068,1.551,2.946,192,0.022,1.18,0.865
+"follow break of the 45m opening range on 15m bars until 14:00, either side,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit 15:55",441,0.06,1.175,266,0.158,1.512,2.944,275,0.041,1.127,0.819
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit 15:55",368,0.072,1.213,198,0.183,1.536,2.941,203,0.001,1.001,0.009
+"follow break of the overnight high/low on 5m bars until 11:30, either side,  | filter down50 | stop 0.15 ATR | no target | exit 15:55",202,0.398,1.544,227,0.318,1.439,2.94,169,0.02,1.025,0.107
+"follow break of the 15m opening range on 30m bars until 14:00, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",408,0.085,1.224,231,0.169,1.483,2.931,224,0.009,1.024,0.147
+enter 13:00: follow the gap | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55,511,0.069,1.306,297,0.08,1.323,2.93,317,0.022,1.086,0.543
+enter 15:00: follow the gap | filter down20 | stop 0.60 ATR | no target | exit after 120m,328,0.042,1.308,295,0.057,1.511,2.926,252,-0.014,0.896,-0.633
+"follow break of the overnight high/low on 30m bars until 14:00, either side,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",414,0.046,1.289,252,0.071,1.447,2.919,257,0.009,1.053,0.311
+"follow break of the prior-day high/low on 1m bars until 12:30, either side,  | filter mon_tue | stop 0.15 ATR | no target | exit after 30m",370,0.193,1.414,231,0.134,1.255,2.917,226,-0.039,0.929,-0.471
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter prior_down | range-opposite stop | no target | exit 15:55",242,0.068,1.191,142,0.261,1.897,2.916,147,-0.049,0.847,-0.84
+"follow break of the 60m opening range on 1m bars until 11:30, long,  | filter gap_up | range-opposite stop | no target | exit after 60m",189,0.059,1.495,118,0.065,1.613,2.916,116,0.051,1.412,1.42
+"follow break of the 30m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 1.5R target | exit 15:55",285,0.083,1.15,170,0.308,1.664,2.91,174,0.111,1.213,1.221
+"follow break of the 45m opening range on 5m bars until 10:30, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",120,0.333,1.509,78,0.549,1.944,2.907,69,0.144,1.239,0.712
+"follow break of the 45m opening range on 5m bars until 10:30, long,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",120,0.333,1.509,78,0.549,1.944,2.907,69,0.144,1.239,0.712
+"follow break of the 45m opening range on 5m bars until 11:30, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",273,0.098,1.333,161,0.144,1.517,2.906,149,0.055,1.193,0.872
+"follow break of the prior-day high/low on 30m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 1.5R target | exit 15:55",151,0.17,1.566,86,0.163,1.523,2.905,97,0.03,1.097,0.387
+"follow break of the 5m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",498,0.086,1.225,281,0.15,1.366,2.905,281,-0.017,0.96,-0.295
+"follow break of the 10m opening range on 15m bars until 11:30, long,  | filter gap_big | range-opposite stop | 3.0R target | exit 15:55",234,0.206,1.474,186,0.145,1.3,2.897,183,-0.014,0.971,-0.168
+"follow break of the prior-day high/low on 15m bars until 11:30, long,  | filter down20 | stop 0.15 ATR | 3.0R target | exit after 60m",104,0.094,1.183,81,0.55,2.389,2.891,73,0.065,1.111,0.398
+"follow break of the 45m opening range on 1m bars until 14:00, long,  | filter on_up | range-opposite stop | 2.0R target | exit after 120m",376,0.065,1.33,214,0.076,1.408,2.889,215,0.012,1.058,0.323
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter gap_big | stop 0.25 ATR | no target | exit 15:55",177,0.363,1.744,136,0.139,1.236,2.888,139,-0.035,0.936,-0.342
+"follow break of the 30m opening range on 5m bars until 11:30, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",264,0.083,1.217,163,0.238,1.701,2.887,163,-0.048,0.868,-0.776
+"follow break of the 15m opening range on 15m bars until 10:30, long,  | filter gap_up | stop 0.15 ATR | 3.0R target | exit after 120m",209,0.226,1.425,128,0.232,1.443,2.885,136,0.065,1.12,0.588
+"follow break of the 15m opening range on 15m bars until 14:00, long,  | filter on_up | range-opposite stop | 2.0R target | exit 15:55",419,0.102,1.264,243,0.132,1.346,2.883,234,0.027,1.067,0.429
+"follow break of the 15m opening range on 15m bars until 14:00, long,  | filter on_up | range-opposite stop | 2.0R target | exit 15:55",419,0.102,1.264,243,0.132,1.346,2.883,234,0.027,1.067,0.429
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:00-14:00, either side | filter on_wide | stop 0.25 ATR | 2.0R target | exit 15:55",476,0.125,1.236,305,0.147,1.282,2.882,335,0.068,1.127,0.976
+"follow break of the prior-day high/low on 15m bars until 11:30, long,  | filter on_wide | stop 0.25 ATR | no target | exit 15:55",254,0.292,1.549,113,0.125,1.213,2.882,152,0.079,1.132,0.65
+"follow break of the overnight high/low on 30m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 120m",265,0.088,1.233,162,0.21,1.615,2.879,157,-0.034,0.924,-0.45
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | no target | exit after 120m",334,0.056,1.302,190,0.1,1.552,2.878,191,0.046,1.261,1.243
+"follow break of the 10m opening range on 1m bars until 10:30, long,  | filter gap_up | range-opposite stop | 3.0R target | exit 15:55",304,0.127,1.224,177,0.3,1.588,2.875,190,0.091,1.161,0.898
+"follow break of the 15m opening range on 30m bars until 11:30, either side,  | filter down50 | stop 0.15 ATR | no target | exit 15:55",228,0.284,1.383,248,0.355,1.507,2.875,191,0.031,1.043,0.223
+enter 14:30: follow the gap | filter down20 | stop 0.60 ATR | no target | exit after 120m,329,0.052,1.317,295,0.067,1.47,2.874,251,-0.015,0.895,-0.638
+enter 14:30: follow vs VWAP | filter gap_down | stop 1.00 ATR | 2.0R target | exit after 60m,340,0.021,1.336,278,0.029,1.496,2.872,242,0.001,1.016,0.082
+"follow break of the 10m opening range on 5m bars until 14:00, long,  | filter on_wide | stop 0.15 ATR | no target | exit 15:55",426,0.29,1.397,234,0.198,1.271,2.87,287,0.141,1.206,1.24
+"follow break of the prior-day high/low on 1m bars until 14:00, long,  | filter down50 | stop 0.40 ATR | no target | exit 15:55",110,0.245,1.691,108,0.184,1.451,2.868,86,0.05,1.121,0.448
+"follow break of the prior-day high/low on 1m bars until 14:00, long,  | filter down50 | stop 0.40 ATR | no target | exit 15:55",110,0.245,1.691,108,0.184,1.451,2.868,86,0.05,1.121,0.448
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-14:00, either side | filter gap_big | stop 0.25 ATR | 1.5R target | exit 15:55",305,0.156,1.342,272,0.114,1.233,2.868,252,-0.039,0.926,-0.561
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | 1.0R target | exit 15:55",232,0.062,1.181,138,0.227,1.792,2.867,148,-0.075,0.806,-1.176
+"follow break of the 60m opening range on 30m bars until 11:30, either side,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",259,0.045,1.291,152,0.093,1.817,2.866,156,0.031,1.228,0.925
+"follow break of the 45m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit after 120m",230,0.066,1.531,139,0.051,1.39,2.863,137,0.016,1.108,0.47
+"follow break of the 10m opening range on 15m bars until 10:30, long,  | filter gap_big | range-opposite stop | 1.0R target | exit 15:55",198,0.126,1.337,157,0.16,1.407,2.863,153,0.036,1.088,0.493
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-11:30, long | filter on_up | stop 0.15 ATR | no target | exit after 120m",167,0.227,1.464,111,0.286,1.602,2.861,117,-0.106,0.814,-1.006
+enter 13:30: follow the move since the open | filter vol_hi | stop 1.00 ATR | 1.0R target | exit 15:55,522,0.028,1.265,323,0.039,1.403,2.858,469,0.008,1.081,0.602
+"follow a VWAP stretch of 0.35 ATR on 15m bars, 10:00-12:30, long | filter not_wed | stop 0.40 ATR | 1.0R target | exit 15:55",125,0.094,1.262,87,0.268,2.062,2.853,69,-0.026,0.93,-0.268
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 3.0R target | exit after 30m",165,0.084,1.61,93,0.087,1.564,2.85,111,-0.001,0.996,-0.018
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter prior_down | range-opposite stop | 2.0R target | exit 15:55",269,0.071,1.256,155,0.164,1.661,2.847,163,-0.044,0.827,-0.965
+"follow break of the 45m opening range on 5m bars until 14:00, either side,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55",459,0.064,1.173,273,0.18,1.537,2.842,287,0.073,1.226,1.327
+"follow break of the 10m opening range on 30m bars until 12:30, either side,  | filter gap_big | stop 0.25 ATR | 1.5R target | exit 15:55",373,0.151,1.307,319,0.098,1.191,2.841,296,0.078,1.157,1.179
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit after 120m",353,0.059,1.297,200,0.091,1.491,2.841,202,0.013,1.065,0.348
+"follow break of the 60m opening range on 15m bars until 12:30, long,  | filter prior_down | stop 0.25 ATR | 3.0R target | exit 15:55",219,0.164,1.332,129,0.261,1.562,2.831,129,-0.106,0.799,-1.128
+"follow break of the prior-day high/low on 15m bars until 14:00, long,  | filter down50 | stop 1.00 ATR | 1.0R target | exit 15:55",101,0.085,1.597,99,0.098,1.69,2.831,79,0.049,1.334,0.974
+"follow break of the 10m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 1.5R target | exit 15:55",320,0.074,1.193,186,0.205,1.561,2.829,196,-0.008,0.982,-0.113
+"follow a VWAP stretch of 0.35 ATR on 30m bars, 10:00-14:00, long | filter vol_lo | stop 0.25 ATR | 2.0R target | exit after 120m",104,0.125,1.359,81,0.314,2.12,2.829,37,0.052,1.153,0.359
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_big | stop 0.40 ATR | 3.0R target | exit 15:55",209,0.19,1.644,160,0.075,1.194,2.825,159,-0.032,0.904,-0.519
+enter 13:30: follow the last 60m | filter down20 | stop 1.00 ATR | 1.5R target | exit 15:55,327,0.03,1.231,295,0.058,1.539,2.825,252,-0.006,0.946,-0.316
+enter 13:30: follow the move since the open | filter gap_big | stop 0.40 ATR | 1.5R target | exit 15:55,389,0.081,1.307,322,0.076,1.286,2.824,303,-0.029,0.892,-0.775
+enter 13:30: follow the move since the open | filter gap_big | stop 0.40 ATR | 1.5R target | exit 15:55,389,0.081,1.307,322,0.076,1.286,2.824,303,-0.029,0.892,-0.775
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 2.0R target | exit after 120m",334,0.056,1.302,190,0.09,1.497,2.824,191,0.046,1.261,1.243
+enter 14:30: follow the gap | filter down20 | stop 0.60 ATR | 1.5R target | exit 15:55,329,0.043,1.265,295,0.067,1.474,2.823,251,-0.014,0.9,-0.603
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter prior_down | range-opposite stop | 2.0R target | exit 15:55",242,0.06,1.169,142,0.254,1.872,2.82,147,-0.048,0.849,-0.823
+"follow break of the 10m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | no target | exit 15:55",358,0.067,1.252,201,0.13,1.46,2.819,219,0.036,1.13,0.74
+"follow break of the overnight high/low on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 2.0R target | exit 15:55",418,0.073,1.198,253,0.163,1.432,2.817,233,-0.002,0.995,-0.03
+enter 13:30: follow the move since the open | filter vol_hi | stop 0.60 ATR | 1.5R target | exit 15:55,522,0.037,1.21,323,0.07,1.451,2.816,469,0.009,1.059,0.455
+"follow break of the 5m opening range on 30m bars until 10:30, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit after 120m",249,0.098,1.257,143,0.208,1.598,2.815,155,-0.01,0.978,-0.125
+enter 13:30: follow the move since the open | filter gap_big | stop 0.15 ATR | 1.5R target | exit after 120m,389,0.075,1.156,322,0.17,1.38,2.814,303,-0.005,0.99,-0.081
+"follow break of the overnight high/low on 30m bars until 10:30, long,  | filter on_wide | stop 0.25 ATR | 3.0R target | exit 15:55",177,0.267,1.483,89,0.258,1.49,2.814,103,-0.013,0.978,-0.098
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-11:30, short | filter mon_tue | stop 0.25 ATR | 1.5R target | exit 15:55",129,0.224,1.468,98,0.22,1.477,2.813,90,-0.056,0.902,-0.464
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 09:45-14:00, long | filter vol_lo | stop 0.25 ATR | no target | exit 15:55",328,0.125,1.245,208,0.258,1.53,2.812,124,-0.027,0.95,-0.238
+"follow break of the overnight high/low on 5m bars until 11:30, either side,  | filter on_up | stop 0.15 ATR | no target | exit 15:55",532,0.14,1.188,321,0.348,1.496,2.812,317,0.046,1.062,0.397
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter on_wide | stop 0.25 ATR | 2.0R target | exit 15:55",413,0.158,1.307,216,0.121,1.225,2.811,271,0.047,1.087,0.616
+"follow break of the overnight high/low on 30m bars until 12:30, either side,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55",392,0.038,1.241,236,0.076,1.483,2.809,243,0.002,1.013,0.078
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit after 60m",254,0.042,1.48,149,0.036,1.38,2.805,156,0.018,1.199,0.827
+enter 14:00: follow the gap | filter gap_big | stop 0.60 ATR | 3.0R target | exit after 120m,389,0.053,1.313,324,0.056,1.373,2.799,303,0.0,1.002,0.012
+enter 14:30: follow the gap | filter down20 | stop 0.60 ATR | 2.0R target | exit after 120m,329,0.044,1.271,295,0.067,1.47,2.797,251,-0.015,0.895,-0.638
+"follow break of the 45m opening range on 5m bars until 11:30, long,  | filter down50 | stop 0.15 ATR | 2.0R target | exit after 60m",109,0.307,1.824,121,0.124,1.286,2.791,84,0.051,1.13,0.48
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter gap_big | stop 0.40 ATR | 2.0R target | exit 15:55",177,0.208,1.606,136,0.111,1.259,2.789,139,-0.032,0.924,-0.404
+enter 13:00: follow the gap | filter down50 | stop 0.40 ATR | no target | exit 15:55,251,0.115,1.42,273,0.09,1.302,2.788,206,0.016,1.055,0.266
+"follow break of the overnight high/low on 1m bars until 11:30, long,  | filter up20 | stop 0.15 ATR | no target | exit 15:55",419,0.181,1.247,241,0.354,1.497,2.788,218,0.056,1.078,0.443
+"follow break of the 5m opening range on 30m bars until 11:30, long,  | filter not_wed | stop 0.15 ATR | no target | exit 15:55",540,0.141,1.196,331,0.289,1.422,2.786,326,-0.029,0.957,-0.327
+"follow break of the 60m opening range on 1m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | 1.0R target | exit after 120m",233,0.04,1.538,140,0.03,1.374,2.782,146,0.011,1.121,0.527
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter prior_down | stop 0.60 ATR | no target | exit 15:55",232,0.075,1.298,138,0.145,1.631,2.779,148,-0.083,0.701,-1.764
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.60 ATR | 1.5R target | exit 15:55",317,0.054,1.273,183,0.1,1.531,2.778,175,0.044,1.236,1.092
+"follow break of the overnight high/low on 5m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",316,0.07,1.247,193,0.143,1.492,2.777,184,0.032,1.101,0.555
+"follow a VWAP stretch of 0.35 ATR on 30m bars, 10:30-12:30, long | filter not_wed | stop 0.25 ATR | 1.5R target | exit 15:55",108,0.216,1.486,77,0.258,1.61,2.776,60,0.005,1.01,0.036
+enter 12:30: follow vs VWAP | filter down20 | stop 0.60 ATR | 2.0R target | exit 15:55,329,0.061,1.252,295,0.092,1.429,2.774,252,-0.006,0.977,-0.142
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",343,0.046,1.317,188,0.068,1.415,2.771,199,0.01,1.064,0.341
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter prior_down | stop 0.40 ATR | 3.0R target | exit after 120m",165,0.153,1.677,93,0.117,1.397,2.769,111,-0.061,0.834,-0.81
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 1.5R target | exit after 30m",249,0.026,1.46,147,0.026,1.421,2.769,156,0.025,1.45,1.757
+"follow break of the 45m opening range on 1m bars until 11:30, long,  | filter prior_down | stop 0.40 ATR | no target | exit 15:55",244,0.089,1.223,142,0.25,1.707,2.766,150,-0.087,0.776,-1.33
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit after 60m",297,0.064,1.301,172,0.109,1.53,2.765,166,0.012,1.056,0.282
+"follow break of the 30m opening range on 15m bars until 14:00, long,  | filter gap_big | range-opposite stop | no target | exit 15:55",230,0.154,1.528,181,0.081,1.234,2.763,170,0.02,1.068,0.345
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 0.25 ATR | no target | exit 15:55",202,0.31,1.628,164,0.124,1.216,2.76,164,-0.014,0.972,-0.155
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 09:45-14:00, long | filter on_up | stop 0.15 ATR | no target | exit after 120m",306,0.174,1.352,191,0.165,1.348,2.756,185,-0.083,0.847,-0.999
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit after 60m",199,0.028,1.335,118,0.058,1.83,2.755,109,0.0,1.001,0.006
+"follow a VWAP stretch of 0.35 ATR on 5m bars, 10:00-14:00, either side | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",212,0.048,1.276,148,0.105,1.964,2.749,142,0.034,1.197,0.795
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter down50 | stop 0.25 ATR | no target | exit 15:55",148,0.252,1.509,145,0.211,1.437,2.746,109,0.066,1.144,0.576
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter prior_down | stop 0.15 ATR | 3.0R target | exit 15:55",272,0.132,1.208,155,0.375,1.651,2.745,166,-0.042,0.934,-0.371
+enter 15:00: follow vs VWAP | filter gap_big | stop 0.60 ATR | 1.5R target | exit after 120m,389,0.04,1.318,324,0.037,1.361,2.744,303,-0.022,0.827,-1.197
+enter 10:15: follow the gap | filter on_up | stop 0.60 ATR | 3.0R target | exit 15:55,656,0.051,1.193,382,0.087,1.294,2.744,384,-0.009,0.971,-0.236
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_big | range-opposite stop | 2.0R target | exit 15:55",201,0.122,1.544,154,0.082,1.296,2.738,154,0.006,1.024,0.115
+"follow break of the 10m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",328,0.061,1.235,185,0.138,1.511,2.738,196,0.031,1.109,0.601
+enter 10:30: follow the gap | filter gap_big | stop 0.25 ATR | no target | exit 15:55,388,0.221,1.406,324,0.102,1.175,2.737,303,-0.034,0.941,-0.435
+enter 15:00: follow the move since the open | filter down50 | stop 1.00 ATR | no target | exit 15:55,253,0.015,1.188,273,0.041,1.673,2.734,206,0.0,1.0,0.001
+enter 15:00: follow the move since the open | filter down50 | stop 1.00 ATR | 2.0R target | exit 15:55,253,0.015,1.188,273,0.041,1.673,2.734,206,0.0,1.0,0.001
+"follow break of the 10m opening range on 30m bars until 11:30, either side,  | filter gap_big | range-opposite stop | 2.0R target | exit 15:55",359,0.102,1.222,307,0.14,1.334,2.731,284,0.034,1.082,0.565
+"follow break of the 5m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",365,0.064,1.243,200,0.126,1.442,2.73,215,0.021,1.07,0.416
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter on_up | stop 0.25 ATR | 3.0R target | exit after 60m",334,0.049,1.229,190,0.122,1.591,2.73,191,0.018,1.085,0.447
+"follow break of the 15m opening range on 5m bars until 10:30, either side,  | filter down20 | stop 0.25 ATR | no target | exit 15:55",283,0.152,1.236,269,0.275,1.453,2.724,228,-0.016,0.976,-0.151
+"follow break of the 5m opening range on 15m bars until 10:30, long,  | filter gap_big | stop 0.25 ATR | 2.0R target | exit 15:55",226,0.207,1.401,172,0.155,1.275,2.724,168,0.126,1.251,1.292
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit after 60m",248,0.018,1.344,144,0.03,1.6,2.722,147,0.017,1.329,1.287
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit after 60m",248,0.018,1.344,144,0.03,1.6,2.722,147,0.017,1.329,1.287
+"follow break of the 10m opening range on 1m bars until 12:30, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",484,0.123,1.231,275,0.161,1.302,2.721,261,0.098,1.178,1.144
+"follow break of the 45m opening range on 30m bars until 14:00, either side,  | filter on_up | stop 0.40 ATR | 3.0R target | exit 15:55",540,0.057,1.17,328,0.134,1.411,2.72,320,0.04,1.124,0.808
+"follow break of the 15m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 2.0R target | exit 15:55",326,0.102,1.196,191,0.238,1.48,2.718,195,0.008,1.015,0.095
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 1.0R target | exit after 120m",340,0.062,1.318,194,0.074,1.39,2.717,192,0.026,1.129,0.679
+"follow break of the 30m opening range on 15m bars until 10:30, long,  | filter on_up | range-opposite stop | 3.0R target | exit 15:55",183,0.127,1.391,115,0.17,1.541,2.715,113,0.094,1.286,1.095
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 1.0R target | exit after 120m",249,0.157,1.433,147,0.071,1.175,2.714,156,0.133,1.355,1.809
+enter 15:00: follow vs VWAP | filter gap_big | stop 1.00 ATR | 2.0R target | exit after 120m,389,0.025,1.335,324,0.022,1.359,2.714,303,-0.013,0.821,-1.254
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-14:00, short | filter gap_down | stop 0.40 ATR | 1.0R target | exit after 30m",167,0.119,1.752,149,0.025,1.169,2.714,123,0.031,1.183,0.737
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_big | range-opposite stop | 3.0R target | exit 15:55",201,0.12,1.533,154,0.082,1.296,2.713,154,0.005,1.02,0.099
+"follow break of the 30m opening range on 1m bars until 12:30, long,  | filter prior_down | stop 0.40 ATR | no target | exit 15:55",318,0.12,1.301,190,0.15,1.36,2.711,197,-0.02,0.946,-0.338
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, long | filter none | stop 0.40 ATR | 2.0R target | exit 15:55",506,0.06,1.156,321,0.139,1.406,2.708,322,-0.043,0.89,-0.894
+"follow break of the 5m opening range on 30m bars until 12:30, long,  | filter on_wide | stop 0.40 ATR | 3.0R target | exit 15:55",384,0.136,1.351,207,0.086,1.203,2.707,266,-0.008,0.981,-0.133
+"follow break of the 45m opening range on 5m bars until 10:30, long,  | filter on_up | stop 0.15 ATR | 3.0R target | exit after 120m",120,0.306,1.645,78,0.218,1.448,2.706,69,0.07,1.144,0.478
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-12:30, long | filter prior_down | stop 0.40 ATR | no target | exit 15:55",218,0.157,1.405,145,0.152,1.383,2.704,140,-0.113,0.729,-1.639
+"follow a VWAP stretch of 0.35 ATR on 5m bars, 09:45-14:00, either side | filter gap_up | stop 0.60 ATR | no target | exit 15:55",213,0.096,1.359,149,0.13,1.66,2.7,144,0.067,1.258,1.032
+"follow break of the 15m opening range on 5m bars until 12:30, long,  | filter down50 | stop 0.15 ATR | no target | exit 15:55",164,0.445,1.67,178,0.232,1.318,2.697,136,-0.005,0.993,-0.034
+enter 09:35: follow the last 15m | filter vol_hi | stop 0.15 ATR | no target | exit 15:55,520,0.178,1.233,325,0.328,1.435,2.693,467,0.027,1.035,0.245
+"follow break of the 15m opening range on 30m bars until 10:30, long,  | filter prior_down | stop 0.25 ATR | 3.0R target | exit 15:55",200,0.224,1.413,125,0.231,1.396,2.693,141,-0.066,0.88,-0.651
+"follow break of the prior-day high/low on 5m bars until 12:30, either side,  | filter mon_tue | stop 0.15 ATR | no target | exit after 60m",360,0.203,1.382,224,0.136,1.237,2.692,216,-0.026,0.957,-0.274
+"follow break of the 45m opening range on 30m bars until 14:00, either side,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",425,0.062,1.179,258,0.156,1.504,2.691,264,0.085,1.275,1.474
+"follow break of the prior-day high/low on 5m bars until 10:30, long,  | filter prior_down | stop 0.25 ATR | 1.0R target | exit after 30m",119,0.138,1.606,63,0.132,1.595,2.691,82,-0.015,0.96,-0.165
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.60 ATR | no target | exit after 120m",200,0.077,1.595,127,0.042,1.28,2.69,125,-0.003,0.983,-0.077
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-12:30, long | filter down50 | stop 0.25 ATR | 2.0R target | exit 15:55",113,0.247,1.494,119,0.221,1.444,2.689,100,-0.036,0.935,-0.302
+enter 11:30: always long | filter prior_down | stop 0.25 ATR | no target | exit 15:55,514,0.147,1.306,332,0.092,1.179,2.688,339,0.019,1.037,0.257
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:00-12:30, either side | filter not_wed | stop 0.15 ATR | 3.0R target | exit 15:55",656,0.126,1.183,454,0.155,1.233,2.687,412,0.057,1.085,0.706
+"follow break of the 5m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 0.15 ATR | 2.0R target | exit 15:55",235,0.263,1.467,181,0.096,1.152,2.686,176,-0.005,0.991,-0.053
+"follow break of the 30m opening range on 15m bars until 10:30, long,  | filter gap_up | range-opposite stop | 2.0R target | exit 15:55",136,0.181,1.568,97,0.136,1.423,2.685,95,0.117,1.368,1.266
+"follow break of the 15m opening range on 15m bars until 14:00, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",338,0.121,1.299,204,0.133,1.325,2.683,210,-0.008,0.98,-0.123
+"follow a VWAP stretch of 0.35 ATR on 15m bars, 10:00-14:00, long | filter up20 | stop 0.40 ATR | 2.0R target | exit 15:55",102,0.15,1.533,84,0.182,1.708,2.682,58,0.023,1.077,0.231
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_big | range-opposite stop | 3.0R target | exit 15:55",201,0.198,1.543,164,0.097,1.225,2.681,164,-0.054,0.868,-0.773
+"follow break of the 30m opening range on 1m bars until 12:30, long,  | filter on_up | stop 0.25 ATR | 2.0R target | exit 15:55",405,0.104,1.215,226,0.175,1.359,2.679,219,0.104,1.215,1.288
+enter 15:00: follow vs VWAP | filter gap_big | stop 0.60 ATR | 1.5R target | exit after 30m,389,0.015,1.191,324,0.036,1.495,2.675,303,-0.01,0.888,-0.738
+enter 14:30: follow the gap | filter down20 | stop 1.00 ATR | no target | exit 15:55,329,0.033,1.339,295,0.035,1.386,2.674,251,-0.008,0.91,-0.531
+"follow break of the 30m opening range on 15m bars until 12:30, long,  | filter on_up | range-opposite stop | 1.5R target | exit 15:55",352,0.083,1.263,205,0.114,1.369,2.672,198,0.021,1.065,0.372
+enter 10:30: follow the gap | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55,511,0.057,1.218,297,0.092,1.336,2.672,317,0.007,1.027,0.184
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 09:45-12:30, long | filter on_up | stop 0.15 ATR | 1.5R target | exit after 120m",252,0.134,1.294,168,0.162,1.361,2.67,161,-0.019,0.964,-0.218
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 2.0R target | exit 15:55",275,0.045,1.301,155,0.081,1.519,2.669,173,0.013,1.082,0.407
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter none | stop 0.15 ATR | no target | exit 15:55",631,0.107,1.159,374,0.236,1.377,2.669,383,0.102,1.168,1.2
+"follow break of the 10m opening range on 15m bars until 12:30, long,  | filter on_wide | range-opposite stop | no target | exit 15:55",383,0.151,1.342,216,0.103,1.219,2.666,268,0.055,1.117,0.723
+"follow break of the 15m opening range on 30m bars until 14:00, either side,  | filter down20 | stop 0.25 ATR | no target | exit 15:55",318,0.129,1.205,285,0.254,1.457,2.66,246,0.032,1.056,0.353
+enter 13:00: follow the gap | filter down50 | stop 0.60 ATR | 1.5R target | exit 15:55,251,0.092,1.495,273,0.048,1.221,2.659,206,-0.011,0.948,-0.294
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter prior_down | stop 1.00 ATR | 1.5R target | exit 15:55",295,0.035,1.225,166,0.097,1.633,2.657,186,-0.003,0.978,-0.115
+"follow break of the 5m opening range on 30m bars until 10:30, long,  | filter not_wed | stop 0.15 ATR | no target | exit 15:55",438,0.166,1.227,278,0.295,1.418,2.655,279,-0.077,0.887,-0.84
+"follow break of the 15m opening range on 30m bars until 10:30, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit 15:55",264,0.089,1.261,154,0.17,1.487,2.654,153,0.04,1.109,0.564
+"follow a VWAP stretch of 0.35 ATR on 15m bars, 10:30-14:00, long | filter up20 | stop 0.15 ATR | no target | exit 15:55",101,0.442,1.833,81,0.212,1.387,2.654,57,0.098,1.186,0.528
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 0.25 ATR | 1.0R target | exit after 60m",254,0.086,1.397,149,0.076,1.344,2.654,156,0.045,1.203,0.925
+"follow break of the 15m opening range on 15m bars until 10:30, either side,  | filter gap_big | stop 0.25 ATR | 1.5R target | exit after 120m",309,0.144,1.344,267,0.081,1.196,2.653,242,0.041,1.093,0.628
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 2.0R target | exit after 120m",265,0.067,1.529,160,0.037,1.229,2.652,165,0.06,1.507,2.022
+enter 13:30: follow the last 60m | filter down20 | stop 0.60 ATR | 2.0R target | exit 15:55,327,0.041,1.199,295,0.09,1.485,2.651,252,-0.005,0.972,-0.166
+enter 10:30: follow the gap | filter on_up | stop 1.00 ATR | 1.0R target | exit 15:55,654,0.034,1.223,382,0.044,1.251,2.651,384,-0.018,0.895,-0.83
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 1.5R target | exit 15:55",329,0.102,1.197,186,0.205,1.418,2.649,183,0.061,1.117,0.71
+"follow break of the overnight high/low on 30m bars until 12:30, long,  | filter gap_big | stop 1.00 ATR | 1.5R target | exit 15:55",173,0.1,1.756,126,0.036,1.199,2.647,113,-0.034,0.808,-0.851
+enter 14:30: follow the gap | filter down20 | stop 1.00 ATR | 1.0R target | exit 15:55,329,0.029,1.298,295,0.036,1.397,2.645,251,-0.007,0.92,-0.468
+"follow break of the 15m opening range on 30m bars until 10:30, long,  | filter gap_up | stop 0.60 ATR | 1.5R target | exit 15:55",201,0.095,1.406,121,0.117,1.451,2.645,131,0.029,1.103,0.459
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter not_wed | stop 0.15 ATR | 3.0R target | exit after 120m",419,0.125,1.227,278,0.175,1.313,2.644,254,-0.138,0.766,-1.861
+"follow break of the 5m opening range on 30m bars until 12:30, long,  | filter prior_down | stop 1.00 ATR | 2.0R target | exit 15:55",350,0.053,1.328,199,0.062,1.327,2.644,214,0.015,1.096,0.489
+"follow break of the 30m opening range on 15m bars until 10:30, long,  | filter on_up | stop 0.60 ATR | 1.5R target | exit 15:55",183,0.086,1.384,115,0.129,1.544,2.644,113,0.011,1.041,0.177
+"follow break of the 30m opening range on 5m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | 1.5R target | exit 15:55",248,0.114,1.246,152,0.201,1.462,2.643,153,0.11,1.233,1.208
+"follow break of the prior-day high/low on 5m bars until 12:30, long,  | filter mon_tue | stop 0.15 ATR | 2.0R target | exit after 30m",247,0.181,1.498,128,0.081,1.181,2.641,126,0.089,1.219,0.953
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.15 ATR | 1.0R target | exit after 120m",200,0.114,1.284,127,0.173,1.468,2.639,125,0.018,1.04,0.212
+"follow break of the 10m opening range on 30m bars until 10:30, long,  | filter on_wide | range-opposite stop | no target | exit 15:55",257,0.168,1.403,146,0.122,1.283,2.638,192,-0.042,0.911,-0.499
+enter 13:30: follow the move since the open | filter prior_down | stop 0.15 ATR | 3.0R target | exit 15:55,512,0.088,1.153,332,0.207,1.374,2.637,339,-0.07,0.879,-0.992
+"follow break of the 60m opening range on 5m bars until 11:30, long,  | filter on_up | stop 0.40 ATR | 1.0R target | exit after 120m",232,0.069,1.355,134,0.086,1.526,2.636,130,0.042,1.224,0.927
+"follow break of the 10m opening range on 15m bars until 10:30, long,  | filter not_wed | stop 0.15 ATR | no target | exit 15:55",443,0.153,1.207,283,0.326,1.457,2.635,285,-0.013,0.98,-0.135
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:00-12:30, either side | filter down50 | stop 0.25 ATR | no target | exit 15:55",180,0.261,1.466,207,0.195,1.349,2.634,162,-0.021,0.964,-0.185
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 2.0R target | exit after 60m",329,0.083,1.228,186,0.166,1.482,2.633,183,-0.014,0.963,-0.21
+"follow break of the 45m opening range on 1m bars until 14:00, long,  | filter on_up | stop 0.40 ATR | 1.0R target | exit after 120m",377,0.057,1.268,214,0.079,1.381,2.632,216,0.023,1.101,0.573
+"follow break of the 15m opening range on 5m bars until 10:30, long,  | filter prior_down | range-opposite stop | 3.0R target | exit 15:55",242,0.18,1.394,164,0.144,1.297,2.632,168,0.018,1.039,0.214
+"follow break of the 60m opening range on 5m bars until 14:00, long,  | filter gap_big | range-opposite stop | 1.0R target | exit after 60m",201,0.034,1.331,154,0.06,1.524,2.632,154,0.043,1.406,1.644
+"follow break of the 15m opening range on 15m bars until 10:30, long,  | filter on_up | stop 0.40 ATR | no target | exit 15:55",271,0.1,1.282,163,0.165,1.449,2.628,158,0.029,1.077,0.407
+"follow break of the overnight high/low on 30m bars until 10:30, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit after 120m",213,0.07,1.241,133,0.168,1.705,2.628,128,-0.088,0.738,-1.457
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-11:30, long | filter prior_down | stop 0.25 ATR | 2.0R target | exit 15:55",160,0.134,1.249,107,0.328,1.71,2.627,102,-0.118,0.793,-1.06
+enter 14:00: follow the gap | filter gap_big | stop 1.00 ATR | 3.0R target | exit after 120m,389,0.033,1.319,324,0.033,1.353,2.626,303,-0.002,0.979,-0.129
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 09:45-11:30, either side | filter not_wed | stop 0.15 ATR | 3.0R target | exit 15:55",558,0.168,1.241,400,0.121,1.176,2.626,370,0.047,1.067,0.539
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 0.15 ATR | no target | exit 15:55",166,0.41,1.671,134,0.196,1.282,2.625,131,0.074,1.119,0.521
+enter 15:00: follow vs VWAP | filter vol_hi | stop 0.60 ATR | no target | exit after 60m,524,0.021,1.169,325,0.055,1.547,2.625,469,-0.031,0.753,-2.178
+"follow break of the 60m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit after 120m",155,0.168,1.643,97,0.076,1.266,2.624,96,-0.007,0.982,-0.078
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter prior_down | stop 0.60 ATR | 3.0R target | exit after 30m",142,0.067,1.747,71,0.046,1.405,2.619,94,-0.012,0.926,-0.29
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter prior_down | stop 0.60 ATR | 2.0R target | exit after 30m",142,0.067,1.747,71,0.046,1.405,2.619,94,-0.012,0.926,-0.29
+"follow break of the overnight high/low on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 3.0R target | exit after 120m",265,0.057,1.21,162,0.15,1.64,2.617,157,-0.07,0.78,-1.32
+"follow break of the 45m opening range on 1m bars until 14:00, long,  | filter prior_down | stop 0.60 ATR | 3.0R target | exit 15:55",312,0.053,1.196,177,0.148,1.581,2.615,198,-0.032,0.875,-0.721
+"follow break of the 10m opening range on 15m bars until 10:30, long,  | filter on_up | range-opposite stop | 2.0R target | exit 15:55",323,0.088,1.189,185,0.219,1.492,2.615,179,0.145,1.32,1.673
+"follow break of the 10m opening range on 5m bars until 11:30, long,  | filter on_wide | stop 0.40 ATR | 2.0R target | exit 15:55",370,0.126,1.299,214,0.107,1.243,2.612,259,0.054,1.126,0.833
+enter 11:30: follow the gap | filter down50 | stop 1.00 ATR | no target | exit 15:55,254,0.081,1.576,273,0.026,1.16,2.612,206,-0.002,0.987,-0.066
+"follow break of the 5m opening range on 30m bars until 14:00, either side,  | filter down20 | stop 0.25 ATR | no target | exit 15:55",328,0.16,1.252,294,0.218,1.369,2.611,251,-0.02,0.968,-0.216
+"follow break of the 15m opening range on 30m bars until 11:30, either side,  | filter down50 | stop 0.25 ATR | no target | exit 15:55",228,0.17,1.288,248,0.239,1.419,2.611,191,0.03,1.055,0.312
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_big | stop 0.60 ATR | no target | exit 15:55",213,0.111,1.526,163,0.065,1.252,2.61,162,-0.014,0.94,-0.31
+"follow break of the 45m opening range on 15m bars until 12:30, either side,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",410,0.024,1.152,249,0.079,1.616,2.609,246,0.035,1.253,1.274
+"follow break of the 45m opening range on 5m bars until 10:30, long,  | filter on_up | range-opposite stop | 1.5R target | exit after 120m",120,0.124,1.72,78,0.083,1.427,2.609,69,-0.014,0.934,-0.214
+"follow break of the 5m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | no target | exit after 120m",343,0.049,1.191,188,0.133,1.592,2.608,199,-0.058,0.815,-1.215
+"follow break of the 45m opening range on 30m bars until 14:00, either side,  | filter down50 | stop 0.25 ATR | 1.5R target | exit 15:55",222,0.135,1.289,237,0.142,1.297,2.608,173,0.03,1.062,0.362
+"follow break of the 45m opening range on 5m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit after 60m",265,0.021,1.367,160,0.025,1.438,2.606,165,0.038,1.825,2.95
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-11:30, long | filter prior_down | stop 1.00 ATR | 3.0R target | exit 15:55",189,0.05,1.277,128,0.107,1.721,2.606,125,-0.061,0.681,-1.657
+enter 13:00: follow the gap | filter down50 | stop 0.60 ATR | 2.0R target | exit 15:55,251,0.09,1.479,273,0.049,1.226,2.6,206,-0.001,0.996,-0.019
+"follow break of the 5m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",354,0.058,1.215,193,0.131,1.457,2.596,206,0.017,1.057,0.336
+enter 13:00: follow the gap | filter gap_up | stop 1.00 ATR | 1.0R target | exit 15:55,511,0.03,1.322,297,0.028,1.253,2.595,317,0.002,1.018,0.108
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:00-14:00, either side | filter mon_tue | stop 0.15 ATR | no target | exit 15:55",372,0.28,1.398,249,0.169,1.255,2.59,230,0.109,1.174,0.911
+"follow break of the overnight high/low on 1m bars until 11:30, either side,  | filter vol_hi | stop 0.15 ATR | no target | exit 15:55",438,0.212,1.279,288,0.262,1.351,2.59,391,-0.06,0.924,-0.562
+"follow break of the 10m opening range on 5m bars until 10:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit 15:55",268,0.085,1.213,162,0.202,1.524,2.589,170,0.034,1.078,0.433
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, short | filter on_down | stop 0.60 ATR | 1.0R target | exit after 30m",212,0.07,1.611,152,0.019,1.193,2.588,131,0.013,1.1,0.427
+"follow break of the 15m opening range on 15m bars until 12:30, long,  | filter on_up | stop 0.40 ATR | 1.5R target | exit 15:55",400,0.076,1.229,230,0.12,1.331,2.588,222,0.019,1.051,0.325
+enter 14:00: follow the gap | filter gap_big | stop 0.60 ATR | 1.5R target | exit 15:55,389,0.04,1.237,324,0.056,1.374,2.582,303,-0.001,0.99,-0.062
+"follow break of the prior-day high/low on 5m bars until 11:30, long,  | filter prior_down | stop 0.40 ATR | 3.0R target | exit after 30m",142,0.1,1.746,71,0.062,1.353,2.582,94,-0.009,0.963,-0.147
+"follow break of the 60m opening range on 15m bars until 12:30, either side,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit 15:55",376,0.04,1.166,232,0.119,1.59,2.58,224,0.066,1.295,1.395
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 0.40 ATR | no target | exit 15:55",202,0.209,1.606,164,0.072,1.163,2.578,164,-0.05,0.873,-0.749
+"follow break of the 5m opening range on 30m bars until 14:00, either side,  | filter gap_big | stop 0.40 ATR | 3.0R target | exit 15:55",388,0.136,1.329,324,0.08,1.183,2.575,300,0.059,1.152,1.007
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 09:45-14:00, long | filter vol_lo | stop 0.25 ATR | 2.0R target | exit 15:55",295,0.085,1.172,190,0.229,1.515,2.575,111,-0.021,0.961,-0.186
+"follow break of the 15m opening range on 30m bars until 11:30, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit after 120m",256,0.06,1.236,149,0.136,1.632,2.574,164,-0.056,0.813,-1.107
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | 2.0R target | exit after 120m",305,0.05,1.19,182,0.136,1.589,2.573,179,-0.068,0.786,-1.354
+"follow break of the 45m opening range on 1m bars until 12:30, long,  | filter gap_up | range-opposite stop | 2.0R target | exit after 60m",257,0.057,1.379,155,0.059,1.444,2.573,156,0.047,1.297,1.236
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 2.0R target | exit after 120m",254,0.037,1.475,149,0.026,1.311,2.572,156,0.015,1.181,0.798
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | no target | exit after 120m",254,0.037,1.475,149,0.026,1.311,2.572,156,0.015,1.181,0.798
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit after 120m",254,0.037,1.475,149,0.026,1.311,2.572,156,0.015,1.181,0.798
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_up | range-opposite stop | 1.0R target | exit after 60m",200,0.073,1.532,127,0.046,1.305,2.571,125,0.037,1.238,0.885
+"follow break of the prior-day high/low on 5m bars until 10:30, either side,  | filter gap_up | stop 0.15 ATR | no target | exit after 120m",373,0.16,1.246,201,0.253,1.425,2.568,224,-0.137,0.808,-1.404
+"follow a VWAP stretch of 0.20 ATR on 30m bars, 10:30-14:00, long | filter gap_big | stop 0.15 ATR | no target | exit 15:55",185,0.36,1.598,151,0.172,1.259,2.559,150,-0.063,0.905,-0.495
+"follow break of the 30m opening range on 5m bars until 11:30, long,  | filter prior_down | stop 0.40 ATR | 2.0R target | exit 15:55",265,0.096,1.239,163,0.185,1.465,2.556,164,-0.085,0.794,-1.298
+"follow break of the 10m opening range on 15m bars until 11:30, long,  | filter gap_up | stop 0.25 ATR | no target | exit after 120m",301,0.097,1.24,169,0.181,1.48,2.555,183,-0.005,0.988,-0.072
+"follow break of the overnight high/low on 5m bars until 12:30, either side,  | filter gap_big | stop 0.60 ATR | 2.0R target | exit 15:55",312,0.109,1.36,277,0.067,1.218,2.554,237,0.056,1.177,1.01
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, short | filter down20 | stop 0.40 ATR | 1.0R target | exit 15:55",146,0.15,1.384,148,0.123,1.335,2.553,119,0.058,1.15,0.709
+"follow break of the 15m opening range on 5m bars until 14:00, long,  | filter prior_down | range-opposite stop | 1.5R target | exit 15:55",356,0.112,1.265,215,0.112,1.254,2.552,227,0.013,1.031,0.207
+"follow break of the 60m opening range on 15m bars until 14:00, long,  | filter gap_big | stop 1.00 ATR | 1.5R target | exit 15:55",193,0.074,1.684,145,0.032,1.204,2.547,145,-0.016,0.877,-0.593
+"follow break of the overnight high/low on 5m bars until 11:30, long,  | filter prior_down | stop 0.15 ATR | no target | exit 15:55",259,0.33,1.45,166,0.235,1.319,2.547,143,-0.011,0.985,-0.073
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter gap_up | stop 0.40 ATR | no target | exit 15:55",382,0.099,1.235,209,0.152,1.346,2.544,224,0.045,1.103,0.64
+"follow break of the 10m opening range on 30m bars until 11:30, long,  | filter on_up | stop 0.25 ATR | 1.5R target | exit after 120m",368,0.103,1.293,198,0.092,1.248,2.544,203,0.042,1.11,0.653
+"follow break of the 10m opening range on 30m bars until 10:30, either side,  | filter gap_big | range-opposite stop | no target | exit after 60m",308,0.085,1.322,264,0.069,1.283,2.543,250,-0.052,0.826,-1.227
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 10:30-12:30, long | filter gap_big | stop 0.40 ATR | 3.0R target | exit 15:55",182,0.194,1.544,150,0.088,1.224,2.542,147,-0.07,0.826,-0.997
+"follow break of the 45m opening range on 30m bars until 14:00, long,  | filter gap_up | stop 0.60 ATR | 3.0R target | exit after 60m",248,0.032,1.365,144,0.042,1.458,2.542,147,0.024,1.277,1.077
+"follow break of the 10m opening range on 15m bars until 10:30, long,  | filter on_up | stop 0.15 ATR | 2.0R target | exit 15:55",323,0.121,1.193,185,0.237,1.412,2.54,179,0.2,1.346,1.861
+enter 10:30: follow the move since the open | filter gap_big | stop 0.40 ATR | 3.0R target | exit 15:55,389,0.102,1.248,324,0.109,1.271,2.539,303,0.07,1.181,1.172
+"follow break of the 5m opening range on 5m bars until 11:30, long,  | filter prior_down | stop 1.00 ATR | 2.0R target | exit 15:55",384,0.065,1.374,233,0.04,1.183,2.537,229,0.024,1.131,0.707
+"follow break of the 30m opening range on 30m bars until 12:30, either side,  | filter down50 | range-opposite stop | 3.0R target | exit 15:55",214,0.103,1.298,236,0.123,1.372,2.537,174,0.049,1.16,0.778
+"follow break of the 5m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 0.25 ATR | 3.0R target | exit after 120m",354,0.075,1.185,193,0.187,1.507,2.536,206,-0.031,0.934,-0.438
+"follow break of the 30m opening range on 30m bars until 11:30, long,  | filter gap_big | stop 1.00 ATR | 3.0R target | exit 15:55",166,0.089,1.664,134,0.042,1.25,2.536,131,-0.033,0.805,-0.959
+"follow break of the 30m opening range on 30m bars until 14:00, either side,  | filter down50 | range-opposite stop | no target | exit 15:55",230,0.109,1.319,251,0.115,1.354,2.534,183,0.046,1.159,0.791
+"follow break of the 60m opening range on 30m bars until 12:30, long,  | filter on_up | stop 0.40 ATR | 1.0R target | exit after 60m",259,0.041,1.332,152,0.058,1.483,2.53,135,-0.025,0.833,-0.826
+"follow break of the 30m opening range on 30m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 2.0R target | exit after 120m",358,0.096,1.203,204,0.181,1.399,2.53,199,0.075,1.154,0.904
+"follow break of the 45m opening range on 15m bars until 14:00, long,  | filter gap_big | range-opposite stop | no target | exit 15:55",208,0.127,1.501,160,0.072,1.233,2.53,158,-0.014,0.947,-0.271
+"follow break of the 60m opening range on 1m bars until 14:00, long,  | filter gap_up | stop 0.15 ATR | 2.0R target | exit after 60m",259,0.136,1.39,156,0.103,1.266,2.529,167,0.108,1.286,1.384
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 09:45-14:00, long | filter on_up | stop 0.40 ATR | 1.5R target | exit after 120m",338,0.086,1.384,216,0.05,1.201,2.529,201,0.066,1.303,1.498
+"follow break of the 10m opening range on 30m bars until 10:30, either side,  | filter gap_big | range-opposite stop | 1.5R target | exit after 120m",308,0.07,1.198,264,0.116,1.407,2.526,250,-0.035,0.902,-0.695
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:00-12:30, long | filter prior_down | stop 0.15 ATR | no target | exit 15:55",243,0.297,1.421,158,0.255,1.368,2.526,162,-0.234,0.677,-2.075
+"follow a VWAP stretch of 0.35 ATR on 30m bars, 10:30-12:30, either side | filter not_wed | stop 0.25 ATR | 2.0R target | exit 15:55",231,0.146,1.269,161,0.203,1.4,2.525,143,0.137,1.261,1.251
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-11:30, long | filter none | stop 0.40 ATR | no target | exit 15:55",336,0.085,1.209,224,0.142,1.399,2.522,229,-0.094,0.782,-1.628
+"follow break of the 30m opening range on 1m bars until 11:30, long,  | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",279,0.036,1.23,161,0.088,1.588,2.522,165,0.028,1.18,0.841
+"follow break of the 5m opening range on 15m bars until 14:00, long,  | filter on_up | stop 0.15 ATR | 2.0R target | exit 15:55",476,0.104,1.165,264,0.185,1.315,2.521,261,0.102,1.167,1.164
+"follow break of the 10m opening range on 15m bars until 12:30, long,  | filter gap_up | stop 1.00 ATR | 3.0R target | exit 15:55",328,0.035,1.221,185,0.082,1.499,2.521,196,0.029,1.174,0.89
+"follow break of the overnight high/low on 30m bars until 14:00, long,  | filter gap_big | stop 1.00 ATR | no target | exit 15:55",185,0.093,1.705,140,0.03,1.167,2.516,122,-0.033,0.807,-0.88
+enter 15:00: follow vs VWAP | filter down20 | stop 0.60 ATR | 3.0R target | exit after 120m,329,0.032,1.223,295,0.054,1.483,2.514,252,-0.027,0.806,-1.238
+"follow break of the 60m opening range on 5m bars until 12:30, long,  | filter none | stop 0.25 ATR | 3.0R target | exit 15:55",510,0.076,1.15,319,0.168,1.355,2.513,317,0.011,1.024,0.181
+"follow break of the 30m opening range on 5m bars until 11:30, long,  | filter on_up | stop 0.60 ATR | no target | exit 15:55",330,0.065,1.276,189,0.091,1.362,2.513,185,-0.017,0.937,-0.363
+"follow break of the prior-day high/low on 15m bars until 11:30, long,  | filter prior_down | stop 0.25 ATR | 1.5R target | exit 15:55",132,0.266,1.641,68,0.08,1.155,2.508,85,0.029,1.056,0.236
+"follow break of the prior-day high/low on 1m bars until 12:30, long,  | filter on_wide | stop 0.15 ATR | no target | exit 15:55",284,0.312,1.425,141,0.224,1.304,2.507,177,-0.007,0.991,-0.047
+"follow a VWAP stretch of 0.20 ATR on 15m bars, 10:30-14:00, short | filter down20 | stop 0.40 ATR | 1.5R target | exit 15:55",154,0.131,1.305,159,0.16,1.425,2.507,127,0.072,1.177,0.81
+"follow break of the prior-day high/low on 5m bars until 14:00, long,  | filter mon_tue | stop 0.15 ATR | 1.0R target | exit 15:55",254,0.132,1.307,135,0.114,1.26,2.507,134,0.036,1.077,0.424
+enter 12:00: follow the move since the open | filter gap_up | stop 0.40 ATR | 3.0R target | exit 15:55,513,0.061,1.213,297,0.097,1.327,2.507,316,0.089,1.327,1.809
+enter 13:30: follow the gap | filter gap_up | stop 0.60 ATR | 2.0R target | exit 15:55,513,0.03,1.192,297,0.063,1.417,2.505,317,0.001,1.003,0.02
+"follow a VWAP stretch of 0.20 ATR on 5m bars, 09:45-14:00, long | filter gap_up | stop 1.00 ATR | 1.5R target | exit 15:55",268,0.048,1.327,167,0.066,1.415,2.504,167,0.041,1.286,1.233
+"follow break of the 30m opening range on 5m bars until 10:30, long,  | filter gap_up | stop 0.40 ATR | 1.0R target | exit 15:55",170,0.126,1.393,114,0.122,1.36,2.504,115,0.073,1.213,0.943
+"follow break of the 45m opening range on 15m bars until 11:30, long,  | filter gap_big | range-opposite stop | 1.5R target | exit 15:55",150,0.158,1.608,122,0.077,1.241,2.502,118,-0.049,0.839,-0.774
+"follow break of the 10m opening range on 5m bars until 14:00, either side,  | filter down50 | stop 0.15 ATR | no target | exit 15:55",253,0.121,1.158,272,0.407,1.554,2.502,205,0.27,1.368,1.56
+enter 09:35: follow the gap | filter gap_big | stop 0.60 ATR | 3.0R target | exit after 30m,389,0.042,1.295,324,0.036,1.242,2.501,303,0.004,1.025,0.163

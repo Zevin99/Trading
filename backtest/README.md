@@ -121,3 +121,9 @@ claim that the family matches your uploaded `finalists.csv` after the fix.
 Caveats: NQ's edge is long-biased across a decade-long bull, so some of the 10.5% is beta, not skill; the
 test half (2022+) contains one bear year; the strongest single config still fails Bonferroni; and in-sample
 selection of a "best" rule will overstate live results. Paper-trade any pick and size small.
+
+
+## 100k search (1-minute bars, train / validate / holdout, paired control)
+`data1m.py` -> `miner100k.py` (numba) -> `run100k.py` (120k configs, ~70 s) -> `dense100k.py` -> `candidate100k.py` -> `robust100k.py`.
+Findings, caveats and the candidate (long opening-range break on gap-up days, held to the close) are in `docs/mnq-100k-search.md`.
+`finalists_100k.csv` lists the 582 configs that passed the gate on train+validate (holdout columns are for checking, not selection).
