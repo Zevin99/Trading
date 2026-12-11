@@ -111,7 +111,46 @@ hpay_r, _ = hist(tf_r, 0, 504, 21); hpay_c, _ = hist(tf_c, 0, 504, 21)
 idx = np.random.default_rng(1).choice(len(cfg), 2500, replace=False)
 scat = [[round(float(meanR[i]), 4), round(float(R[i, :, 1].mean()), 1), int(Ra[i, 0])] for i in idx]
 
-json.dump(dict(n_cfg=int(len(cfg)), n_starts=int(len(starts)), horizon=H,
+# ---- the "do the opposite" arm, if it has been run
+inv = {}
+pi = os.path.join(HERE, "out", "eval10k_inv.npz")
+pp = os.path.join(HERE, "out", "eval10k_periods.npz")
+if os.path.exists(pi):
+    zi = np.load(pi); I, Ia = zi["inv_res"], zi["inv_agg"]
+    Ri = np.where(Ia[:, 0] > 0, Ia[:, 1] / np.maximum(Ia[:, 0], 1), np.nan)
+    okp = ~np.isnan(Ri) & ~np.isnan(meanR)
+    inv = dict(all=arm(I), ho=arm(I, ho), trades=int(Ia[:, 0].sum()),
+               cost2=float(-np.median(meanR[okp] + Ri[okp])),
+               best=float(I[..., 1].mean(1).max()), beat_fee=int((I[..., 1].mean(1) > FEE).sum()),
+               top=top(I, Ia, Ri, 6))
+    tiersi = []
+    for t, (lo, hi) in zip(tiers, zip(q[:-1], q[1:])):
+        m = (meanR >= lo) & (meanR <= hi)
+        tiersi.append(dict(lo=float(lo), hi=float(hi), n=int(m.sum()),
+                           paid=100 * float((I[m][..., 3] >= 0).mean()), pay=float(I[m][..., 1].mean())))
+    inv["tiers"] = tiersi
+    print("\n==== DO THE OPPOSITE: every trade flipped (same 10,000 strategies) ====")
+    print("   all accounts: passed %.2f%% (real %.2f%%) | paid %.2f%% (real %.2f%%) | avg payout $%.0f (real $%.0f)"
+          % (inv["all"]["pass_pct"], allr["pass_pct"], inv["all"]["paid_pct"], allr["paid_pct"], inv["all"]["pay_mean"], allr["pay_mean"]))
+    print("   a round trip costs %.4f R, so a strategy must lose MORE than that for flipping to gain anything" % inv["cost2"])
+    if os.path.exists(pp):
+        zp = np.load(pp); tr_o, ho_o, ho_i, okq = zp["tr_o"], zp["ho_o"], zp["ho_i"], zp["ok"]
+        rows = []
+        for thr, lab in [(0.0315, "lost more than the round-trip cost"), (0.05, "lost more than 0.05R")]:
+            sel = okq & (tr_o < -thr)
+            rows.append(dict(lab=lab, n=int(sel.sum()), asis=float(np.mean(ho_o[sel])), flip=float(np.mean(ho_i[sel])),
+                             paid_asis=100 * float((R[sel][:, ho, 3] >= 0).mean()), paid_flip=100 * float((I[sel][:, ho, 3] >= 0).mean()),
+                             pay_flip=float(I[sel][:, ho, 1].mean())))
+        qq = np.percentile(tr_o[okq], [0, 20, 40, 60, 80, 100])
+        quint = [dict(lo=float(lo), hi=float(hi), n=int((okq & (tr_o >= lo) & (tr_o <= hi)).sum()),
+                      asis=float(np.mean(ho_o[okq & (tr_o >= lo) & (tr_o <= hi)])),
+                      flip=float(np.mean(ho_i[okq & (tr_o >= lo) & (tr_o <= hi)])))
+                 for lo, hi in zip(qq[:-1], qq[1:])]
+        inv["oos"] = dict(rows=rows, quint=quint, r=float(np.corrcoef(tr_o[okq], ho_o[okq])[0, 1]),
+                          base_asis=float(np.mean(ho_o[okq])), base_flip=float(np.mean(ho_i[okq])),
+                          base_paid=100 * float((I[okq][:, ho, 3] >= 0).mean()), n=int(okq.sum()))
+
+json.dump(dict(inv=inv, n_cfg=int(len(cfg)), n_starts=int(len(starts)), horizon=H,
                trades_real=int(Ra[:, 0].sum()), trades_ctrl=int(Ca[:, 0].sum()), accounts=int(R[..., 0].size),
                n_is=int((~ho).sum()), n_ho=int(ho.sum()),
                all_real=allr, all_ctrl=allc, is_real=isr, is_ctrl=isc, ho_real=hor, ho_ctrl=hoc,

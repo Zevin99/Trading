@@ -158,3 +158,24 @@ one at a time against the single-account path: zero differences.
   holdout once; everything in this table is an unselected average over mostly-junk strategies, or a best-of-10,000 pick.
 
 Report: `backtest/out/eval10k_report.html` (gitignored; built by `build_eval10k_report.py` from `eval10k_template.html`).
+
+### Doing the opposite (`backtest/eval10k_inverse.py`, `flip_test.py`)
+Same 10,000 strategies, same start dates, **side of every trade flipped** (7,404,887 trades). Blanket inversion is not an
+improvement: 9.92% of accounts pass (as written 10.56%), 1.37% ever pay (1.49%), average net -$91 against -$90.
+Summing each strategy with its mirror gives **-0.0315 R a trade**: the round trip paid twice. That is the toll on any flip,
+so a strategy has to lose by more than that before inverting gains anything.
+
+Picking the losers in hindsight looks great (worst in-sample tier goes from 0.19% paid to 2.90%), so the test was redone
+honestly - losers chosen on **2016-2023 only**, judged on 2024-26:
+
+| picked on 2016-23 because they... | n | 2024-26 as written | 2024-26 flipped | paid, flipped |
+|---|---|---|---|---|
+| lost more than the 0.0315R cost | 3,209 | -0.0193 R | **+0.0005 R** | 3.38% (vs 1.27%) |
+| lost more than 0.05R | 1,989 | -0.0238 R | **+0.0007 R** | 3.54% (vs 1.06%) |
+| every strategy (reference) | 8,428 | -0.0071 R | -0.0056 R | 2.48% |
+
+So flipping a *proven* loser does beat the base rate out of sample - and lands on **zero**. +0.0005 R and $43 an account
+against a $109 fee is not a business. Edge persists weakly across the split (**r = +0.178**), and the decisive comparison is:
+
+**best in-sample fifth traded as written = +0.0100 R vs worst in-sample fifth flipped = +0.0004 R, about 26x better.**
+Backing winners keeps the round trip; flipping losers hands it back twice.
