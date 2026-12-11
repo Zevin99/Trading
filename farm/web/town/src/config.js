@@ -26,9 +26,10 @@ export const AGENTS = [
   { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Working" },
 ];
 
-// Standing duties: the town has NO idle time. When a real task is not in front of an agent it works its routine
-// - real chores of that role in this repo (data, evaluator, odds, risk floors, dispatch), none of them invented
-// numbers.  [task, building, kind]  kind "think" = working it out at the strategy board instead of a desk.
+// Standing duties: the town has NO idle time on screen. When no real task is in front of an agent it shows a routine
+// chore of its role (data, evaluator, odds, risk floors, dispatch). These are LABELS ONLY - nothing is executing behind
+// them (the only real work is a desk run, `mnq.py desk`, which owns its agents while it plays). No numbers in them.
+// [task, building, kind]  kind "think" = at the strategy board instead of a desk.
 export const DUTIES = {
   jarvis: [["reading the farm status board", "hq", "work"], ["checking the TRADING_HALTED kill switch", "hq", "work"], ["reviewing the MNQ desk log", "hq", "work"], ["setting the loss budget for the day", "hq", "think"], ["walking the plan past Iris", "hq", "work"], ["checking in at the foundry", "foundry", "work"]],
   sam: [["refreshing the 1-minute NQ bars", "archive", "work"], ["checking the tape for bad ticks and roll days", "archive", "work"], ["de-vigging today's Kalshi lines", "archive", "work"], ["cataloguing the miner's finalists", "archive", "think"], ["scanning the sports slate for edges", "archive", "work"], ["carrying the fresh bars to the foundry", "foundry", "work"]],

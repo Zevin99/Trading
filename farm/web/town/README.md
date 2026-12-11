@@ -68,10 +68,10 @@ Edit the array at the top of **`src/config.js`** (`AGENTS`) to add / rename / re
 Three states, **no idle and no breaks**: **Working** (seated, typing, green ring, glass speech bubble) ·
 **Collaborating** (pair at the holographic table, candy-cane/gold energy arc, ends after ~30-40 s) · **Thinking**
 (pace at the holo whiteboard, `…` bubble). When no real task is in front of an agent it works a **standing duty** of
-its role (`DUTIES` in `src/config.js`: the real chores of that role, e.g. Iris "checking the trailing-drawdown floor",
+its role (`DUTIES` in `src/config.js`: routine chores of that role, shown as labels only - nothing runs behind them; e.g. Iris "checking the trailing-drawdown floor",
 Sam "refreshing the 1-minute NQ bars"), rotating every 30-50 s and sometimes walking to another building. In live mode the
 real farm status rides on the same line ("... · DOWN · offline"), so nothing is hidden. Asking for `Idle` (hook, UI, desk
-release) gives the next duty. A real desk run still takes over its agents and hands them back to a duty. Test: `test/duty.cjs`.
+release) gives the next duty. A real desk run (the only actual work) still takes over its agents and hands them back to a duty. Test: `test/duty.cjs`.
 Movement is grid A\* (brick paths are cheaper than snow, string-pulled), agents sidestep each other, leave
 temporary footprints in untouched snow and the doors swing open as they arrive.
 
