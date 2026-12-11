@@ -238,3 +238,12 @@ stays 80 weeks. The funded cushion rule gains nothing there (net $1,014-1,103), 
 **Stop cap** (`stop_cap.py`): A's stop is 0.25 ATR, and ATR is 885 pts now ($443 per MNQ, 44% of the $1,000 floor). Capping it at min(0.25 ATR, 125 pts)
 changes total profit by <2% ($17.45k vs $17.82k), cuts the worst trade from -$341 to -$252 and the maximum stop to $250 in any volatility, and
 leaves account outcomes unchanged ($1,523 vs $1,525 net). Costless safety: adopt it.
+
+**Mirror short and smoothness search.**
+* `ab_pair.py`: A's mirror (short 45-minute opening-range break on high-volatility days; ES x4 positive in all three periods too) adds profit
+  ($10.7k over 11 years, correlation -0.04 with A) but its closed-P&L drawdown is $1.9-2.3k, so against a $1,000 trailing floor it kills accounts opened 2024+
+  (A+short: 33-52% paid, net -$300 to -$1,500; A alone 75-100% paid). All-history numbers look better (1-year payout odds 11% -> 28%). The floor, not profit, is the binding constraint.
+* `dd_search.py`: ranking all 300k configs by 2016-23 profit divided by max drawdown (DD <= $800, n >= 150) returns A's family again at the top
+  (best Calmar 22 vs 14.7 for the coin-flip control); 2024-26 drawdowns of the same configs are $1.2-3.0k because volatility doubled.
+* Net: the best thing found is still candidate A. What changed tonight is HOW to trade it (3 MNQ in the eval, 1 funded; stop capped at 125 pts), plus evidence
+  that the family persists out of sample and on ES. Expect a first payout in roughly 40-50 weeks, not days.
