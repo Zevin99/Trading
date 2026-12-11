@@ -267,3 +267,22 @@ random-timing draws. In 2024-26 the exposure baselines are flat while A stays at
 average, 200-day average, or 12-month-ago close makes it WORSE on NQ and on ES x4. The trades the filters remove are the better ones
 (NQ: +0.40 R removed vs +0.24 R kept for the 10-month rule; ES x4: +0.50 vs +0.04 in 2016-20). Accounts: 10-month filter net $432 vs $1,525
 (paid 53% vs 72%); 12-month momentum $885. A works at least as well after sell-offs. Rejected; A stays unfiltered.
+
+## Can anything pay within a month? (`fast_payout.py`, `fast_analyse.py`)
+
+80,000 strategies (40k one-entry-a-day from miner100k, 40k multi-entry from miner_v3) x 6 sizes (eval/funded MNQ 3/1 ... 20/8), each lived
+from 635 start dates (2016-2023, chosen so the 6-month window ends before 2024): buy an eval, restart after any breach ($109 each), score
+"first payout within 21 sessions" and the 6-month net after fees. Identical coin-flip control. 2024+ starts and ES x4 read afterwards.
+
+| plan | best P(paid <= 1 month), real | coin-flip best | best with 6-month net >= 0, real / control | the picks on accounts opened 2024+ |
+|---|---|---|---|---|
+| Rapid 25K | 12.6% | 12.8% | 7.7% / 5.0% | paid <= 1 month 0-8%; every top pick loses $650-4,000 over 6 months |
+| Builder 25K | 31.8% | 30.9% | 20.6% / 18.9% | paid <= 1 month 9-32%; every top pick loses $500-2,700 over 6 months |
+
+Averaged over all strategies the odds rise with size (Builder 20/8: 2.7% in-sample) while the 6-month net falls (-$1,283). Fast payouts
+are a size lottery: coin-flip direction does as well as any real rule, and it costs more in eval fees and blown funded accounts than it
+pays. To be paid in 21 sessions you need ~$2,850-3,100 of profit with a $1,000 trailing floor; candidate A makes ~$150 a month at 1 MNQ.
+
+Fastest honest path found: candidate A, 3-5 MNQ in the eval, 1 funded. Builder 25K: paid within 3 months 0.9-1.5%, within a year
+49-53%, median 39-43 weeks, 2-year net $1,207-1,211. Rapid 25K: within a year 36-37%, median 50-51 weeks, net $1,525-1,535.
+Builder pays sooner, Rapid pays more.

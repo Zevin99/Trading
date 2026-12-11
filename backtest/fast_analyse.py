@@ -47,7 +47,7 @@ def main(fn="backtest/out/fast_payout.npz", top=25):
     pd.set_option("display.width", 260); pd.set_option("display.max_colwidth", 120)
     print("\ncontrol ceiling (best coin-flip P(paid<=1 month) with 6-month net >= 0): %.1f%%" % (100 * ceil))
     print(pick[["grid", "i", "eval_x", "fund_x", "trades", "p1m_in", "net6_in", "fees1m_in", "p1m_ho", "net6_ho", "es_tv", "es_ho", "desc"]].round(3).to_string(index=False))
-    pick.to_csv("backtest/out/fast_payout_top.csv", index=False)
+    pick.to_csv(fn.replace(".npz", "_top.csv"), index=False)
     print("\nby size (real, all scored pairs): mean P(paid<=1 month) in-sample / holdout and mean 6-month net")
     print(real.groupby(["eval_x", "fund_x"]).agg(p1m_in=("p1m_in", "mean"), p1m_ho=("p1m_ho", "mean"), net6_in=("net6_in", "mean"), best_in=("p1m_in", "max")).round(3).to_string())
 
