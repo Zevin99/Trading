@@ -247,3 +247,23 @@ leaves account outcomes unchanged ($1,523 vs $1,525 net). Costless safety: adopt
   (best Calmar 22 vs 14.7 for the coin-flip control); 2024-26 drawdowns of the same configs are $1.2-3.0k because volatility doubled.
 * Net: the best thing found is still candidate A. What changed tonight is HOW to trade it (3 MNQ in the eval, 1 funded; stop capped at 125 pts), plus evidence
   that the family persists out of sample and on ES. Expect a first payout in roughly 40-50 weeks, not days.
+
+## Beta and trend-filter checks (from docs/external/awesome-claude-trading)
+
+`backtest/beta_trend.py`. Same stop (0.25 ATR), exit (15:55), fills and costs; only the entry rule changes. Baselines use only
+information available at entry time (A's own days are NOT a fair sample: whether a day breaks out is only known later that day).
+
+| entry rule | trades | avg R | net $ (1 MNQ) | 2016-20 | 2021-23 | 2024-26 |
+|---|---|---|---|---|---|---|
+| A: break of the 45-min high on gap-up days | 590 | +0.282 | 17,817 | +0.273 | +0.354 | +0.225 |
+| buy 10:20 on every gap-up day | 1,128 | +0.082 | 8,025 | +0.124 | +0.105 | -0.006 |
+| random minute 10:20-14:00, every gap-up day (300 draws) | 1,128 | +0.038 (best draw +0.096) | 3,139 | | | |
+| buy 10:20 every day (pure long exposure) | 2,586 | +0.021 | 4,357 | +0.019 | +0.054 | -0.010 |
+
+Being long Nasdaq in a bull decade is worth ~+0.02 R a trade; gap-up days add ~+0.06; the breakout timing adds ~+0.20 R and beats all 300
+random-timing draws. In 2024-26 the exposure baselines are flat while A stays at +0.225 R. A's profit is mostly timing, not beta.
+
+**Trend filter** (rules fixed in advance from the repo's trend pages, nothing tuned): taking A's trades only when NQ is above its 10-month
+average, 200-day average, or 12-month-ago close makes it WORSE on NQ and on ES x4. The trades the filters remove are the better ones
+(NQ: +0.40 R removed vs +0.24 R kept for the 10-month rule; ES x4: +0.50 vs +0.04 in 2016-20). Accounts: 10-month filter net $432 vs $1,525
+(paid 53% vs 72%); 12-month momentum $885. A works at least as well after sell-offs. Rejected; A stays unfiltered.
