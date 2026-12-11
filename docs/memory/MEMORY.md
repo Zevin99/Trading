@@ -7,3 +7,4 @@
 - [Vest blow post-mortem](vest-blow-postmortem.md) - How the $500 Vest account blew (Dec 2026): naked reversal buys from ledger drift; the 3 fixes required before re-arming; tasks disabled
 - [Crypto strategy search Dec 2026](crypto-strategy-search-dec2026.md) - Validated search: pairs dead, cross-sectional momentum is a real but decaying (2026-negative) factor; nothing fits the $10 max-loss; scripts + where the factor could live
 - [Command center desk](command-center-desk.md) - The MNQ/ICT live command-center website at d:\prop-farm\prop-farm\desk (:8799); real-data-only, rebuilt from the user's mockup; coexists with the farm; the ICT/morning-desk prompt workflows
+- [MFFU 25K official rules](mffu-25k-official-rules.md) - The real Rapid / Rapid EOD / Builder 25K rules from help.myfundedfutures.com (read Dec 2026) and what candidate A earns under them; handoff-note numbers were wrong

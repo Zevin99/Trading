@@ -60,10 +60,51 @@ Excluding 2026 it still makes $15,363 (PF 1.71). Robustness: every gap threshold
 4. **Volatility is now the problem.** ATR(14) was 440 points over the last 60 sessions but 660-885 over the last 12 (885 on 11-26). A 0.25 ATR stop is
    about $220 a contract at the median and **$443 at 885**, which is 44% of a 25K account's $1,000 trailing floor. With a $250 per-trade cap only ~70%
    of recent sessions would trade, and almost none at today's ATR. Holdout max drawdown of A at 1 MNQ was $1,196, above that floor.
-5. **Prop-account results are fragile.** With *assumed* MFFU-25K rules (eval +$1,250 / $1,000 trailing, funded same trailing, withdraw at +$1,000,
-   90% split, $85 fee, daily granularity so a best case), A on holdout-only data passes the eval 100% and pays a median $1,082 per account,
-   81.7% ever paid. But the four close variants (B-E) pass only 34-97% on the same data, so treat A's 100% as luck of path, not a forecast.
-   Real MFFU payout rules (cap, consistency rule) are not in the repo.
+5. **Prop-account results are fragile** - and the first version used *assumed* rules (eval +$1,250, daily data, $85 fee). That is superseded by the
+   official-rules simulation below.
+
+## MFFU 25K under the OFFICIAL rules (`backtest/prop_mffu25.py`, tests in `backtest/test_prop_mffu25.py`)
+Rules read from MyFundedFutures' own help center on 2026-12-11 (third-party summaries disagreed with each other and with the handoff notes):
+
+| | Rapid 25K | Rapid EOD 25K | Builder 25K |
+|---|---|---|---|
+| Eval target / max loss | $1,500 / $1,000 EOD trailing, locks at start+$100 | same | same |
+| Eval consistency, min days | 50% (eval only), 2 days | 30%, 4 days | none, 1 day |
+| Max contracts | 3 minis / 30 micros | 2 / 20 | 2 / 20 |
+| Sim-funded drawdown | **$1,000 INTRADAY trailing** (unrealized profit raises the high-water mark), locks at +$100 | $1,000 EOD, locks at +$100 | $1,000 EOD, locks at +$100 |
+| Funded news trading | T1 news NOT allowed | NOT allowed | allowed |
+| Payouts | $1,100 buffer first, min $500, daily (24 h after first trade), no cap stated, 90/10 | $1,100 buffer, min $500, then $250 net since last, no cap, 90/10 | $1,100 buffer, min $250, **$1,000 cap per payout, 5 payouts max**, 50% consistency, 2 days/cycle, 80/20 |
+| Inactivity | funded account closes after 7 calendar days without a trade | not stated on page | 7 calendar days |
+
+Sources: help.myfundedfutures.com articles 14116402 (Rapid 25K), 16727601 (Rapid EOD 25K), 17036130 (Builder 25K), 12802721 (intraday drawdown).
+**Not on those pages / not modelled:** the evaluation price (I used $109, a third-party figure, for every plan), what a payout may take below the buffer
+(modelled as: a payout withdraws profit ABOVE the $1,100 buffer), the T1-news ban on funded Rapid accounts (candidate A holds to 15:55, through 14:00
+FOMC), the Builder $600 soft daily pause, and intrabar order (the bar high is assumed to come before the low, the worst case for a trailing floor).
+
+Candidate A at 1 MNQ, one evaluation purchase per account, no resets, payouts = the trader's share (net of the split, before the fee):
+
+| Rapid 25K official | median payout/acct | average | ever paid | eval passed | funded blown |
+|---|---|---|---|---|---|
+| 1 year, all start dates | $0 | **$104** | 14% | 54% | 1% |
+| 2 years, all start dates | $935 | **$1,134** | 65% | 77% | 3% |
+| 3 years, all start dates (2016-2023 starts) | $2,935 | **$2,737** | 78% | 100% | 1% |
+| 2 years, holdout starts (2024; one path, 236 overlapping starts) | $617 | **$574** | 69% | 100% | 30% |
+
+Rapid EOD 25K is about the same; Builder 25K pays less (3-year median $1,998 / average $1,724, 2-year holdout $304 / $316) because of its $1,000 cap and 80/20 split.
+Averages are before the eval fee: subtract ~$109.
+
+What the real rules change versus the assumed ones: the first $1,500 only buys the funded account and the next $1,100 is a buffer that stays in it, so an
+account that earns ~$30 a trade on ~21% of sessions needs **about 1.5-2 years before it pays out** (median 191 sessions to the first payout in the 1-year
+runs that got there). The earlier assumed-rule sim said holdout median $1,082; the official-rule sim says $617 on the same data.
+
+Other findings:
+* **Position size.** 1 MNQ is the only size that survives: with a fixed 2 MNQ, 24% of accounts blow in the eval and 63% more in the funded stage over 2 years
+  (3 MNQ: 33% / 58%). Sizing each trade to a fraction of the cushion above the floor looked better on all history (fraction 0.25: 3-year median payout
+  $4,095, average $4,002) but is *worse* on the holdout (58% of accounts blown while funded), so it is not adopted.
+* **Inactivity.** Candidate A trades only ~21% of sessions. Under a strict reading of the 7-day rule 100% of funded accounts would be closed; it only works
+  if you place a flat dummy trade at least weekly (assumed here; costs ~$2).
+* **Breach tested on the close only** (if MFFU liquidates at the close, not intraday) moves holdout funded blowups from 30% to 12%.
+* The 2024+ numbers are one path (2025 was flat, 2026 volatility doubled); 30% blown is the 2025-26 regime hitting a $443 stop on a thin cushion.
 
 ## Next step (paper only)
 The desk's evaluator (`.claude/skills/mnq-daytrade/setups.py`) checks fixed-time setups; candidate A needs a scanning "first 5-minute close above the

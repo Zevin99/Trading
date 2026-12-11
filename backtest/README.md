@@ -127,3 +127,7 @@ selection of a "best" rule will overstate live results. Paper-trade any pick and
 `data1m.py` -> `miner100k.py` (numba) -> `run100k.py` (120k configs, ~70 s) -> `dense100k.py` -> `candidate100k.py` -> `robust100k.py`.
 Findings, caveats and the candidate (long opening-range break on gap-up days, held to the close) are in `docs/mnq-100k-search.md`.
 `finalists_100k.csv` lists the 582 configs that passed the gate on train+validate (holdout columns are for checking, not selection).
+
+`prop_mffu25.py` simulates a 25K MyFundedFutures account (Rapid, Rapid EOD, Builder) with the OFFICIAL rules on the real 1-minute paths (intraday
+trailing drawdown including unrealized profit, eval target and consistency, $1,100 buffer, payout caps and splits). `test_prop_mffu25.py` checks the
+account state machine on hand-worked days. The eval price is NOT on the help pages (the script uses $109) - see `docs/mnq-100k-search.md`.
