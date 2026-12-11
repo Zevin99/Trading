@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10,000 strategies against a real 25K prop account</title>
+<meta name="claude:search" content="A study of 10,000 MNQ day-trade strategies run as real MyFundedFutures 25K evaluation accounts over 7.8 million trades and 4.5 million simulated accounts: how often an account passes the eval, how often it ever gets a payout, how long both take, and how all of it compares with a random-direction control.">
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--surface:#fff;--surface2:#f0f2f5;--line:#e3e6ea;--text:#191919;--text2:#5f6670;--s1:#257de0;--s2:#f47230;--good:#0a7d28;--bad:#c42b2c;--grid:#e8eaee;--band:#257de012}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121315;--surface:#191919;--surface2:#222426;--line:#2c2f33;--text:#efefef;--text2:#9c9c9c;--s1:#338ced;--s2:#e76624;--good:#0aac23;--bad:#eb6263;--grid:#2a2d31;--band:#338ced1c}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:27px;line-height:1.18;margin:6px 0 8px;letter-spacing:-.015em}h2{font-size:19px;margin:34px 0 4px}
+p{margin:7px 0}.muted{color:var(--text2)}.small{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:15px}
+.verdict{border-left:4px solid var(--s2)}.warn{border-left:4px solid var(--s2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px;margin:14px 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px}
+.kpi b{display:block;font-size:25px;letter-spacing:-.015em;font-variant-numeric:tabular-nums}.kpi span{color:var(--text2);font-size:12.5px}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:8px 0 2px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+canvas{display:block;width:100%}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+th{color:var(--text2);font-weight:600;font-size:12.5px}
+td.d{font-size:12.5px;color:var(--text2);max-width:330px;overflow:hidden;text-overflow:ellipsis}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.scroll{overflow-x:auto}
+.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 18px #0003;z-index:9;display:none;white-space:nowrap}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:0 14px}
+summary{cursor:pointer;padding:11px 0;font-weight:600;font-size:14px}
+details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+ul{margin:7px 0 7px 18px;padding:0}li{margin:4px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="small muted" id="gen"></div>
+<h1>10,000 strategies, put through a real 25K prop account</h1>
+<p class="muted" id="sub"></p>
+
+<div class="card verdict"><b>What came out of it</b> <span id="verdict"></span></div>
+
+<div class="kpis" id="kpis"></div>
+
+<h2>What happens to an account</h2>
+<p class="muted small">Every strategy was run as a trader would live it: buy one evaluation, trade 1 MNQ, and keep going for two years or until the account breaches. The <b>random control</b> takes the same trades at the same moments with the side decided by a coin flip, so it shows what this test produces when there is no edge at all.</p>
+<div class="leg"><span><i class="sw" style="background:var(--s1)"></i>the 10,000 real strategies</span><span><i class="sw" style="background:var(--s2)"></i>random-direction control</span></div>
+<div class="card"><canvas id="funnel" height="300"></canvas></div>
+
+<h2>How long it takes</h2>
+<p class="muted small">Counted in trading sessions from the day the evaluation is bought. 252 sessions is about a year. Only accounts that got there are counted.</p>
+<div class="leg"><span><i class="sw" style="background:var(--s1)"></i>real</span><span><i class="sw" style="background:var(--s2)"></i>control</span></div>
+<div class="grid2">
+<div class="card"><canvas id="hpass" height="260"></canvas></div>
+<div class="card"><canvas id="hpay" height="260"></canvas></div>
+</div>
+
+<h2>Does a better strategy get paid more often?</h2>
+<p class="muted small">The 10,000 strategies split into five equal groups by their own edge per trade (R = profit as a multiple of the amount risked at the stop). Yes, it matters — and it still is not enough.</p>
+<div class="card scroll" id="tiers"></div>
+
+<h2>Edge against payout, one dot per strategy</h2>
+<p class="muted small">2,500 of the 10,000, drawn at random. Horizontal: the strategy's average R per trade. Vertical: its average payout per account. The $109 line is what the evaluation costs — a dot below it loses money.</p>
+<div class="card"><canvas id="scat" height="330"></canvas></div>
+
+<h2>The trap: the best of 10,000</h2>
+<p class="muted small">Ranked by average payout per account. The last two columns only count accounts started in 2024 or later, which no strategy here was selected on. The control table underneath is the same ranking applied to strategies that have <b>no edge by construction</b>.</p>
+<div class="card scroll" id="top"></div>
+<p class="muted small" style="margin-top:14px"><b>The same ranking over the random control:</b></p>
+<div class="card scroll" id="topc"></div>
+
+<h2>By when the account was opened</h2>
+<div class="card scroll" id="periods"></div>
+
+<details><summary>How this was run</summary>
+<ul id="method"></ul></details>
+
+<div class="card warn" style="margin-top:20px"><b>What this does not say</b>
+<ul>
+<li>It does <b>not</b> say your strategy cannot work. It says a strategy <i>drawn at random</i> from this space almost never pays, and that a good-looking result out of 10,000 is not evidence on its own.</li>
+<li>Candidate A, the one strategy here that was chosen properly — picked on 2016–2023 and then tested once on 2024–26 — pays about 65% of the time over two years. That is a different and much better number than anything on this page, because it was selected before the holdout was read, not after.</li>
+<li>The evaluation price is assumed at $109 and a payout is assumed to leave the $1,100 buffer in the account; neither is stated on the firm's help pages. The funded-stage ban on trading top-tier news is not modelled, and a flat keep-alive trade every seven days is assumed.</li>
+<li>Costs are $1.24 a round turn plus a tick of slippage, stops fill a tick worse and lose same-bar ties. Live fills are worse than backtest fills.</li>
+</ul></div>
+</div>
+<div class="tip" id="tip"></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+(function(){
+const D=JSON.parse(document.getElementById("data").textContent);
+const $=(i)=>document.getElementById(i), css=(v)=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const n=(v)=>v.toLocaleString("en-US"), m=(v)=>(v<0?"−":"")+"$"+Math.abs(Math.round(v)).toLocaleString("en-US");
+const pc=(v)=>v.toFixed(v<10?2:1)+"%";
+const FONT='12px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+$("gen").textContent="Built "+D.built+" from backtest/eval10k.py → analyse10k.py";
+$("sub").innerHTML=`${n(D.n_cfg)} day-trade strategies on MNQ, <b>${n(D.trades_real)} trades</b> over 11 years of real 1-minute data, each one lived out as a MyFundedFutures Rapid 25K account from ${D.n_starts} different start dates — <b>${n(D.accounts)} simulated accounts</b>. Research only; nothing here places an order.`;
+const A=D.all_real,B=D.all_ctrl;
+$("verdict").innerHTML=`Out of ${n(D.accounts)} accounts, <b>${pc(A.pass_pct)}</b> passed the evaluation and <b>${pc(A.paid_pct)}</b> ever saw a payout. The random control managed ${pc(B.pass_pct)} and ${pc(B.paid_pct)}. The average account took home ${m(A.pay_mean)} against a ${m(109)} entry fee, so <b>it lost ${m(-A.pay_mean_net)}</b>. The accounts that did get paid waited a median of <b>${A.t_pay_med.toFixed(0)} sessions</b> — about ${(A.t_pay_med/21).toFixed(0)} months. Strategy quality does move the needle (the best fifth pays ${D.tiers[4].paid.toFixed(1)}% against ${D.tiers[0].paid.toFixed(1)}% for the worst), but the best single strategy of 10,000 real ones (${m(D.best_real)} an account) is barely ahead of the best of 10,000 <i>coin-flip</i> ones (${m(D.best_ctrl)}).`;
+$("kpis").innerHTML=[[n(D.trades_real),"trades taken"],[n(D.accounts),"accounts simulated"],[pc(A.pass_pct),"passed the evaluation"],[pc(A.paid_pct),"ever got a payout"],[A.t_pay_med.toFixed(0)+" sess.","median wait for the first payout"],[m(A.pay_mean_net),"average account, net of the fee"]]
+ .map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join("");
+
+function setup(cv){const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1,h=+cv.getAttribute("height");cv.width=Math.round(r.width*dpr);cv.height=Math.round(h*dpr);const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.font=FONT;return{g,w:r.width,h};}
+function nice(range,k){const raw=range/k,p=Math.pow(10,Math.floor(Math.log10(raw||1))),q=raw/p;return (q<1.5?1:q<3?2:q<7?5:10)*p;}
+const tip=$("tip");
+function hover(cv,hit){cv.addEventListener("mousemove",(e)=>{const r=cv.getBoundingClientRect();const t=hit(e.clientX-r.left,e.clientY-r.top);
+ if(t){tip.style.display="block";tip.innerHTML=t;tip.style.left=Math.min(e.clientX+14,innerWidth-250)+"px";tip.style.top=(e.clientY+14)+"px";}else tip.style.display="none";});
+ cv.addEventListener("mouseleave",()=>{tip.style.display="none";});}
+
+// ---- funnel: grouped bars
+const STAGES=[["Opened an account",100,100],["Passed the evaluation",A.pass_pct,B.pass_pct],["Ever got a payout",A.paid_pct,B.paid_pct],["Ended ahead of the fee",A.profit_pct,B.profit_pct]];
+let fz=[];
+function drawFunnel(){const {g,w,h}=setup($("funnel"));g.clearRect(0,0,w,h);fz=[];
+ const L=168,R=78,top=12,bot=20,rows=STAGES.length,rh=(h-top-bot)/rows,maxv=100;
+ STAGES.forEach(([lab,a,b],i)=>{const y=top+i*rh;
+  g.fillStyle=css("--text");g.textAlign="left";g.fillText(lab,0,y+rh/2+4);
+  [[a,css("--s1"),0],[b,css("--s2"),1]].forEach(([v,col,k])=>{
+   const bh=rh*0.30,by=y+rh/2-bh-1+k*(bh+2),bw=Math.max(1.5,(v/maxv)*(w-L-R));
+   g.fillStyle=col;g.beginPath();g.roundRect(L,by,bw,bh,[0,4,4,0]);g.fill();
+   g.fillStyle=css("--text");g.textAlign="left";g.fillText(v>=99.9?"100%":pc(v),L+bw+6,by+bh-1);
+   fz.push({x:L,y:by,w:bw,h:bh,t:`<b>${lab}</b><br>${k?"random control":"real strategies"}: ${pc(v)}<br>${n(Math.round(D.accounts*v/100))} of ${n(D.accounts)} accounts`});});});
+ hover($("funnel"),(x,y)=>{const z=fz.find(q=>x>=q.x-2&&x<=q.x+q.w+60&&y>=q.y&&y<=q.y+q.h);return z?z.t:null;});}
+
+// ---- histograms
+function drawHist(id,real,ctrl,title,med){const {g,w,h}=setup($(id));g.clearRect(0,0,w,h);
+ const E=D.hist.edges,L=44,R=12,top=30,bot=30,nb=real.length;
+ const tot=real.reduce((a,b)=>a+b,0),totc=ctrl.reduce((a,b)=>a+b,0);
+ const pr=real.map(v=>100*v/tot),pcx=ctrl.map(v=>100*v/totc);
+ const mx=Math.max(...pr,...pcx),st=nice(mx,4),yb=Math.ceil(mx/st)*st;
+ const Y=(v)=>top+(yb-v)/yb*(h-top-bot),bw=(w-L-R)/nb;
+ g.fillStyle=css("--text");g.textAlign="left";g.font='600 13px system-ui,sans-serif';g.fillText(title,0,12);g.font=FONT;
+ g.strokeStyle=css("--grid");g.fillStyle=css("--text2");g.textAlign="right";
+ for(let v=0;v<=yb+1e-9;v+=st){const y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillText(v.toFixed(0)+"%",L-5,y+4);}
+ for(let i=0;i<nb;i++){const x=L+i*bw;
+  g.fillStyle=css("--s1");g.fillRect(x+bw*0.08,Y(pr[i]),bw*0.40,Y(0)-Y(pr[i]));
+  g.fillStyle=css("--s2");g.fillRect(x+bw*0.52,Y(pcx[i]),bw*0.40,Y(0)-Y(pcx[i]));}
+ g.fillStyle=css("--text2");g.textAlign="center";
+ [0,126,252,378,504].forEach(s=>{const x=L+(s/504)*(w-L-R);g.textAlign=s===504?"right":(s===0?"left":"center");g.fillText(s===252?"1 year":(s===504?"2 years":s),x,h-12);});g.textAlign="center";
+ const mxp=L+(med/504)*(w-L-R);g.strokeStyle=css("--text");g.setLineDash([4,3]);g.beginPath();g.moveTo(mxp,top);g.lineTo(mxp,Y(0));g.stroke();g.setLineDash([]);
+ g.fillStyle=css("--text");g.textAlign=med>300?"right":"left";g.fillText("median "+med.toFixed(0),mxp+(med>300?-5:5),top-6);
+ hover($(id),(x,y)=>{const i=Math.floor((x-L)/bw);if(i<0||i>=nb)return null;
+  return `<b>${E[i]}–${E[i+1]} sessions</b><br>real ${pr[i].toFixed(1)}% · control ${pcx[i].toFixed(1)}%`;});}
+
+// ---- tier table
+$("tiers").innerHTML=`<table><thead><tr><th>Strategy quality (average R per trade)</th><th>strategies</th><th>passed the eval</th><th>ever paid</th><th>avg payout / account</th><th>median wait to payout</th></tr></thead><tbody>`
+ +D.tiers.map((t,i)=>`<tr><td><b>${["worst fifth","second","middle","fourth","best fifth"][i]}</b> <span class="muted">${t.lo>=0?"+":""}${t.lo.toFixed(3)} to ${t.hi>=0?"+":""}${t.hi.toFixed(3)}</span></td><td>${n(t.n)}</td><td>${t.pas.toFixed(1)}%</td><td><b>${t.paid.toFixed(1)}%</b></td><td class="${t.pay>109?"pos":"neg"}">${m(t.pay)}</td><td>${t.t?t.t.toFixed(0)+" sessions":"—"}</td></tr>`).join("")
+ +`</tbody></table><p class="small muted" style="margin:8px 0 0">Even the best fifth loses money on average: ${m(D.tiers[4].pay)} a payout against the $109 fee is only ${m(D.tiers[4].pay-109)} net, and that average is carried by the few accounts that do pay.</p>`;
+
+// ---- scatter
+let sz=null;
+function drawScat(){const {g,w,h}=setup($("scat"));g.clearRect(0,0,w,h);
+ const P=D.scatter,L=56,R=14,top=16,bot=34;
+ const x0=-0.12,x1=0.12;
+ const IN=P.filter(p=>p[0]>=x0&&p[0]<=x1&&p[1]<=1200), off=P.length-IN.length;
+ const ymax=Math.max(...IN.map(p=>p[1]),400);
+ const X=(v)=>L+(v-x0)/(x1-x0)*(w-L-R),Y=(v)=>top+(1-v/ymax)*(h-top-bot);
+ const st=nice(ymax,5);
+ g.strokeStyle=css("--grid");g.fillStyle=css("--text2");g.textAlign="right";
+ for(let v=0;v<=ymax;v+=st){const y=Math.round(Y(v))+.5;g.beginPath();g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();g.fillText(m(v),L-5,y+4);}
+ g.textAlign="center";[-0.10,-0.05,0,0.05,0.10].forEach(v=>{g.fillText((v>0?"+":"")+v.toFixed(2),X(v),h-14);});
+ g.fillText("average R per trade →",(L+w-R)/2,h-2);
+ // the fee line
+ const fy=Y(109);g.strokeStyle=css("--s2");g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(L,fy);g.lineTo(w-R,fy);g.stroke();g.setLineDash([]);
+ g.fillStyle=css("--s2");g.textAlign="left";g.fillText("$109 evaluation fee",L+6,fy-5);
+ g.strokeStyle=css("--grid");g.beginPath();g.moveTo(X(0),top);g.lineTo(X(0),Y(0));g.stroke();
+ g.fillStyle=css("--s1");g.globalAlpha=.42;
+ IN.forEach(p=>{g.beginPath();g.arc(X(p[0]),Y(p[1]),2.6,0,7);g.fill();});
+ g.globalAlpha=1;sz={X,Y,P:IN,x0,x1,ymax};
+ if(off){g.fillStyle=css("--text2");g.textAlign="right";g.fillText(off+" of "+P.length+" fall outside this window",w-R,top+10);}
+ hover($("scat"),(mx,my)=>{if(!sz)return null;let bd=1e9,b=null;
+  sz.P.forEach(p=>{const d=(sz.X(p[0])-mx)**2+(sz.Y(p[1])-my)**2;if(d<bd){bd=d;b=p;}});
+  if(bd>120)return null;return `avg R <b>${b[0]>=0?"+":""}${b[0].toFixed(3)}</b> per trade<br>avg payout <b>${m(b[1])}</b> an account<br>${n(b[2])} trades`;});}
+
+// ---- top tables
+const trow=(r,i)=>`<tr><td><b>${m(r.pay)}</b> <span class="muted">#${i+1}</span></td><td>${r.paid.toFixed(1)}%</td><td>${r.t?r.t.toFixed(0):"—"}</td><td>${n(r.n)}</td><td>${r.r>=0?"+":""}${r.r.toFixed(3)}</td><td class="${r.ho_paid>0?"":"neg"}">${r.ho_paid.toFixed(1)}%</td><td class="${r.ho_pay>109?"pos":"neg"}">${m(r.ho_pay)}</td></tr>`;
+const thead=`<thead><tr><th>avg payout / account</th><th>accounts paid</th><th>sessions to payout</th><th>trades</th><th>avg R</th><th>2024+ paid</th><th>2024+ payout</th></tr></thead>`;
+$("top").innerHTML=`<table>${thead}<tbody>`+D.top_real.map(trow).join("")+`</tbody></table>
+ <p class="small muted" style="margin:8px 0 0">${D.top_real.filter(r=>r.ho_paid===0).length} of these 15 never got a single payout from an account opened in 2024 or later.</p>`;
+$("topc").innerHTML=`<table>${thead}<tbody>`+D.top_ctrl.slice(0,8).map(trow).join("")+`</tbody></table>
+ <p class="small muted" style="margin:8px 0 0">These strategies pick their direction by coin flip. They have no edge whatsoever, and the best of them is worth ${m(D.best_ctrl)} an account against ${m(D.best_real)} for the best real one. That gap is what "the best of 10,000" is really worth.</p>`;
+
+// ---- periods
+const per=[["All start dates",D.all_real,D.all_ctrl,D.n_starts],["Opened 2016–2023",D.is_real,D.is_ctrl,D.n_is],["Opened 2024 or later",D.ho_real,D.ho_ctrl,D.n_ho]];
+$("periods").innerHTML=`<table><thead><tr><th>Accounts opened</th><th>start dates</th><th>passed (real)</th><th>passed (control)</th><th>paid (real)</th><th>paid (control)</th><th>sessions to payout</th><th>avg net</th></tr></thead><tbody>`
+ +per.map(([lab,a,b,k])=>`<tr><td><b>${lab}</b></td><td>${k}</td><td>${pc(a.pass_pct)}</td><td class="muted">${pc(b.pass_pct)}</td><td>${pc(a.paid_pct)}</td><td class="muted">${pc(b.paid_pct)}</td><td>${a.t_pay_med.toFixed(0)}</td><td class="neg">${m(a.pay_mean_net)}</td></tr>`).join("")
+ +`</tbody></table><p class="small muted" style="margin:8px 0 0">In the 2024+ period the control was paid <b>more</b> often than the real strategies (${pc(D.ho_ctrl.paid_pct)} against ${pc(D.ho_real.paid_pct)}). Those accounts all overlap one short stretch of market, so this is one path, not a trend — but it is not what an edge looks like either.</p>`;
+
+$("method").innerHTML=[
+ `<b>The strategies.</b> ${n(D.n_cfg)} drawn at random from three families: breaks of an opening range / overnight high-low / prior-day high-low, entries at a fixed clock time, and stretches away from VWAP — each with a day filter, an ATR stop, an optional target and a time exit. Median ${n(D.med_trades)} trades each, one entry per session at most.`,
+ `<b>The account.</b> MyFundedFutures Rapid 25K on the firm's published rules: $1,500 profit target, $1,000 trailing loss that locks at start+$100, intraday trailing once funded (a new equity high counts unrealized profit), $1,100 buffer before the first payout, $500 minimum, 90/10 split, daily payouts, 1 MNQ.`,
+ `<b>The clock.</b> Each strategy ran from ${D.n_starts} start dates, one every 5 sessions, each account allowed ${D.horizon} sessions (two years). That is ${n(D.accounts)} independent account lives.`,
+ `<b>The control.</b> A paired run where each day's direction is a real coin flip, keeping the same triggers, filters, stops and trade count (${n(D.trades_ctrl)} trades).`,
+ `<b>Checks.</b> The account machine carries 18 hand-worked rule tests, and the parallel driver used here was re-run one account at a time against it — 1,140 accounts, zero differences.`
+].map(x=>`<li>${x}</li>`).join("");
+
+function all(){drawFunnel();drawHist("hpass",D.hist.pass_real,D.hist.pass_ctrl,"Sessions until the evaluation is passed",A.t_pass_med);drawHist("hpay",D.hist.pay_real,D.hist.pay_ctrl,"Sessions until the first payout",A.t_pay_med);drawScat();}
+all();addEventListener("resize",all);matchMedia("(prefers-color-scheme:dark)").addEventListener("change",all);
+window.__ready=true;
+})();
+</script>
+</body>
+</html>

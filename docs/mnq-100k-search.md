@@ -127,3 +127,34 @@ The desk's evaluator (`.claude/skills/mnq-daytrade/setups.py`) checks fixed-time
 45-minute range between 10:20 and 14:00" rule added and tested against `backtest/miner100k.py` before it can run in the desk/town. Until then it is
 research only. Re-run with `python backtest/run100k.py` (about 70 s), `python backtest/dense100k.py`, `python backtest/candidate100k.py`,
 `python backtest/robust100k.py`; the data cache builds from `data/NQ_1m.parquet` (gitignored).
+
+## 10,000 strategies run as real 25K accounts (`backtest/eval10k.py`, `analyse10k.py`, `build_eval10k_report.py`)
+
+Not "is the strategy profitable" but "does the ACCOUNT pass and pay, and when". 10,000 configs drawn from the same three
+families, **7,786,971 trades**, each config lived out from 454 start dates (one every 5 sessions) as a Rapid 25K account
+on the official rules at 1 MNQ for 504 sessions = **4,540,000 simulated accounts**, against a paired random-direction control.
+The driver reuses `prop_mffu25.attempt` (18 hand-checked rule tests) and `test_eval10k.py` re-simulates 1,140 of its accounts
+one at a time against the single-account path: zero differences.
+
+| of 4.54M accounts | real | random control |
+|---|---|---|
+| passed the evaluation | **10.56%** | 10.09% |
+| ever got a payout | **1.49%** | 1.29% |
+| breached during the eval | 51.60% | 51.95% |
+| breached once funded | 7.23% | 7.21% |
+| average payout per account | $19 | $16 |
+| average net of the $109 fee | **-$90** | -$93 |
+| median sessions to pass | 205 | 195 |
+| median sessions to first payout | **276** (p25 171, p75 384) | 263 |
+
+* **Strategy quality matters but does not rescue it.** By quintile of the strategy's own mean R per trade, accounts ever
+  paid runs 0.1% / 0.5% / 0.9% / 1.9% / **4.0%**, and average payout $1 / $4 / $10 / $22 / **$58** - the best fifth still
+  loses $51 an account after the fee.
+* **The selection trap, measured.** Best of 10,000 real = $1,104 an account; **best of 10,000 coin-flip = $976**. Of the
+  top 15 real strategies, **9 never got a single payout** from an account opened in 2024 or later.
+* **2024+ starts:** real paid 2.13%, control 2.52% - the control won. One overlapping stretch of market, so not a trend,
+  but not an edge either.
+* This does NOT contradict candidate A (65% of accounts paid over 2 years). A was selected on 2016-2023 and read on the
+  holdout once; everything in this table is an unselected average over mostly-junk strategies, or a best-of-10,000 pick.
+
+Report: `backtest/out/eval10k_report.html` (gitignored; built by `build_eval10k_report.py` from `eval10k_template.html`).
