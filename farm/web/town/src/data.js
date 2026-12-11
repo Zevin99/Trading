@@ -143,11 +143,17 @@ export function createData(ctx) {
     prevSnap = s; changed();
   }
 
+  // MNQ day-trade summary (read-only; Jarvis /api/mnq). Live mode only — never invented in demo.
+  async function pollMnq() {
+    try { const r = await fetch("/api/mnq", { cache: "no-store" }); if (!r.ok) throw 0; S.mnq = await r.json(); } catch (e) { S.mnq = null; }
+    bus.emit("mnq", S.mnq);
+  }
+
   /* ───── start up: detect live vs demo ───── */
   async function boot() {
     let live = false;
     try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 1800); const r = await fetch("/api/status", { cache: "no-store", signal: ctl.signal }); clearTimeout(tm); live = r.ok && /json/.test(r.headers.get("content-type") || ""); } catch (e) {}
-    if (live) { S.mode = "live"; agents.autoDrift = false; S.sub = "live farm state · the Prop Farm"; await pollFarm(); setInterval(pollFarm, 4000); }
+    if (live) { S.mode = "live"; agents.autoDrift = false; S.sub = "live farm state · the Prop Farm"; await pollFarm(); setInterval(pollFarm, 4000); pollMnq(); setInterval(pollMnq, 5000); }
     else {
       S.mode = "demo"; syncFarmSnapshot(); setInterval(syncFarmSnapshot, 6000);
       try { const cap = window.claude && window.claude.use ? await window.claude.use("sample") : null; if (cap) { S.brain = cap; S.conn += " · Claude brain on"; S.sub = "live AI agents · the Prop Farm"; } } catch (e) {}

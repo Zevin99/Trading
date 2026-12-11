@@ -78,6 +78,36 @@ export function initHUD(ctx, S, hooks) {
   }
   bus.on("select", (k) => { select(k); document.body.classList.remove("hide-insp"); const c = $("c-insp"); if (c) c.classList.remove("closed"); });
   bus.on("log", ({ agent }) => { if (agent === sel) renderInspector(false); });
+  /* ───────── right: MNQ day-trade card (live mode, read-only) ───────── */
+  const px = (n) => (n == null ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  const usd = (n) => (n == null ? "—" : "$" + Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 }));
+  const pc = (p) => (p == null ? "—" : (100 * p).toFixed(1) + "%");
+  function renderMnq(d) {
+    const card = $("c-mnq"), o = d && d.order;
+    if (!d || !o) { card.style.display = "none"; return; }
+    card.style.display = "";
+    const st = d.halted ? "HALTED" : o.status || "—", ok = st === "READY";
+    const b = $("mnq-st"); b.textContent = st; b.style.background = ok ? "#16a34a" : "#b91c1c"; b.style.color = "#fff"; b.style.borderColor = "transparent";
+    $("mnq-n").textContent = o.contracts != null ? o.contracts : "—"; $("mnq-n").style.color = o.contracts ? "var(--green)" : "var(--red)";
+    $("mnq-by").textContent = o.decided_by && o.decided_by.length ? "limited by " + o.decided_by.join(", ") : "";
+    $("mnq-entry").textContent = px(o.entry);
+    $("mnq-stop").textContent = px(o.stop) + (o.risk_points != null ? ` (${o.risk_points} pt)` : "");
+    $("mnq-tgt").textContent = px(o.target) + (o.reward_points != null ? ` (${o.reward_points} pt)` : "");
+    $("mnq-risk").textContent = usd(o.total_risk_usd) + (o.total_reward_usd != null ? " → " + usd(o.total_reward_usd) : "");
+    const a = o.account || {}; $("mnq-room").textContent = usd(a.floor_headroom);
+    const od = d.odds, bar = $("mnq-bar"), line = $("mnq-odds"), warn = $("mnq-warn");
+    if (!od) { bar.innerHTML = ""; line.textContent = "no replay yet"; warn.style.display = "none"; }
+    else {
+      bar.innerHTML = `<i style="width:${100 * (od.target_first || 0)}%;background:var(--green)"></i><i style="width:${100 * (od.stop_first || 0)}%;background:var(--red)"></i><i style="width:${100 * (od.neither || 0)}%;background:#64748b"></i>`;
+      line.textContent = `target ${pc(od.target_first)} · stop ${pc(od.stop_first)} · avg ${od.avg_R != null ? od.avg_R.toFixed(2) + "R" : "—"}`;
+      const mism = od.matches_order === false;
+      warn.style.display = mism ? "" : "none"; if (mism) warn.textContent = "Odds are for a different plan — re-run them for this ticket.";
+    }
+    const bl = (o.blocks || []).concat(d.halted ? ["kill switch is on — trading halted"] : []);
+    $("mnq-blocks").textContent = bl.join(" · ");
+  }
+  bus.on("mnq", renderMnq);
+
   bus.on("state", () => { renderStats(); renderAgents(); renderInspector(false); });
   bus.on("data", () => { renderStats(); renderTimeline(); renderFeed(); });
   bus.on("wf", (e) => { renderSteps(e); renderStats(); });

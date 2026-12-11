@@ -94,6 +94,7 @@ body.clean #left,body.clean #right,body.clean #dock,body.clean .panel{display:no
 .card>.ch:after{content:"▾";font-size:11px}.card.closed>.ch:after{content:"▸"}
 .card>.cb{padding:2px 12px 12px}.card.closed>.cb{display:none}
 .row2{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.mbar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.06);margin:2px 0 4px}.mbar i{display:block;height:100%}
 .lab{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin:10px 0 4px}
 .chip{font:600 11px system-ui;padding:6px 10px;border-radius:999px;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--ink);cursor:pointer;white-space:nowrap}
 .chip:hover{background:rgba(255,255,255,.1)}.chip.on{background:var(--ac);border-color:transparent;color:#fff}
@@ -189,6 +190,16 @@ a{color:inherit}
     <div class="lab">Event log</div><div id="ilog"></div>
   </div></div>
 
+  <div class="card" id="c-mnq" style="display:none"><div class="ch"><span>MNQ day-trade</span><span class="badge" id="mnq-st" style="margin-left:auto;margin-right:8px">—</span></div><div class="cb">
+    <div class="big"><b id="mnq-n">—</b><span>contracts<br><em id="mnq-by" style="font-style:normal"></em></span></div>
+    <div class="kv"><span>Entry</span><span id="mnq-entry">—</span><span>Stop</span><span id="mnq-stop">—</span><span>Target</span><span id="mnq-tgt">—</span><span>At risk</span><span id="mnq-risk">—</span><span>Floor room</span><span id="mnq-room">—</span></div>
+    <div class="lab">Time Machine odds</div>
+    <div id="mnq-bar" class="mbar"></div>
+    <div id="mnq-odds" style="font-size:11px;color:var(--dim)">no replay yet</div>
+    <div id="mnq-warn" style="display:none;font-size:11px;color:var(--red);margin-top:6px"></div>
+    <div id="mnq-blocks" style="font-size:11px;color:var(--red);margin-top:6px"></div>
+    <div style="font-size:10px;color:var(--dim);margin-top:8px">Read-only. $2/pt · paper · route by hand via Topstep/Tradovate. <a href="/mnq" style="color:var(--blue)">full panel →</a></div>
+  </div></div>
   <div class="card" id="c-feed"><div class="ch"><span>Agent communication</span><span id="inchan" style="margin-left:auto;margin-right:8px">6 in channel</span></div><div class="cb"><div id="feed"></div></div></div>
 </aside>
 
