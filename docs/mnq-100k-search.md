@@ -106,6 +106,18 @@ Other findings:
 * **Breach tested on the close only** (if MFFU liquidates at the close, not intraday) moves holdout funded blowups from 30% to 12%.
 * The 2024+ numbers are one path (2025 was flat, 2026 volatility doubled); 30% blown is the 2025-26 regime hitting a $443 stop on a thin cushion.
 
+### Sizing up the small-stop trades (`backtest/sizing_mffu25.py`)
+Contracts = floor(risk budget / one-contract stop risk), never below 1 MNQ, max 30.
+* Edge per dollar risked is NOT lower on tight stops: avg net R +0.287 on the 423 trades with a stop under $150 vs +0.266 on the other 167
+  (train+validate +0.267 vs +0.529; holdout +0.419 vs +0.123). So sizing to risk is reasonable.
+* But tight stops only happen in quiet markets: 100% of trades in 2016-19 had a stop under $150, 19% in 2022, 25% in 2025, **0% in 2026**. A budget of
+  $150-$200 changes **nothing on the 2024+ holdout** (same 1 MNQ) and nothing today.
+* Dollars at 1 MNQ-minimum, train+validate: fixed 1 = $11,942 (max DD $649); $150 budget = $16,588 (DD $697); $200 = $21,290 (DD $962);
+  $250 = $26,752 (DD $1,316, above the $1,000 account floor); $400 = $44,000 (DD $2,190).
+* Official Rapid 25K, payout per account, 3 years, all start dates (median / ever paid / funded blown): fixed 1 $2,935 / 78% / 1%; **$150 $3,189 / 100% / 1%**;
+  **$200 $4,233 / 87% / 14%**; $250 $3,962 / 58% / 46%; $300 $0 / 37% / 73%. Budgets of $250 and up blow the account.
+* Take-away: a $150-$200 per-trade budget is the most that survives, and it is a low-volatility-regime effect that the holdout cannot confirm.
+
 ## Next step (paper only)
 The desk's evaluator (`.claude/skills/mnq-daytrade/setups.py`) checks fixed-time setups; candidate A needs a scanning "first 5-minute close above the
 45-minute range between 10:20 and 14:00" rule added and tested against `backtest/miner100k.py` before it can run in the desk/town. Until then it is
