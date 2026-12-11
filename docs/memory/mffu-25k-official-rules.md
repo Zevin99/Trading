@@ -22,3 +22,9 @@ Micros, not minis, and exactly one of them.
 - **Why not minis.** 1 NQ mini = 10 MNQ micros = $20/point. Candidate A's stop is 0.25 x ATR; at the Nov/Dec 2026 ATR of ~885 points that is 221 points = **$4,425 on a single mini**, against a $1,000 trailing drawdown. Even at the calmest stops of the last decade (~50 points) one mini risked ~$1,000, the entire floor. Minis are untradeable on a 25K account; the ~$8.40 per round turn they save on commission is irrelevant.
 - **Why not a risk budget that scales up.** A $150-$200 per-trade budget tested better on 2016-2023 (3-year median payout $3,189-$4,233 vs $2,935 fixed) but it is a quiet-market effect: 100% of 2016-19 trades had stops under $150 and **0% of 2026 trades do**, so it changes nothing on the 2024+ holdout and nothing today. Budgets of $250+ blow 46-73% of funded accounts.
 - **Setting:** `.claude/skills/mnq-daytrade/mnq.config.json` -> `max_contracts: 1`, pinned by `test_config_is_one_micro` in `test_mnq.py`.
+
+## Overnight findings (Dec 2026) - what to actually do with candidate A
+- Eval stage: 3 MNQ (a failed eval costs ~$109); funded stage: 1 MNQ. Doubles the 1-year payout odds (11% -> 36%) and lifts net after fees $1,023 -> $1,525 in simulation.
+- Stop = min(0.25 ATR, 125 pts) so one stop never exceeds $250 per MNQ whatever the volatility.
+- Walk-forward: the 45-min opening-range long break on gap-up days persists out of sample (+0.108 R/trade, 7/8 years); six new trigger families did not.
+- A mined strategy is not income by itself: top-by-t picks nets ~$0 per trader after eval fees; A's $1.5k is partly selection.

@@ -200,3 +200,41 @@ payout. `payout_search3.py` then ran the top 300 on accounts opened 2024+ and on
 
 Verdict: nothing found beats candidate A. Extra setups at 1 MNQ each add stop risk faster than they add payouts against a $1,000
 trailing drawdown, and the in-sample gains are selection.
+
+## Overnight round (Dec 2026): walk-forward, six new trigger families, stage sizing, stop cap
+
+**Walk-forward of the mining procedure** (`backtest/walkforward.py`, 150k configs of the original grid; every January pick the top K by
+t-stat on sessions before that year and trade that year): K=50 gives **+0.108 R/trade out of sample over 21,256 trades, 7 of 8 years
+positive** (2025 was −0.085); the coin-flip control gives −0.005 R (3 of 8). By 2021 the top-50 are ~60-75% the same thing: the
+opening-range long break on gap-up (or overnight-up) days - candidate A's family. So the family is real, and A is a representative of it.
+
+**Miner v3** (`miner_v3.py`, verified against an independent re-implementation: 24,000 config-days, 7,063 trades, 0 mismatches): six new
+trigger families (Donchian, pullback-resume, failed break, momentum bar, inside-bar break, VWAP reclaim), up to 3 entries a day,
+trailing exits. 200,000 configs, 162M trades. Walk-forward K=50: **+0.017 R/trade** (control −0.016). Only 5.1% of configs are
+positive in train, validate and holdout (control 3.2%); every family's mean R is about −0.04 in 2016-20 (costs) and ~0 after. More trades
+a day, trailing stops and shorter bars did not help. None of the new triggers beats trading costs on MNQ.
+
+**Account-level honesty** (`procedure_accounts.py`): "run the search every January and trade the top-5 by t" as real Rapid 25K accounts
+(restart after breach, $109 eval): at 1 MNQ only 21% ever get paid and the net after fees is -$60 per trader; with 3 MNQ in the eval, $15.
+A mined winner is not an income stream by itself. A's own all-starts net ($1,525) is flattered by having been chosen with 2016-23 in view.
+
+**Day filter** (`filter_variants.py`): the 45-minute-opening-range long break works on EVERY day (1,425 trades, +0.079 R, positive in all three
+periods and on ES x4), and the edge rises smoothly with the gap size (R: gap>0 0.204 | >0.10% 0.229 | >0.15% 0.282 | >0.30% 0.295, with 71 / 60 / 54 / 41
+trades a year). Sum of R per year is flat across these (14.5 vs 15.2), so a looser filter buys trades but not speed. On ES x4, A is positive in all 11 years (mean +0.178 R).
+
+**Stage-specific sizing** (`stage_sizing.py`; account sim now takes szp[2]=eval contracts, szp[3]=funded contracts, szp[4..5]=funded cushion
+rule; 23 hand-worked tests). Failing an evaluation costs $109, failing a funded account costs the buffer, so trade bigger only in the eval:
+
+| A, Rapid 25K, restart after breach | paid by 1 yr | paid by 2 yr | median weeks to 1st payout | net after fees (avg per trader) |
+|---|---|---|---|---|
+| 1 MNQ throughout | 11% | 65% | 64 | $1,023 |
+| 3 MNQ in the eval, 1 funded | 36% | 72% | 51 | $1,525 |
+| 3 in the eval, funded cushion rule 0.20 (max 2) | 39% | 74% | 49 | $1,772 |
+| 3 in the eval, funded cushion rule 0.30 (max 2) | 50% | 70% | 41 | $2,124 |
+
+Accounts opened 2024+ (one overlapping path): 3-in-eval/1-funded pays 100% within 2 years, net $1,019 vs $477 at 1 MNQ, but the median
+stays 80 weeks. The funded cushion rule gains nothing there (net $1,014-1,103), so treat it as unproven; the eval-stage sizing is the robust part.
+
+**Stop cap** (`stop_cap.py`): A's stop is 0.25 ATR, and ATR is 885 pts now ($443 per MNQ, 44% of the $1,000 floor). Capping it at min(0.25 ATR, 125 pts)
+changes total profit by <2% ($17.45k vs $17.82k), cuts the worst trade from -$341 to -$252 and the maximum stop to $250 in any volatility, and
+leaves account outcomes unchanged ($1,523 vs $1,525 net). Costless safety: adopt it.
