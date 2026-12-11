@@ -49,6 +49,7 @@ export function createData(ctx) {
   const changed = () => { save(); bus.emit("data", S); };
   const postMsg = (k, t, o) => { D.feed.push({ k, t, tm: now(), ai: !!(o && o.ai) }); D.feed = D.feed.slice(-40); changed(); };
   S.postMsg = postMsg; S.changed = changed;
+  agents.dutyHold = (a) => S.desk.owned.has(a.k) || S.desk.playing || wf.running; // a real run / workflow owns the agent: duty rotation waits
   if (!D.feed.length) CHATTER.slice(0, 5).forEach(([k, t]) => D.feed.push({ k, t, tm: now() }));
 
   // agent speech → the communication feed (only lines flagged for it)
@@ -135,13 +136,13 @@ export function createData(ctx) {
     const byName = {}; (s.components || []).forEach((c) => (byName[c.name] = c));
     agents.list.forEach((a) => {
       if (S.desk.owned.has(a.k)) return; // the desk is acting out a real pipeline run: leave this agent to it
-      let st, sub;
-      if (a.k === "jarvis") { st = s.up > 0 && !s.halted ? "working" : "idle"; sub = s.up + "/" + s.total + " up · brain " + s.brain; }
-      else if (a.k === "rudy") { st = "idle"; sub = "sleigh on standby"; }
-      else if (a.k === "quinn") { st = "idle"; sub = "replays run when the desk opens"; }
-      else { const cn = Object.keys(COMP2AGENT).find((k) => COMP2AGENT[k] === a.k && byName[k]), c = cn ? byName[cn] : null; st = c && c.up && !c.halted ? "working" : "idle"; sub = subFor(a.k, c); }
-      a.task = sub; a.hold = agents.time + 1e9;
-      if (!a.locked && a.state !== st) agents.setState(a, st, { task: sub });
+      // no agent idles: each one keeps working its standing duties, and the REAL status from the farm rides along on the line
+      let sub;
+      if (a.k === "jarvis") sub = (s.halted ? "HALTED · " : "") + s.up + "/" + s.total + " up · brain " + s.brain;
+      else if (a.k === "rudy") sub = "sleigh on standby";
+      else if (a.k === "quinn") sub = "replays run when the desk opens";
+      else { const cn = Object.keys(COMP2AGENT).find((k) => COMP2AGENT[k] === a.k && byName[k]), c = cn ? byName[cn] : null; sub = (c && (!c.up || c.halted) ? (c.halted ? "HALTED · " : "DOWN · ") : "") + subFor(a.k, c); }
+      a.real = sub; a.hold = agents.time + 1e9; agents.refreshTask(a);
     });
     const ex = byName.executor && byName.executor.data;
     if (ex) { const st = numOrNull(ex.starting_balance), bal = numOrNull(ex.balance), tg = numOrNull(ex.target);

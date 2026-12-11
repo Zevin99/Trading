@@ -26,13 +26,14 @@ export function installHooks(ctx, S) {
 
   function updateAgentState(agentId, patch = {}) {
     const a = A(agentId); if (!a) { console.warn("[town] unknown agent", agentId); return false; }
-    const st = patch.state != null ? normState(patch.state) : null, loc = normLoc(patch.targetBuilding);
+    let st = patch.state != null ? normState(patch.state) : null; const loc = normLoc(patch.targetBuilding);
+    if (st === "idle" && a.locked) st = "working"; // no idle in this town; an unlocked agent turns it into its next duty (agents.setState)
     a.hold = agents.time + 180; // an external feed pauses the demo behaviour for this agent
     if (a.locked) { // the pipeline owns it right now: update the labels only
       if (patch.task != null) a.task = patch.task; if (st) a.state = st; if (patch.message) agents.say(a, patch.message, 6, true);
       agents.logEvent(a, `(queued — pipeline running) ${st || ""} ${patch.task || ""}`.trim(), "info"); bus.emit("state", { agent: a, state: a.state }); return true;
     }
-    if (loc === "deck") { agents.setState(a, st || a.state, { task: patch.task, message: patch.message, noMove: true }); a.until = agents.time + 90; agents.go(a, town.byId["tower.deck"]); return true; }
+    if (loc === "deck") { agents.setState(a, st || a.state, { task: patch.task, message: patch.message, noMove: true }); a.isDuty = false; a.until = agents.time + 90; agents.go(a, town.byId["tower.deck"]); return true; }
     agents.setState(a, st || a.state, { task: patch.task, message: patch.message, targetBuilding: loc || undefined });
     return true;
   }

@@ -50,7 +50,7 @@ export class Workflow {
     if (this.running) return false;
     this.running = true; this.cancelled = false; this.task = payload.task || pick(TASKS); this.runs++;
     const keys = ["jarvis", "sam", "max", "mia", "iris", "rudy"], prev = {};
-    keys.forEach((k) => { const a = this.A(k); prev[k] = { state: a.state, task: a.task }; a.locked = true; });
+    keys.forEach((k) => { const a = this.A(k); prev[k] = { state: a.state, task: a.task, duty: a.isDuty }; a.locked = true; });
     this.bus.emit("wf", { running: true, step: -1, total: STEPS.length, title: "Starting", task: this.task, start: true });
     const { gift, station } = this.town;
     try {
@@ -63,7 +63,7 @@ export class Workflow {
       else this.bus.emit("wf", { running: false, step: this.stepIdx, total: STEPS.length, title: "Cancelled", task: this.task, done: true, ok: false });
     } finally {
       this.running = false; this.cancelled = false; this.agents.links = []; station.reset(); gift.hide();
-      keys.forEach((k) => { const a = this.A(k); a.locked = false; a.av.carrying = false; a.partner = null; a.hold = 0; this.agents.setState(a, prev[k].state, { task: prev[k].task, quiet: true }); });
+      keys.forEach((k) => { const a = this.A(k); a.locked = false; a.av.carrying = false; a.partner = null; a.hold = 0; this.agents.setState(a, prev[k].duty ? "idle" : prev[k].state, prev[k].duty ? { quiet: true } : { task: prev[k].task, quiet: true }); });
       if (this.rig.auto && this.rig.mode !== "sleigh") this.cam("overview", 2.6);
       this.emitStep(-1);
     }

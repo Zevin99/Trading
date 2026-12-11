@@ -50,7 +50,7 @@ const { chromium } = require("playwright"); const path = require("path");
     const want = events.some((e) => e.launch);
     ok("the sleigh launches exactly when the ticket is READY", launched === want, `ready=${want} launched=${launched}`);
     const last = events[events.length - 1];
-    ok("desk closes and releases everyone", await ev(() => { const d = window.__town.ctx.desk; return !d.playing && d.owned.size === 0 && window.__town.agents.list.every((a) => a.state === "idle"); }), "last=" + last.stage);
+    ok("desk closes and releases everyone", await ev(() => { const d = window.__town.ctx.desk; return !d.playing && d.owned.size === 0 && window.__town.agents.list.every((a) => a.state !== "idle" && a.task); }), "last=" + last.stage);
     const card = await ev(() => ({ st: document.getElementById("mnq-st").textContent, n: document.getElementById("mnq-n").textContent, odds: document.getElementById("mnq-odds").textContent, entry: document.getElementById("mnq-entry").textContent, setup: document.getElementById("mnq-setup").textContent, src: document.getElementById("mnq-src").textContent }));
     const verdict = (/READY|BLOCK/.exec(last.message) || [])[0];
     ok("card ends on the real verdict and numbers", card.st === verdict && /target [\d.]+% · stop [\d.]+%/.test(card.odds) && card.entry !== "—" && /PF/.test(card.setup), JSON.stringify(card));

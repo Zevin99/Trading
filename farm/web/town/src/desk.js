@@ -110,7 +110,7 @@ export function createDesk(ctx, S, hooks) {
     D.tasks = rows.slice(-8); D.prog = ev.stage === "done" ? 1 : Math.max(D.prog, 0.06 + 0.88 * ((i < 0 ? 0 : i) / (STAGES.length - 1)));
     if (ev.release) ev.release.forEach((k) => {
       const r = agents.byKey[k]; if (!r) return;
-      hooks.updateAgentState(k, { state: "Idle", task: r.def && r.def.sub ? r.def.sub : "standing by" });
+      hooks.updateAgentState(k, { state: "Idle" }); // Idle = the next standing duty
     });
     S.changed(); refresh();
   }

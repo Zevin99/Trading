@@ -2,7 +2,7 @@
 // route building (interior waypoints → door → A* on the snow grid → destination), local collision
 // avoidance, footprints, status rings, candy-cane collaboration arcs, DOM nameplates + speech bubbles.
 import * as THREE from "three";
-import { AGENTS, SUBS, BUILDINGS, POND } from "./config.js";
+import { AGENTS, SUBS, DUTIES, WORK_BUILDINGS, BUILDINGS, POND } from "./config.js";
 import { Avatar } from "./avatar.js";
 import { Nav } from "./nav.js";
 import { EnergyArc } from "./fx.js";
@@ -35,7 +35,7 @@ export class Agents {
     this._v = v3(0, 0, 0);
     AGENTS.forEach((def) => this._make(def));
     // start everyone at the place that matches their configured status, instantly
-    this.list.forEach((a) => { const st = normState(a.def.status) || "idle"; this.setState(a, st, { instant: true, quiet: true }); });
+    this.list.forEach((a) => this.setState(a, "idle", { instant: true, quiet: true })); // everyone starts on a standing duty
   }
 
   /* ───────────────────────── construction ───────────────────────── */
@@ -53,6 +53,7 @@ export class Agents {
       locked: false, insideId: null, inside: null, activity: null, until: 0, nextChat: rnd(6, 18), nextDrift: rnd(40, 90), lastAct: "", partner: null,
       ring, pulse, ringMat, pulseMat, el, elBub: el.querySelector(".bub"), elNp: el.querySelector(".np"), _bubKey: "", _stCls: "",
       bubble: { text: "", until: 0 }, stride: 0, stuck: 0, ghost: 0, ringT: 0, paceDir: 1, paceWait: 0, lifting: false, queued: null, hold: 0,
+      isDuty: false, dutyAt: 0, dutyIdx: -1, dutyText: "", real: "",
     };
     a.root.position.set(0, GROUND, 0);
     el.querySelector(".np").addEventListener("click", (e) => { e.stopPropagation(); this.bus.emit("select", a.k); });
@@ -83,7 +84,7 @@ export class Agents {
       if (desks.length) return pick(desks);
       const w = this.spotsIn(home, "working", a); if (w.length) return pick(w);
     } else if (st === "thinking") {
-      let c = loc ? this.spotsIn(loc, "thinking", a) : [...this.spotsIn("board", null, a), ...this.spotsIn("firepit", "thinking", a), ...this.spotsIn("hq", "thinking", a).filter((s) => /fire/.test(s.id))];
+      let c = loc ? this.spotsIn(loc, "thinking", a) : this.spotsIn("board", null, a); // the strategy board; no fire-pit breaks
       c = c.filter((s) => s !== a.spot); if (c.length) return pick(c);
     } else if (st === "idle") {
       if (loc) { const c = this.spotsIn(loc, "idle", a); if (c.length) return pick(c); }
@@ -91,7 +92,9 @@ export class Agents {
     } else if (st === "collab") {
       const c = this.spotsIn(loc || "hq", "collab", a); if (c.length) return pick(c);
     }
-    const any = (L[loc || a.def.home] || []).filter((s) => this.free(s, a) && s.id !== "tower.deck"); return any.length ? pick(any) : null;
+    let any = (L[loc || a.def.home] || []).filter((s) => this.free(s, a) && s.id !== "tower.deck");
+    if (!any.length) any = (L[a.def.home] || []).filter((s) => s.kind === "desk" && this.free(s, a)); // never leave someone with no place to work
+    return any.length ? pick(any) : null;
   }
 
   nextIdleSpot(a) {
@@ -110,7 +113,14 @@ export class Agents {
   /* ───────────────────────── state machine ───────────────────────── */
   /** the public way to change what an agent is doing. opts: {task, message, targetBuilding, spot, instant, quiet, noMove, partner} */
   setState(a, st, o = {}) {
-    st = normState(st) || a.state; const prev = a.state;
+    st = normState(st) || a.state;
+    if (st === "idle") { // there is no idle in this town: it is the next standing duty (a real chore of the role)
+      const d = this.nextDuty(a), keep = WORK_BUILDINGS.includes(o.targetBuilding) && !o.spot;
+      st = d.kind === "think" ? "thinking" : "working"; a.dutyText = d.text;
+      o = Object.assign({}, o, { task: this.shown(a, d.text), targetBuilding: keep ? o.targetBuilding : (d.kind === "think" ? undefined : d.loc), spot: undefined, duty: true });
+    }
+    a.isDuty = !!o.duty; a.dutyAt = this.time + rnd(30, 50);
+    const prev = a.state;
     a.state = st; if (o.task != null) a.task = o.task;
     if (o.message) this.say(a, o.message, 6, true);
     if (!o.quiet && (st !== prev || o.task != null || o.message)) this.logEvent(a, `${STATE_LABEL[st]}${o.task ? " — " + o.task : ""}${o.message ? ` · “${o.message}”` : ""}`, st === "collab" ? "collab" : "state");
@@ -132,17 +142,30 @@ export class Agents {
     const seats = this.town.locs.hq.filter((s) => /\.meet\d$/.test(s.id)), pairs = [[0, 3], [1, 4], [2, 5]];
     const ok = pairs.filter(([i, j]) => this.free(seats[i], a) && this.free(seats[j], b)); const [i, j] = ok.length ? pick(ok) : pairs[0];
     a.partner = b; b.partner = a;
-    if (b.state !== "collab") { b.state = "collab"; b.task = `Syncing with ${a.name}`; this.logEvent(b, `Collaborating — pairing with ${a.name}`, "collab"); this.bus.emit("state", { agent: b, state: "collab" }); }
+    b.isDuty = false; if (b.state !== "collab") { b.state = "collab"; b.task = `Syncing with ${a.name}`; this.logEvent(b, `Collaborating — pairing with ${a.name}`, "collab"); this.bus.emit("state", { agent: b, state: "collab" }); }
     a.until = b.until = this.time + 1e9;
     if (a.lastCollabMsg !== b.k) { a.lastCollabMsg = b.k; this.say(a, `Syncing with ${b.name}`, 5, true); this.say(b, `On it, ${a.name}!`, 5, true); }
     this.go(b, seats[j]); return this.go(a, seats[i]);
   }
 
+  /** the next standing duty for a role: a real chore, never the one it just did */
+  nextDuty(a) {
+    const L = DUTIES[a.k] || [["working through the queue", a.def.home, "work"]];
+    let i = a.dutyIdx; if (L.length > 1) { while (i === a.dutyIdx) i = Math.floor(Math.random() * L.length); } else i = 0;
+    a.dutyIdx = i; const [text, loc, kind] = L[i]; return { text, loc, kind };
+  }
+  /** what the roster shows: the duty, plus the REAL status line from the farm when there is one */
+  shown(a, text) { return a.real ? `${text} · ${a.real}` : text; }
+  refreshTask(a) { if (a.isDuty && a.dutyText) { a.task = this.shown(a, a.dutyText); this.bus.emit("state", { agent: a, state: a.state }); } }
+  /** predicate set by the data layer: true while a real run / workflow owns this agent */
+  dutyHold() { return false; }
+
   /** the next autonomous action once an agent has been sitting in a spot for long enough */
   idleAction(a) {
     if (a.locked) return;
-    if (a.state === "idle" && this.time > a.until) { const s = this.nextIdleSpot(a); if (s) { a.until = this.time + rnd(22, 38); s === a.spot ? 0 : this.go(a, s); } }
-    else if (a.state === "thinking" && this.time > a.until) { const s = this.chooseSpot(a, "thinking"); a.until = this.time + rnd(40, 70); if (s) this.go(a, s); }
+    if (a.state === "collab" && a.collabEnd && this.time > a.collabEnd && !this.dutyHold(a)) { a.collabEnd = 0; a.partner = null; this.setState(a, "idle", { quiet: true }); return; } // a sync ends: back to a duty
+    if (a.isDuty && this.time > a.dutyAt && !this.dutyHold(a)) { this.setState(a, "idle", { quiet: true }); return; }  // next duty, no gap
+    if (a.state === "thinking" && this.time > a.until) { const s = this.chooseSpot(a, "thinking"); a.until = this.time + rnd(40, 70); if (s) this.go(a, s); }
   }
 
   /* ───────────────────────── routes ───────────────────────── */
@@ -227,10 +250,8 @@ export class Agents {
   /** demo behaviour: every so often an agent picks a new state so the town stays alive without a backend */
   drift(a) {
     a.nextDrift = this.time + rnd(38, 85);
-    const opts = [["working", 4], ["thinking", 2.6], ["idle", 3], ["collab", 1.4]].filter(([k]) => k !== a.state || k === "idle");
-    let r = Math.random() * opts.reduce((x, o) => x + o[1], 0), st = opts[0][0]; for (const [k, w] of opts) { if ((r -= w) <= 0) { st = k; break; } }
-    const subs = SUBS[a.k] || [a.task];
-    this.setState(a, st, { task: st === "working" ? pick(subs) : st === "thinking" ? "weighing the next move" : st === "idle" ? "taking a breather" : undefined });
+    // never a break: the next duty, or a sync with a teammate (which ends the same way, on the next duty)
+    if (a.state !== "collab" && Math.random() < 0.15) { this.setState(a, "collab"); const e = this.time + rnd(26, 42); a.collabEnd = e; if (a.partner) a.partner.collabEnd = e; } else this.setState(a, "idle");
   }
 
   stepAt(a, dt) {

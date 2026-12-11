@@ -21,10 +21,24 @@ export const AGENTS = [
   { k: "sam", name: "Sam", role: "Researcher", duty: "Scout — hunts Kalshi sports edges", col: 0xec4899, css: "#ec4899", hat: "elf", home: "archive", desk: 0, pipeline: "researcher", sub: "Kalshi sports scan", status: "Thinking" },
   { k: "max", name: "Max", role: "Coder", duty: "Executor — runs the MNQ eval bot", col: 0x60a5fa, css: "#60a5fa", hat: "scarf", home: "foundry", desk: 0, pipeline: "coder", sub: "MNQ eval on the sim", status: "Working" },
   { k: "mia", name: "Mia", role: "Writer", duty: "Marina — crypto paper book & reports", col: 0x2dd4bf, css: "#2dd4bf", hat: "elf", home: "studio", desk: 0, pipeline: "writer", sub: "crypto paper book", status: "Thinking" },
-  { k: "iris", name: "Iris", role: "QA Reviewer", duty: "Risk / QA — guards the max-loss floors", col: 0x8b5cf6, css: "#8b5cf6", hat: "scarf", home: "hq", desk: 1, pipeline: "qa", sub: "checking the floors", status: "Idle" },
-  { k: "quinn", name: "Quinn", role: "Quant", duty: "Quant — replays 10,000 sessions to price the odds before a ticket goes out", col: 0xa3e635, css: "#a3e635", hat: "elf", home: "foundry", desk: 1, pipeline: "quant", sub: "replaying the tape", status: "Idle" },
-  { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Idle" },
+  { k: "iris", name: "Iris", role: "QA Reviewer", duty: "Risk / QA — guards the max-loss floors", col: 0x8b5cf6, css: "#8b5cf6", hat: "scarf", home: "hq", desk: 1, pipeline: "qa", sub: "checking the floors", status: "Working" },
+  { k: "quinn", name: "Quinn", role: "Quant", duty: "Quant — replays 10,000 sessions to price the odds before a ticket goes out", col: 0xa3e635, css: "#a3e635", hat: "elf", home: "foundry", desk: 1, pipeline: "quant", sub: "replaying the tape", status: "Working" },
+  { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Working" },
 ];
+
+// Standing duties: the town has NO idle time. When a real task is not in front of an agent it works its routine
+// - real chores of that role in this repo (data, evaluator, odds, risk floors, dispatch), none of them invented
+// numbers.  [task, building, kind]  kind "think" = working it out at the strategy board instead of a desk.
+export const DUTIES = {
+  jarvis: [["reading the farm status board", "hq", "work"], ["checking the TRADING_HALTED kill switch", "hq", "work"], ["reviewing the MNQ desk log", "hq", "work"], ["setting the loss budget for the day", "hq", "think"], ["walking the plan past Iris", "hq", "work"], ["checking in at the foundry", "foundry", "work"]],
+  sam: [["refreshing the 1-minute NQ bars", "archive", "work"], ["checking the tape for bad ticks and roll days", "archive", "work"], ["de-vigging today's Kalshi lines", "archive", "work"], ["cataloguing the miner's finalists", "archive", "think"], ["scanning the sports slate for edges", "archive", "work"], ["carrying the fresh bars to the foundry", "foundry", "work"]],
+  max: [["re-running the setup evaluator against the miner", "foundry", "work"], ["backtesting an entry-time variant", "foundry", "work"], ["reading the strategy search log", "foundry", "work"], ["checking the MNQ eval bot's last session", "foundry", "work"], ["sketching the next opening-range plan", "foundry", "think"], ["asking Sam for a data fix", "archive", "work"]],
+  quinn: [["replaying 10,000 sessions on the open plan", "foundry", "work"], ["running the random-direction control", "foundry", "work"], ["pricing the odds on the next ticket", "foundry", "work"], ["checking the holdout years", "foundry", "think"], ["comparing odds to the last real run", "foundry", "work"], ["getting the plan from Max", "foundry", "work"]],
+  mia: [["updating the crypto paper book", "studio", "work"], ["drafting the daily payout report", "studio", "work"], ["watching funding rates", "studio", "work"], ["writing up the day's tickets", "studio", "think"], ["filing the paper-trade journal", "studio", "work"], ["handing the ticket to Iris", "hq", "work"]],
+  iris: [["checking the trailing-drawdown floor", "hq", "work"], ["auditing stop size against the loss cap", "hq", "work"], ["logging the risk report", "hq", "work"], ["stress-testing a three-contract day", "hq", "think"], ["re-reading the payout rules", "hq", "work"], ["reviewing Mia's ticket at the studio", "studio", "work"]],
+  rudy: [["loading the sleigh manifest", "tower", "work"], ["pre-flight checks on the dispatch ticket", "tower", "work"], ["re-checking the kill-switch file", "tower", "work"], ["waxing the runners and counting reindeer", "tower", "work"], ["planning tomorrow's launch window", "tower", "think"], ["collecting the ticket from Mia", "studio", "work"]],
+};
+export const WORK_BUILDINGS = ["hq", "archive", "foundry", "studio", "tower"];
 
 export const SUBS = {
   jarvis: ["watching the whole farm", "holding until the payout rule hits", "nothing goes live from chat", "reviewing the morning plan"],

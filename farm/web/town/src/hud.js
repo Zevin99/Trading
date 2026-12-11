@@ -24,12 +24,12 @@ export function initHUD(ctx, S, hooks) {
 
   /* ───────── left: stats / project / agents / timeline ───────── */
   function renderStats() {
-    const c = agents.counts(), active = c.working + c.collab;
+    const c = agents.counts(), active = c.working + c.collab + c.thinking;
     $("s-active").textContent = active + "/" + agents.list.length;
     const go = D.tasks.filter((t) => t.s === "go").length, done = D.tasks.filter((t) => t.s === "done").length;
     $("s-ongoing").textContent = go; $("s-done").textContent = done;
     const pct = Math.round(D.prog * 100); $("s-prog").textContent = pct + "%"; $("p-name").textContent = D.project; $("p-pct").textContent = pct + "%"; $("p-bar").style.width = pct + "%";
-    $("cnt-active").textContent = active; $("cnt-sub").textContent = `${c.working} working · ${c.collab} collab · ${c.thinking} thinking · ${c.idle} idle`;
+    $("cnt-active").textContent = active; $("cnt-sub").textContent = `${c.working} working · ${c.collab} collab · ${c.thinking} thinking · no one idle`;
     $("conntext").textContent = S.conn; $("brandsub").textContent = S.sub; $("conn").classList.toggle("halt", !!S.halted);
     $("demo-tag").style.display = S.mode === "demo" ? "" : "none";
   }

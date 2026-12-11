@@ -19,18 +19,20 @@ const { chromium } = require("playwright"); const path = require("path");
   ok("energy arc is on between the pair", await ev(() => window.__town.agents.arcs[0].op > 0.3 || window.__town.agents.arcs.some((a) => a.op > 0.3)));
   await page.screenshot({ path: process.argv[2] ? process.argv[2] + "_collab.png" : "/tmp/ui_collab.png" });
   // 2) window.updateAgentState with targetBuilding
-  await ev(() => window.updateAgentState("sam", { state: "Idle", task: "cocoa break", message: "Cocoa time!", targetBuilding: "cafe" })); await ev(() => window.__run(60));
-  ok("updateAgentState(targetBuilding:'cafe') walks Sam to the café", await ev(() => /^cafe\./.test((window.__town.agents.byKey.sam.spot || {}).id || "")), await ev(() => (window.__town.agents.byKey.sam.spot || {}).id));
-  ok("task text and state landed", await ev(() => { const s = window.__town.agents.byKey.sam; return s.state === "idle" && s.task === "cocoa break"; }));
+  await ev(() => window.updateAgentState("sam", { state: "Idle", task: "cocoa break", message: "Cocoa time!", targetBuilding: "cafe" })); await ev(() => window.__run(30));
+  ok("asking for an Idle break at the café turns into a standing duty (no breaks in this town)", await ev(() => { const s = window.__town.agents.byKey.sam; return s.state !== "idle" && s.isDuty && !/^cafe\./.test((s.spot || {}).id || "") && s.task !== "cocoa break"; }), await ev(() => window.__town.agents.byKey.sam.task));
+  await ev(() => window.updateAgentState("sam", { state: "Working", task: "cocoa run", targetBuilding: "cafe" })); await ev(() => window.__run(60));
+  ok("an explicit Working task at the café still walks Sam there", await ev(() => /^cafe\./.test((window.__town.agents.byKey.sam.spot || {}).id || "")), await ev(() => (window.__town.agents.byKey.sam.spot || {}).id));
+  ok("task text and state landed", await ev(() => { const s = window.__town.agents.byKey.sam; return s.state === "working" && s.task === "cocoa run"; }));
   ok("speech bubble posted to the feed", await ev(() => window.__town.ctx.data.D.feed.some((m) => m.k === "sam" && /Cocoa time/.test(m.t))));
   // thinking + working + location select
   await ev(() => window.updateAgentState("mia", { state: "Thinking" })); await ev(() => window.__run(30)); // inside the 40-70 s hold
   ok("Thinking sends Mia to the whiteboard or a fire", await ev(() => /board|fire|bench/.test((window.__town.agents.byKey.mia.spot || {}).id || "")), await ev(() => (window.__town.agents.byKey.mia.spot || {}).id));
   await ev(() => window.updateAgentState("max", { state: "Working", targetBuilding: "studio" })); await ev(() => window.__run(70));
   ok("Working at another building uses a desk there", await ev(() => /^studio\./.test((window.__town.agents.byKey.max.spot || {}).id || "")), await ev(() => (window.__town.agents.byKey.max.spot || {}).id));
-  await ev(() => window.updateAgentState("rudy", { state: "Idle", targetBuilding: "deck" })); await ev(() => window.__run(60));
+  await ev(() => window.updateAgentState("rudy", { state: "Working", task: "riding to the deck", targetBuilding: "deck" })); await ev(() => window.__run(60));
   ok("Rudy rides the lift to the sleigh deck", await ev(() => (window.__town.agents.byKey.rudy.spot || {}).id === "tower.deck" && window.__town.agents.byKey.rudy.pos.y > 10), await ev(() => window.__town.agents.byKey.rudy.pos.y.toFixed(1)));
-  await ev(() => window.updateAgentState("rudy", { state: "Idle", targetBuilding: "square" })); await ev(() => window.__run(70));
+  await ev(() => window.updateAgentState("rudy", { state: "Working", task: "down to the square", targetBuilding: "square" })); await ev(() => window.__run(70));
   ok("…and back down again", await ev(() => window.__town.agents.byKey.rudy.pos.y < 1 && /^square\./.test((window.__town.agents.byKey.rudy.spot || {}).id || "")), await ev(() => (window.__town.agents.byKey.rudy.spot || {}).id));
   // 3) workflow events
   ok("triggerWorkflowEvent sleigh launches the sleigh", await ev(() => { window.triggerWorkflowEvent({ type: "sleigh", seconds: 12 }); window.__run(2); return window.__town.ctx.town.sleigh.flying; }));
