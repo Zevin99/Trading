@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every MNQ strategy we tried — 120,000 configs and what survived</title>
+<meta name="claude:search" content="A research report on a 120,000-strategy backtest of MNQ futures day trades. It has a searchable, sortable table of every strategy tried, charts of which time frames and entry times worked against a random control, the best candidate with equity curve and yearly results, and a list of everything else tested. Looks like a clean data dashboard; also called a strategy tester or backtest results explorer.">
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--surface:#fff;--surface2:#f0f2f5;--line:#e3e6ea;--text:#191919;--text2:#5f6670;--s1:#257de0;--s2:#f47230;--good:#0a7d28;--bad:#c42b2c;--grid:#e8eaee;--band1:#00000008;--band2:#257de012}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121315;--surface:#191919;--surface2:#222426;--line:#2c2f33;--text:#efefef;--text2:#9c9c9c;--s1:#338ced;--s2:#e76624;--good:#0aac23;--bad:#eb6263;--grid:#2a2d31;--band1:#ffffff08;--band2:#338ced1c}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;line-height:1.2;margin:6px 0 6px;letter-spacing:-.01em}h2{font-size:19px;margin:34px 0 4px}h3{font-size:15px;margin:18px 0 6px}
+p{margin:6px 0}.muted{color:var(--text2)}.small{font-size:13px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.verdict{border-left:4px solid var(--s1);margin:14px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}.kpi b{display:block;font-size:26px;letter-spacing:-.01em}.kpi span{color:var(--text2);font-size:13px}
+.leg{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--text2);margin:6px 0}.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--text2);font-weight:600;font-size:12.5px;white-space:nowrap}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:14px;background:transparent;min-width:90px}.bar i{display:block;height:100%;border-radius:0 4px 4px 0;min-width:1px}.bar em{position:absolute;top:-1px;margin-left:5px;font-style:normal;font-size:12px;color:var(--text);white-space:nowrap}
+.bars2 .bar{height:12px;margin:2px 0}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);color:var(--text2)}.chip.ok{color:var(--good);border-color:var(--good)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}.ctrl label{display:flex;flex-direction:column;font-size:12px;color:var(--text2);gap:3px}
+select,input[type=search]{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13.5px;min-height:34px}
+button{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;min-height:34px}button.on{background:var(--s1);color:#fff;border-color:var(--s1)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+#vt{height:470px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface);position:relative}
+.vr{position:absolute;left:0;right:0;height:30px;display:grid;grid-template-columns:54px minmax(300px,1fr) 128px 150px 140px 78px 84px 70px;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid var(--line);font-size:12.5px;cursor:pointer}
+.vr:hover{background:var(--surface2)}.vh{position:sticky;top:0;z-index:2;background:var(--surface2);font-weight:600;color:var(--text2);height:34px}.vh span{cursor:pointer;white-space:nowrap}
+.vr .d{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vr .n{text-align:right;font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%}
+.detail{margin-top:10px;font-size:13.5px;min-height:20px}.detail .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}.detail .g div{background:var(--surface2);border-radius:8px;padding:8px}.detail .g b{display:block;font-size:15px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:0 14px}summary{cursor:pointer;padding:12px 0;font-weight:600}details[open] summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.warn{border-left:4px solid var(--s2)}
+.scroll{overflow-x:auto}.tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12.5px;max-width:360px;box-shadow:0 4px 18px #0003;z-index:9;display:none}
+ul{margin:6px 0 6px 18px;padding:0}li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="small muted" id="gen"></div>
+<h1>Every MNQ strategy we tried</h1>
+<p class="muted">120,000 day-trade strategies run on 11 years of real 1-minute data (2016 – Nov 2026), with a random-direction control, a hold-out period read once, and what is left standing. Research only; nothing here places an order.</p>
+
+<div class="card verdict"><b>Did we find anything?</b> Yes, one lead, not a proven edge.
+<span id="verdict"></span></div>
+
+<div class="kpis" id="kpis"></div>
+
+<h2>Did the search beat luck?</h2>
+<p class="muted">A strategy "passes the gate" if it is profitable with profit factor ≥ 1.15 in <b>both</b> 2016–2020 and 2021–2023 (pooled t ≥ 2.5). The control runs the same triggers, filters and stops with a coin-flip direction each day, so it shows how many strategies look good by chance. The holdout (2024 – Nov 2026) was only read for the strategies that passed.</p>
+<div class="leg"><span><i class="sw" style="background:var(--s1)"></i>real strategies</span><span><i class="sw" style="background:var(--s2)"></i>random-direction control</span></div>
+<div class="card scroll" id="funnel"></div>
+
+<h2>All 120,000 strategies</h2>
+<p class="muted">Every strategy that was tried. Filter, search and sort; click a row for the full numbers. R = profit as a multiple of the amount risked at the stop (costs included). The dots show each strategy's evidence in 2016–2023 (x) against what it did in the holdout (y).</p>
+<div class="ctrl" id="ctrl"></div>
+<div class="small muted" id="count"></div>
+<div id="vt" style="margin-top:8px"></div><div class="small muted" style="margin-top:4px">Click a column title to sort. Strategies with fewer than 20 trades in any period are listed last, so one-trade flukes do not float to the top. R = profit as a multiple of the risk at the stop, costs included. PF 9+ = almost no losing trades.</div>
+<div class="card" style="padding:10px;margin-top:12px"><canvas id="scatter" height="440"></canvas><div class="small muted">Each dot is one strategy that matches the filters. <span style="color:var(--s1)">Blue</span> = passed the gate on 2016–2023. Right of the dashed line = stronger in-sample; above the zero line = profitable in the holdout. Hover a blue dot for details. Most of the grey cloud is noise around zero; the blue strategies sit slightly above it.</div></div>
+<div class="detail card" id="detail">Click a row to see the full numbers.</div>
+
+<h2>Which time frames and entry times worked</h2>
+<p class="muted">For each choice: how many strategies were tried, what share passed the gate (blue) and what share of the random-direction control passed (orange). A bar well above its orange partner means that choice carries a real signal.</p>
+<div id="tf"></div>
+
+<h2>The dense grid around the winners</h2>
+<p class="muted">After the 120,000 random draws, a full grid around the pattern that kept passing: <b>long, follow the break of the opening range</b>. Each row averages every strategy in the grid that shares that choice. "All 3 profitable" = share profitable in train, validate and holdout.</p>
+<div id="dense"></div>
+
+<h2>The best candidate</h2>
+<p class="muted">The middle of the plateau, not the maximum: long when a 5-minute bar closes above the 45-minute opening-range high on a gap-up day, 0.25 ATR stop, no target, exit 15:55. Results are at 1 MNQ and net of costs. Variants B–E change one choice each.</p>
+<div class="tabs" id="ctabs"></div>
+<div class="card"><div id="cinfo"></div><div class="scroll"><canvas id="eq" height="300"></canvas></div><div class="small muted" id="eqnote"></div><div id="yearly" style="margin-top:8px"></div></div>
+<div class="grid2" style="margin-top:14px"><div class="card"><h3 style="margin-top:0">Volatility vs the risk of one stop</h3><div class="scroll" id="vol"></div></div><div class="card"><h3 style="margin-top:0">Average move by time of day</h3><div class="scroll" id="tod"></div></div></div>
+
+<h2>Everything else we tried</h2>
+<div class="card scroll" id="others"></div>
+
+<h2>Read this before trusting any of it</h2>
+<div class="card warn"><ul id="limits"></ul></div>
+<p class="small muted" style="margin-top:20px">Reproduce: <code>python backtest/run100k.py</code> (about 70 s), <code>backtest/dense100k.py</code>, <code>backtest/candidate100k.py</code>, <code>backtest/robust100k.py</code>, then <code>backtest/build_report.py</code>. Method and caveats: <code>docs/mnq-100k-search.md</code>.</p>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const B64 = "__B64__";
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sgn = (x, d = 3) => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(d);
+const money = (x) => (x < 0 ? "−$" : "$") + fmt(Math.abs(x));
+const clock = (m) => { const t = 570 + m; return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+const cls = (x) => (x > 0 ? "pos" : x < 0 ? "neg" : "");
+$("gen").textContent = "Built " + DATA.gen + " · data: Databento NQ 1-minute, 2016–2026 · holdout = 2024 to Nov 2026";
+
+(async function main() {
+  if (typeof DecompressionStream === "undefined") { document.body.insertAdjacentHTML("afterbegin", '<div class="card warn">This browser cannot unpack the data (needs DecompressionStream). Try a current Chrome, Edge, Safari or Firefox.</div>'); return; }
+  const bin = Uint8Array.from(atob(B64), (c) => c.charCodeAt(0));
+  const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  const N = DATA.N, c = {};
+  for (const m of DATA.meta) c[m.name] = m.type === "u8" ? new Uint8Array(buf, m.off, N) : m.type === "u16" ? new Uint16Array(buf, m.off, N) : new Int16Array(buf, m.off, N);
+  const FILT = DATA.filters;
+  const R = (name, i) => c[name][i] / 1000, PF = (name, i) => c[name][i] / 100, T = (name, i) => c[name][i] / 100;
+  const gate = (i) => (c.flags[i] & 1) === 1, ngate = (i) => (c.flags[i] & 2) === 2;
+
+  function describe(i) {
+    const k = c.kind[i], a1 = c.a1[i], W = c.W[i], TF = c.TF[i], t0 = c.t0[i], t1 = c.t1[i], dm = c.dmode[i], fade = c.fade[i] ? "FADE" : "follow";
+    const stop = c.skind[i] === 1 ? "range-opposite stop" : "stop " + (c.stop[i] / 100).toFixed(2) + " ATR";
+    const tgt = c.tgt[i] === 0 ? "no target" : (c.tgt[i] / 10).toFixed(1) + "R target", hold = c.hold[i] === 0 ? "exit 15:55" : "exit after " + c.hold[i] * 10 + "m";
+    const side = ["long", "short", "either side"][dm], fl = FILT[c.filt[i]];
+    if (k === 0) { const src = [W + "m opening range", "overnight high/low", "prior-day high/low"][a1]; return `${fade} break of the ${src} on ${TF}m bars until ${clock(t1)}, ${side} | filter ${fl} | ${stop} | ${tgt} | ${hold}`; }
+    if (k === 1) { const rule = ["always long", "always short", fade + " the move since the open", fade + " vs VWAP", fade + " the gap", `${fade} the last ${W}m`][a1]; return `enter ${clock(t0)}: ${rule} | filter ${fl} | ${stop} | ${tgt} | ${hold}`; }
+    return `${fade} a VWAP stretch of ${(c.kth[i] / 100).toFixed(2)} ATR on ${TF}m bars, ${clock(t0)}–${clock(t1)}, ${side} | filter ${fl} | ${stop} | ${tgt} | ${hold}`;
+  }
+  const FAM = ["level break", "fixed time", "VWAP stretch"];
+
+  /* ---------- KPIs + funnel ---------- */
+  const tally = (flag, mh, pfh, th) => { let n = 0, p = 0, pf = 0, t165 = 0, t2 = 0; for (let i = 0; i < N; i++) { if ((c.flags[i] & flag) !== flag) continue; n++; const m = c[mh][i] / 1000, f = c[pfh][i] / 100, t = c[th][i] / 100; if (m > 0) p++; if (m > 0 && f >= 1.15) pf++; if (t >= 1.65) t165++; if (t >= 2) t2++; } return { n, p, pf, t165, t2 }; };
+  const re = tally(1, "m_ho", "pf_ho", "t_ho"), ct = tally(2, "nm_ho", "npf_ho", "nt_ho");
+  const A = DATA.cands[0].splits;
+  $("kpis").innerHTML = [[fmt(N), "strategies tried"], [fmt(re.n) + " <small class='muted'>(" + (100 * re.n / N).toFixed(2) + "%)</small>", "passed the gate; the random control passed " + fmt(ct.n)], [(100 * re.p / re.n).toFixed(0) + "% vs " + (100 * ct.p / ct.n).toFixed(0) + "%", "of gate passers profitable in the holdout: real vs control"], ["PF " + A.holdout.pf.toFixed(2), "best candidate in the 2024–26 holdout, " + money(A.holdout.net) + " from " + A.holdout.n + " trades at 1 MNQ"]].map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  $("verdict").innerHTML = ` Long breaks of the opening range on <b>gap-up days, held to the close</b>, kept making money in the 2024–26 holdout (PF ${A.holdout.pf.toFixed(2)}, ${money(A.holdout.net)} from ${A.holdout.n} trades at 1 MNQ). But about a fifth of the strategies that looked good in-sample are expected to be luck, shorts and fades found nothing, the edge per trade is small, and volatility has doubled since early November so one stop now risks more than a 25K prop account can carry. Treat it as something to paper-trade, not something proven.`;
+  const row = (lab, a, b) => `<tr><td>${lab}</td><td style="width:42%"><div class="bars2" style="margin-right:44px"><div class="bar"><i style="width:${a}%;background:var(--s1)"></i><em style="left:${a}%">${a.toFixed(0)}%</em></div><div class="bar"><i style="width:${b}%;background:var(--s2)"></i><em style="left:${b}%">${b.toFixed(0)}%</em></div></div></td></tr>`;
+  $("funnel").innerHTML = `<table><thead><tr><th>Of the strategies that passed the gate on 2016–2023 (real ${fmt(re.n)}, control ${fmt(ct.n)})</th><th>share in the holdout (blue real, orange control)</th></tr></thead><tbody>` +
+    row("profitable in the holdout", 100 * re.p / re.n, 100 * ct.p / ct.n) + row("profit factor ≥ 1.15 in the holdout", 100 * re.pf / re.n, 100 * ct.pf / ct.n) + row("holdout t ≥ 1.65 (one-sided 5%)", 100 * re.t165 / re.n, 100 * ct.t165 / ct.n) + row("holdout t ≥ 2.0", 100 * re.t2 / re.n, 100 * ct.t2 / ct.n) +
+    `</tbody></table><p class="small muted">Of all ${fmt(N)} strategies, ${(100 * (() => { let k = 0; for (let i = 0; i < N; i++) if (c.m_ho[i] > 0) k++; return k / N; })()).toFixed(0)}% were profitable in the holdout without any gate, because 2024–26 favoured long positions. The gate adds about ${(100 * re.p / re.n - 43).toFixed(0)} points over that.</p><p class="small"><b>Read the bottom two rows honestly:</b> at the strict holdout significance levels the real strategies are <i>not</i> better than the control. The holdout is only about three years, so few individual strategies can reach significance on their own. The evidence is the aggregate (${(100 * re.p / re.n).toFixed(0)}% vs ${(100 * ct.p / ct.n).toFixed(0)}% profitable, ${(100 * re.pf / re.n).toFixed(0)}% vs ${(100 * ct.pf / ct.n).toFixed(0)}% with PF ≥ 1.15) plus the dense grid below, not any single strategy.</p>`;
+
+  /* ---------- explorer ---------- */
+  const F = { fam: "", res: "", ho: "", filt: "", tf: "", hold: "", side: "", fade: "", q: "" }, S = { key: "t_tv", dir: -1 };
+  const opts = (a) => a.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  const sel = (id, label, o) => `<label>${label}<select id="${id}">${opts(o)}</select></label>`;
+  $("ctrl").innerHTML = sel("fFam", "Type", [["", "all types"], [0, "level break"], [1, "fixed time"], [2, "VWAP stretch"]]) + sel("fRes", "Gate (2016–23)", [["", "all"], ["p", "passed"], ["f", "failed"]]) + sel("fHo", "Holdout", [["", "all"], ["w", "profitable"], ["l", "losing"]]) +
+    sel("fFilt", "Day filter", [["", "all"]].concat(FILT.map((f, i) => [i, f]))) + sel("fTf", "Bar time frame", [["", "all"], [1, "1 min"], [5, "5 min"], [15, "15 min"], [30, "30 min"]]) + sel("fHold", "Exit", [["", "all"], [30, "30 min"], [60, "60 min"], [120, "2 h"], [0, "15:55 close"]]) +
+    sel("fSide", "Side", [["", "all"], ["l", "long"], ["s", "short"], ["e", "either / by rule"]]) + sel("fFade", "Follow / fade", [["", "all"], [0, "follow"], [1, "fade"]]) + `<label>Search<input type="search" id="fQ" placeholder="e.g. 45m opening"></label><button id="fReset">Reset</button>`;
+  const sideOf = (i) => c.kind[i] === 1 ? (c.a1[i] === 0 ? "l" : c.a1[i] === 1 ? "s" : "e") : ["l", "s", "e"][c.dmode[i]];
+  let idx = new Int32Array(0);
+  function apply() {
+    const out = []; const q = F.q.toLowerCase();
+    for (let i = 0; i < N; i++) {
+      if (F.fam !== "" && c.kind[i] !== +F.fam) continue; if (F.res === "p" && !gate(i)) continue; if (F.res === "f" && gate(i)) continue;
+      if (F.ho === "w" && c.m_ho[i] <= 0) continue; if (F.ho === "l" && c.m_ho[i] > 0) continue; if (F.filt !== "" && c.filt[i] !== +F.filt) continue;
+      if (F.tf !== "" && (c.kind[i] === 1 || c.TF[i] !== +F.tf)) continue; if (F.hold !== "" && c.hold[i] * 10 !== +F.hold) continue;
+      if (F.side && sideOf(i) !== F.side) continue; if (F.fade !== "" && c.fade[i] !== +F.fade) continue; out.push(i);
+    }
+    let ids = Int32Array.from(out);
+    if (q) ids = ids.filter((i) => describe(i).toLowerCase().includes(q));
+    const key = c[S.key]; const weak = (i) => (c.n_tr[i] < 20 || c.n_va[i] < 20 || c.n_ho[i] < 20) ? 1 : 0; ids.sort((a, b) => (weak(a) - weak(b)) || (key[a] - key[b]) * S.dir || a - b); idx = ids;
+    $("count").textContent = fmt(idx.length) + " of " + fmt(N) + " strategies shown" + (idx.length ? " · " + fmt(idx.filter((i) => gate(i)).length) + " passed the gate" : "");
+    $("vt").scrollTop = 0; renderTable(); drawScatter();
+  }
+  const ctl = { fFam: "fam", fRes: "res", fHo: "ho", fFilt: "filt", fTf: "tf", fHold: "hold", fSide: "side", fFade: "fade" };
+  for (const id in ctl) $(id).onchange = (e) => { F[ctl[id]] = e.target.value; apply(); };
+  let qt; $("fQ").oninput = (e) => { clearTimeout(qt); qt = setTimeout(() => { F.q = e.target.value; apply(); }, 220); };
+  $("fReset").onclick = () => { for (const id in ctl) { $(id).value = ""; F[ctl[id]] = ""; } $("fQ").value = ""; F.q = ""; S.key = "t_tv"; S.dir = -1; apply(); };
+
+  const RH = 30, vt = $("vt"); const cols = [["#", null], ["Strategy", null], ["Train 16–20 R (n)", "m_tr"], ["Validate 21–23 R (n)", "m_va"], ["Holdout 24–26 R (n)", "m_ho"], ["PF holdout", "pf_ho"], ["t 2016–23", "t_tv"], ["Gate", "flags"]];
+  const sorter = (k) => k && "<span data-k='" + k + "'>" + (S.key === k ? (S.dir < 0 ? " ▼" : " ▲") : "") + "</span>";
+  vt.innerHTML = `<div class="vr vh" id="vh">${cols.map(([l, k], j) => `<span ${k ? `data-k="${k}" title="sort"` : ""} class="${j > 1 && j < 5 ? "n" : ""}">${l}${k ? "<b class='so' data-so='" + k + "'></b>" : ""}</span>`).join("")}</div><div id="vsp" style="position:relative"></div>`;
+  const sp = $("vsp");
+  $("vh").onclick = (e) => { const k = e.target.closest("[data-k]"); if (!k) return; const key = k.dataset.k; if (S.key === key) S.dir *= -1; else { S.key = key; S.dir = -1; } apply(); };
+  function renderTable() {
+    for (const el of document.querySelectorAll(".so")) el.textContent = el.dataset.so === S.key ? (S.dir < 0 ? " ▼" : " ▲") : "";
+    sp.style.height = idx.length * RH + "px";
+    const top = Math.max(0, Math.floor((vt.scrollTop - 34) / RH) - 4), n = Math.ceil(470 / RH) + 8, end = Math.min(idx.length, top + n); let h = "";
+    for (let r = top; r < end; r++) {
+      const i = idx[r], mm = (nm, nn) => { const v = c[nm][i] / 1000; return `<span class="${cls(v)}">${sgn(v)}</span> <span class="muted">(${c[nn][i]})</span>`; };
+      h += `<div class="vr" data-i="${i}" style="top:${r * RH}px"><span class="muted">${i + 1}</span><span class="d" title="${describe(i)}"><b>${FAM[c.kind[i]]}</b> · ${describe(i)}</span><span class="n">${mm("m_tr", "n_tr")}</span><span class="n">${mm("m_va", "n_va")}</span><span class="n">${mm("m_ho", "n_ho")}</span><span class="n">${PF("pf_ho", i) >= 9 ? "9+" : PF("pf_ho", i).toFixed(2)}</span><span class="n">${T("t_tv", i).toFixed(1)}</span><span>${gate(i) ? '<span class="chip ok">passed</span>' : '<span class="chip">no</span>'}</span></div>`;
+    }
+    sp.innerHTML = h;
+  }
+  vt.onscroll = renderTable; let selI = -1;
+  vt.onclick = (e) => { const r = e.target.closest(".vr[data-i]"); if (r) showDetail(+r.dataset.i); };
+  function showDetail(i) {
+    selI = i; const g = (lab, v) => `<div><span class="muted small">${lab}</span><b>${v}</b></div>`;
+    $("detail").innerHTML = `<b>#${i + 1} · ${FAM[c.kind[i]]}</b><br>${describe(i)}<div class="g">` +
+      g("Train 2016–20", `${sgn(R("m_tr", i))} R · PF ${PF("pf_tr", i).toFixed(2)} · ${c.n_tr[i]} trades`) + g("Validate 2021–23", `${sgn(R("m_va", i))} R · PF ${PF("pf_va", i).toFixed(2)} · ${c.n_va[i]} trades`) + g("Holdout 2024–26", `${sgn(R("m_ho", i))} R · PF ${PF("pf_ho", i).toFixed(2)} · ${c.n_ho[i]} trades`) +
+      g("t-stat 2016–23 / holdout", `${T("t_tv", i).toFixed(2)} / ${T("t_ho", i).toFixed(2)}`) + g("Gate", gate(i) ? "passed (chosen without the holdout)" : "failed") + g("Same strategy, random direction", `${ngate(i) ? "passed the gate" : "failed the gate"} · holdout ${sgn(c.nm_ho[i] / 1000)} R`) + `</div>`;
+  }
+
+  /* ---------- scatter ---------- */
+  const cv = $("scatter"), cx = cv.getContext("2d"); let pts = null;
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function drawScatter() {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = 440; cv.width = w * dpr; cv.height = h * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+    const L = 44, Rr = 10, Tt = 10, B = 34, X0 = -3, X1 = 6.5, Y0 = -0.5, Y1 = 0.5;
+    const px = (x) => L + (Math.min(Math.max(x, X0), X1) - X0) / (X1 - X0) * (w - L - Rr), py = (y) => Tt + (1 - (Math.min(Math.max(y, Y0), Y1) - Y0) / (Y1 - Y0)) * (h - Tt - B);
+    cx.font = "11px system-ui"; cx.fillStyle = css("--text2"); cx.strokeStyle = css("--grid"); cx.lineWidth = 1;
+    for (let y = -0.4; y <= 0.41; y += 0.2) { cx.beginPath(); cx.moveTo(L, py(y)); cx.lineTo(w - Rr, py(y)); cx.stroke(); cx.textAlign = "right"; cx.fillText((y > 0 ? "+" : y < 0 ? "−" : "") + Math.abs(y).toFixed(1), L - 5, py(y) + 4); }
+    for (let x = -2; x <= 6; x += 2) { cx.textAlign = "center"; cx.fillText(x, px(x), h - B + 15); }
+    cx.fillText("pooled t-stat on 2016–2023 (selection evidence)", L + (w - L - Rr) / 2, h - 6); cx.save(); cx.translate(11, Tt + (h - Tt - B) / 2); cx.rotate(-Math.PI / 2); cx.fillText("holdout mean R per trade", 0, 0); cx.restore();
+    cx.strokeStyle = css("--text2"); cx.beginPath(); cx.moveTo(L, py(0)); cx.lineTo(w - Rr, py(0)); cx.stroke(); cx.setLineDash([4, 4]); cx.beginPath(); cx.moveTo(px(2.5), Tt); cx.lineTo(px(2.5), h - B); cx.stroke(); cx.setLineDash([]);
+    const grey = css("--text2"), blue = css("--s1"); pts = []; const step = idx.length > 60000 ? 2 : 1;
+    cx.globalAlpha = 0.28; cx.fillStyle = grey; for (let r = 0; r < idx.length; r += step) { const i = idx[r]; if (gate(i)) continue; cx.fillRect(px(c.t_tv[i] / 100) - 1, py(c.m_ho[i] / 1000) - 1, 2, 2); }
+    cx.globalAlpha = 0.9; cx.fillStyle = blue; for (let r = 0; r < idx.length; r++) { const i = idx[r]; if (!gate(i)) continue; const x = px(c.t_tv[i] / 100), y = py(c.m_ho[i] / 1000); cx.fillRect(x - 2, y - 2, 4, 4); pts.push([x, y, i]); }
+    cx.globalAlpha = 1; pts.scat = { px, py, L, w, h };
+  }
+  cv.onmousemove = (e) => {
+    if (!pts) return; const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, bd = 120;
+    for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = p; } }
+    const tip = $("tip"); if (!best) { tip.style.display = "none"; return; } const i = best[2];
+    tip.innerHTML = `<b>${FAM[c.kind[i]]}</b> · ${describe(i)}<br>2016–23 t ${T("t_tv", i).toFixed(1)} · holdout ${sgn(R("m_ho", i))} R (${c.n_ho[i]} trades)`; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 380) + "px"; tip.style.top = e.clientY + 14 + "px";
+  };
+  cv.onmouseleave = () => ($("tip").style.display = "none"); cv.onclick = () => { };
+  addEventListener("resize", () => drawScatter());
+  apply();
+
+  /* ---------- time-frame tables ---------- */
+  function group(sub, keyOf, labelOf) {
+    const M = new Map();
+    for (let i = 0; i < N; i++) { if (!sub(i)) continue; const k = keyOf(i); let g = M.get(k); if (!g) { g = { k, n: 0, p: 0, q: 0, hp: 0, hm: 0 }; M.set(k, g); } g.n++; if (gate(i)) { g.p++; g.hm += c.m_ho[i] / 1000; if (c.m_ho[i] > 0) g.hp++; } if (ngate(i)) g.q++; }
+    return [...M.values()].sort((a, b) => a.k - b.k).map((g) => Object.assign(g, { label: labelOf(g.k) }));
+  }
+  function tfTable(title, note, rows) {
+    const mx = Math.max(0.5, ...rows.map((r) => Math.max(100 * r.p / r.n, 100 * r.q / r.n)));
+    const bar = (v, col) => `<div class="bar" style="margin-right:56px"><i style="width:${v / mx * 100}%;background:${col}"></i><em style="left:${v / mx * 100}%">${v.toFixed(2)}%</em></div>`;
+    return `<details ${rows.length && rows[0].open ? "open" : ""}><summary>${title}</summary><p class="small muted">${note}</p><div class="scroll"><table><thead><tr><th>Choice</th><th class="num">tried</th><th style="width:34%">passed the gate (blue) vs control (orange)</th><th class="num">passed</th><th class="num">holdout R of passers</th><th class="num">profitable in holdout</th></tr></thead><tbody>` +
+      rows.map((r) => `<tr><td>${r.label}</td><td class="num">${fmt(r.n)}</td><td class="bars2">${bar(100 * r.p / r.n, "var(--s1)")}${bar(100 * r.q / r.n, "var(--s2)")}</td><td class="num">${r.p}</td><td class="num ${cls(r.hm)}">${r.p ? sgn(r.hm / r.p) : "–"}</td><td class="num">${r.p ? (100 * r.hp / r.p).toFixed(0) + "%" : "–"}</td></tr>`).join("") + `</tbody></table></div></details>`;
+  }
+  const all = () => true, k0 = (i) => c.kind[i] === 0, orb = (i) => c.kind[i] === 0 && c.a1[i] === 0;
+  let h = "";
+  const r1 = group(all, (i) => c.kind[i], (k) => FAM[k]); r1[0].open = 1; h += tfTable("Type of trigger", "Level breaks and VWAP stretches pass far more often than fixed-time entries; fixed-time passers did no better than chance in the holdout.", r1);
+  const r2 = group(k0, (i) => c.TF[i], (k) => k + "-minute bars"); r2[0].open = 1; h += tfTable("Bar time frame (level breaks)", "The bar whose close has to clear the level. 5-minute closes held up best in the holdout; 30-minute bars passed most often in-sample but faded out of sample.", r2);
+  h += tfTable("Which level is broken", "The opening range carries nearly all of the signal; overnight and prior-day levels did not hold up.", group(k0, (i) => c.a1[i], (k) => ["opening range", "overnight high / low", "prior-day high / low"][k]));
+  h += tfTable("Opening-range length", "Longer ranges (45–90 minutes) pass more often than the first 5–15 minutes.", group(orb, (i) => c.W[i], (k) => k + " minutes"));
+  h += tfTable("Follow the break or fade it", "Fading a break never passed: it is a trend-following pattern only.", group(k0, (i) => c.fade[i], (k) => k ? "fade the break" : "follow the break"));
+  h += tfTable("Long or short", "Short-only configurations never passed on 2016–2023.", group(k0, (i) => c.dmode[i], (k) => ["long only", "short only", "either side"][k]));
+  h += tfTable("Last time an entry is allowed", "Allowing entries until 14:00 passed most often; the first hour alone was weakest.", group(k0, (i) => c.t1[i], (k) => "until " + clock(k)));
+  h += tfTable("Fixed-time entries: entry clock", "A buy-or-sell at a fixed clock time, with a direction rule. Nothing at any clock time beat the control after the holdout.", group((i) => c.kind[i] === 1, (i) => c.t0[i], (k) => clock(k)));
+  h += tfTable("How long the trade is held", "Holding to the 15:55 close accounts for three quarters of all passers; short fixed holds almost never pass.", group(all, (i) => c.hold[i], (k) => k ? "exit after " + k * 10 + " min" : "hold to 15:55"));
+  h += tfTable("Day filter", "The day-type filter does most of the work: gap-up and overnight-up days carry the passers. Fixed filters were set from 2016–2020 data only.", group(all, (i) => c.filt[i], (k) => FILT[k]));
+  $("tf").innerHTML = h;
+
+  /* ---------- dense grid ---------- */
+  const dn = DATA.dense, dRows = (arr, lab) => `<div class="scroll"><table><thead><tr><th>${lab}</th><th class="num">strategies</th><th class="num">train R</th><th class="num">validate R</th><th class="num">holdout R</th><th style="width:30%">profitable in all three periods</th></tr></thead><tbody>` + arr.map((r) => `<tr><td>${r.k}</td><td class="num">${fmt(r.n)}</td><td class="num ${cls(r.tr)}">${sgn(r.tr)}</td><td class="num ${cls(r.va)}">${sgn(r.va)}</td><td class="num ${cls(r.ho)}">${sgn(r.ho)}</td><td><div class="bar" style="margin-right:44px"><i style="width:${r.all3}%;background:var(--s1)"></i><em style="left:${r.all3}%">${r.all3.toFixed(0)}%</em></div></td></tr>`).join("") + `</tbody></table></div>`;
+  $("dense").innerHTML = `<div class="card"><b>Long opening-range breaks</b>: ${fmt(dn.long.all.n)} strategies, ${dn.long.all.all3}% profitable in all three periods (mean R ${sgn(dn.long.all.tr)} / ${sgn(dn.long.all.va)} / ${sgn(dn.long.all.ho)}). <b>Short</b> versions on down days: ${fmt(dn.short.all.n)} strategies, only ${dn.short.all.all3}% profitable in all three (mean R ${sgn(dn.short.all.tr)} / ${sgn(dn.short.all.va)} / ${sgn(dn.short.all.ho)}): losing in train, so the 2024–26 short profits are not trusted.</div>` +
+    [["Day filter", dn.long.filter, "filter"], ["Opening-range minutes", dn.long.W.map((r) => Object.assign(r, { k: r.k + " min" })), "range"], ["Bar time frame", dn.long.TF.map((r) => Object.assign(r, { k: r.k + " min" })), "bars"], ["Last entry", dn.long.t1.map((r) => Object.assign(r, { k: "until " + clock(r.k) })), "entries"], ["Stop (ATR)", dn.long.stop.map((r) => Object.assign(r, { k: r.k.toFixed(2) + " ATR" })), "stop"], ["Target", dn.long.target.map((r) => Object.assign(r, { k: r.k ? r.k + "R" : "none" })), "target"], ["Exit", dn.long.hold.map((r) => Object.assign(r, { k: r.k ? "after " + r.k + " min" : "15:55 close" })), "exit"]]
+      .map(([t, a, l]) => `<details><summary>${t} (long breaks)</summary>${dRows(a, l)}</details>`).join("") + `<details><summary>Short breaks by day filter</summary>${dRows(dn.short.filter, "filter")}</details>`;
+
+  /* ---------- candidates ---------- */
+  let cur = 0; $("ctabs").innerHTML = DATA.cands.map((x, j) => `<button data-j="${j}">${x.name.split("  ")[0]}</button>`).join("");
+  $("ctabs").onclick = (e) => { const b = e.target.closest("button"); if (b) { cur = +b.dataset.j; drawCand(); } };
+  function drawCand() {
+    for (const b of $("ctabs").children) b.classList.toggle("on", +b.dataset.j === cur);
+    const x = DATA.cands[cur], s = x.splits, r = (k) => s[k];
+    $("cinfo").innerHTML = `<b>${x.name}</b><div class="scroll"><table><thead><tr><th>1 MNQ, net of costs</th><th class="num">trades</th><th class="num">net</th><th class="num">avg / trade</th><th class="num">win</th><th class="num">PF</th><th class="num">t</th><th class="num">max drawdown</th><th class="num">worst trade</th></tr></thead><tbody>` +
+      [["Train 2016–20", "train"], ["Validate 2021–23", "validate"], ["Holdout 2024–26", "holdout"], ["All", "all"]].map(([l, k]) => `<tr><td>${l}</td><td class="num">${r(k).n}</td><td class="num ${cls(r(k).net)}">${money(r(k).net)}</td><td class="num">${money(r(k).avg)}</td><td class="num">${r(k).win.toFixed(0)}%</td><td class="num">${r(k).pf.toFixed(2)}</td><td class="num">${r(k).t.toFixed(1)}</td><td class="num">${money(r(k).dd)}</td><td class="num">${money(r(k).worst)}</td></tr>`).join("") + `</tbody></table></div>`;
+    // equity
+    const ec = $("eq"), g = ec.getContext("2d"), dpr = window.devicePixelRatio || 1, w = Math.max(560, ec.parentElement.clientWidth), h = 300; ec.style.width = w + "px"; ec.width = w * dpr; ec.height = h * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const cum = []; let a = 0; for (const v of x.usd) { a += v; cum.push(a); } const mx = Math.max(...cum, 1), mn = Math.min(0, ...cum), L = 52, Rr = 10, Tt = 12, B = 30, n = cum.length;
+    const px = (i) => L + i / (n - 1) * (w - L - Rr), py = (v) => Tt + (1 - (v - mn) / (mx - mn)) * (h - Tt - B);
+    const first = (d) => x.dates.findIndex((z) => z >= d); const i21 = first("2021-01-01"), i24 = first("2024-01-01");
+    g.fillStyle = css("--band2"); g.fillRect(px(i24), Tt, w - Rr - px(i24), h - Tt - B); g.fillStyle = css("--text2"); g.font = "11px system-ui";
+    g.textAlign = "left"; g.fillText("train 2016–20", L + 6, Tt + 12); g.fillText("validate 2021–23", px(i21) + 6, Tt + 12); g.fillText("holdout 2024–26 (read once)", px(i24) + 6, Tt + 12);
+    g.strokeStyle = css("--grid"); const stepv = Math.pow(10, Math.floor(Math.log10((mx - mn) / 4))) * ((mx - mn) / 4 / Math.pow(10, Math.floor(Math.log10((mx - mn) / 4))) > 5 ? 5 : (mx - mn) / 4 / Math.pow(10, Math.floor(Math.log10((mx - mn) / 4))) > 2 ? 2 : 1);
+    for (let v = Math.ceil(mn / stepv) * stepv; v <= mx; v += stepv) { g.beginPath(); g.moveTo(L, py(v)); g.lineTo(w - Rr, py(v)); g.stroke(); g.textAlign = "right"; g.fillText(money(v), L - 5, py(v) + 4); }
+    g.setLineDash([3, 3]); g.strokeStyle = css("--text2"); for (const ii of [i21, i24]) { g.beginPath(); g.moveTo(px(ii), Tt); g.lineTo(px(ii), h - B); g.stroke(); } g.setLineDash([]);
+    g.strokeStyle = css("--s1"); g.lineWidth = 2; g.lineJoin = "round"; g.beginPath(); cum.forEach((v, i) => (i ? g.lineTo(px(i), py(v)) : g.moveTo(px(i), py(v)))); g.stroke(); g.lineWidth = 1;
+    g.fillStyle = css("--text2"); g.textAlign = "center"; for (let y = 2016; y <= 2026; y += 2) { const ii = first(y + "-01-01"); if (ii >= 0) g.fillText(y, px(ii), h - B + 15); } g.fillText("cumulative P&L, one MNQ per trade (x = trades in date order)", L + (w - L - Rr) / 2, h - 4);
+    ec.onmousemove = (e) => { const bb = ec.getBoundingClientRect(), xx = e.clientX - bb.left, i = Math.max(0, Math.min(n - 1, Math.round((xx - L) / (w - L - Rr) * (n - 1)))), tip = $("tip"); tip.innerHTML = `${x.dates[i]} · trade ${i + 1}<br>this trade ${money(x.usd[i])} · cumulative ${money(cum[i])}`; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + "px"; tip.style.top = e.clientY + 14 + "px"; }; ec.onmouseleave = () => ($("tip").style.display = "none");
+    $("eqnote").textContent = "Daily-ATR stop, so a trade's dollar risk scales with volatility; the late years are dollar-heavy for that reason.";
+    // yearly
+    const my = Math.max(...x.yearly.map((q) => Math.abs(q.net)), 1);
+    $("yearly").innerHTML = `<div class="scroll"><table><thead><tr><th>Year</th><th class="num">trades</th><th class="num">net at 1 MNQ</th><th style="width:50%"></th></tr></thead><tbody>` + x.yearly.map((q) => `<tr><td>${q.y}${q.y === 2026 ? " (to Nov)" : ""}</td><td class="num">${q.n}</td><td class="num ${cls(q.net)}">${money(q.net)}</td><td><div class="bar"><i style="width:${Math.abs(q.net) / my * 100}%;background:${q.net >= 0 ? "var(--s1)" : "var(--s2)"}"></i></div></td></tr>`).join("") + `</tbody></table></div>`;
+  }
+  drawCand(); addEventListener("resize", drawCand);
+  $("vol").innerHTML = `<p class="small muted">Candidate A's stop is 0.25 × the 14-day ATR. A 25K prop account has a $1,000 trailing floor, so a stop that risks more than about $250 is too big.</p><table><thead><tr><th>Year</th><th class="num">median ATR (pts)</th><th class="num">one-contract stop risk</th><th class="num">trades within $250</th></tr></thead><tbody>` + DATA.vol.map((v) => `<tr><td>${v.y}</td><td class="num">${v.atr}</td><td class="num">${money(v.risk)}</td><td class="num">${v.in250}%</td></tr>`).join("") + `</tbody></table><p class="small"><b>Last 12 sessions' ATR:</b> ${DATA.atrLast.map((a) => a[0] + " " + a[1]).join(" · ")} → a stop of about <b>$${fmt(DATA.atrLast[DATA.atrLast.length - 1][1] * 0.5)}</b> per contract now.</p>`;
+  $("tod").innerHTML = `<p class="small muted">Mean move in each 30-minute block, in daily-ATR units (t-stat in brackets). Nothing is large: there is no clock time that is good to buy by itself; the edge comes from gap-up days plus a range break.</p><table><thead><tr><th>Block</th><th class="num">all days</th><th class="num">gap-up days</th></tr></thead><tbody>` + DATA.tod.map((x) => `<tr><td>${x.t}</td><td class="num ${cls(x.all[0])}">${sgn(x.all[0])} (${x.all[1].toFixed(1)})</td><td class="num ${cls(x.up[0])}">${sgn(x.up[0])} (${x.up[1].toFixed(1)})</td></tr>`).join("") + `</tbody></table>`;
+
+  /* ---------- everything else ---------- */
+  const OTH = [
+    ["This search", "120,000 random configs, 1-minute bars", "582 pass the gate vs 115 for the random control. Real but small edge.", "found a lead", "ok"],
+    ["Dense grid: long opening-range breaks", "14,160 configs", "48.5% profitable in train, validate and holdout; 90.6% on gap-up days. Always-long on the same days earned about zero, so the breakout is doing the work.", "positive", "ok"],
+    ["Dense grid: short breaks on down days", "11,328 configs", "Only 17.5% profitable in all three; losing in train (−0.011 R). 2024–26 short profits are not trusted.", "no edge", ""],
+    ["Fade the break / fade a VWAP stretch / fade the move", "37,742 + 10,608 + VWAP fades", "Zero passers out of tens of thousands.", "failed", ""],
+    ["Fixed-time entries (buy or sell at a clock time)", "25,000 configs", "65 passers; holdout 43% profitable = the base rate. Nothing at any clock time works on its own.", "failed", ""],
+    ["Always long at 10:00–12:30, held to the close", "25 baselines", "Mean R train +0.009, validate +0.004, holdout −0.006: flat.", "flat", ""],
+    ["Earlier 5-minute grid miner (7,200 configs per index)", "NQ and ES, split at 2022", "NQ: 10.5% profitable in both halves vs 0.8% random, but 0 survive the strict multiple-testing bar. ES: 1 robust, 0 survive. An earlier '~40×' claim came from look-ahead and a drifting gap threshold and was corrected.", "weak", ""],
+    ["Three setups mined from it", "11:00 ORB15 big-gap · 11:00 above-open in uptrend · 09:45 ORB15 uptrend", "Net $5,584 / $10,849 / $6,821 at 1 MNQ (PF 1.34 / 1.27 / 1.46); together $23,255 over 10 years, PF 1.33. Passes a Topstep 50K combine 92% of start dates (82% since 2022).", "small edge", "ok"],
+    ["Those three on MFFU 25K rules", "assumed eval and payout rules", "Eval pass 86% (all) / 67% (2022+), blow 12.5% / 29%. Only the big-gap setup pays a positive median per account since 2022 (+$869).", "mixed", ""],
+    ["Unfiltered opening-range breakout", "generic", "+$2.9k over 10 years, PF 1.07, max drawdown $5.6k: basically flat.", "flat", ""],
+    ["Deployed PropFarmCombo + ICT (your NinjaTrader strategy)", "from the handoff notes, not re-run here", "PF 1.27, +$46,445 over 10 years, max drawdown $4,481. On a 25K eval: 48% pass / 52% blow; 33% of accounts ever pay, median −$85, average +$540.", "profitable, risky evals", ""],
+    ["Idealized ICT MSS → FVG model", "from the handoff notes", "1,595 trades, PF 0.83, win 36.7%, 17% pass / 83% blow. Shelved.", "failed", ""],
+  ];
+  $("others").innerHTML = `<table><thead><tr><th>Strategy</th><th>What was run</th><th>Result</th><th>Verdict</th></tr></thead><tbody>` + OTH.map(([a, b, r, v, ok]) => `<tr><td><b>${a}</b></td><td class="muted">${b}</td><td>${r}</td><td><span class="chip ${ok}">${v}</span></td></tr>`).join("") + `</tbody></table>`;
+  $("limits").innerHTML = [
+    "<b>Selection.</b> 120,000 strategies were drawn and a plateau was found by looking. About a fifth of the strategies that pass the gate are expected to be chance. The holdout is not pristine: it was read for the gate passers once, and I also looked at its columns for the dense grids and the five variants. The parameters shown (45-minute range, 5-minute bars, 0.25 ATR) are middle values, but A is the best of five variants shown. Expect a smaller edge live.",
+    "<b>Long only, in a bull decade.</b> Shorts failed on 2016–2023. If the market turns, gap-up continuation could stop working.",
+    "<b>Small edge per trade</b> (about +0.05 R on all gap-up strategies in the holdout, about $30 a trade on candidate A) and 2025 was flat.",
+    "<b>Volatility is now the problem.</b> ATR was ~440 points over the last 60 sessions but 660–885 over the last 12. A 0.25 ATR stop is about $443 a contract at 885, which is 44% of a 25K account's $1,000 trailing floor.",
+    "<b>Prop-account results are fragile.</b> They use assumed MFFU rules (the real payout cap and consistency rule are not in the repo) and daily granularity, which understates intraday trailing drawdowns. Close variants of the same idea passed an assumed eval anywhere from 34% to 100%.",
+    "<b>Costs.</b> $1.24 round turn, one tick of slippage on market fills, stops fill a tick worse and win a same-bar tie. Backtests flatter live fills; paper trade first.",
+  ].map((x) => `<li>${x}</li>`).join("");
+})();
+</script>
+</body>
+</html>
