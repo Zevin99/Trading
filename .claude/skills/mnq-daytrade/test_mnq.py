@@ -35,8 +35,9 @@ class TickRounding(unittest.TestCase):
 
 class Sizing(unittest.TestCase):
     def test_contracts_by_max_loss(self):
-        # 45 pt stop * $2 = $90/contract; $200 cap -> floor(200/90) = 2
-        o = mnq.size_order(plan(25930, 25885, 26020), CFG, STATE)
+        # 45 pt stop * $2 = $90/contract; $200 cap -> floor(200/90) = 2.
+        # Uses a loose contract cap so this tests the max-loss rule, not the cap.
+        o = mnq.size_order(plan(25930, 25885, 26020), dict(CFG, max_contracts=5), STATE)
         self.assertEqual(o["contracts"], 2)
         self.assertEqual(o["risk_per_contract_usd"], 90.0)
         self.assertEqual(o["total_risk_usd"], 180.0)
@@ -50,10 +51,19 @@ class Sizing(unittest.TestCase):
         self.assertEqual(o["status"], "BLOCK")
 
     def test_max_contracts_cap(self):
-        # tiny 5 pt stop = $10/contract; cap would allow 20, max_contracts caps at 5
+        # tiny 5 pt stop = $10/contract, so the max-loss rule would allow 20:
+        # whatever max_contracts is set to, it is what decides the size.
         o = mnq.size_order(plan(25930, 25925, 25940), CFG, STATE)
-        self.assertEqual(o["contracts"], 5)
+        self.assertEqual(o["contracts"], CFG["max_contracts"])
         self.assertIn("max contracts", o["decided_by"])
+
+    def test_config_is_one_micro(self):
+        # Standing decision (Dec 2026): trade exactly 1 MNQ. A mini is 10 micros,
+        # and one mini's stop is several times a 25K account's whole drawdown.
+        self.assertEqual(CFG["max_contracts"], 1)
+        self.assertEqual(CFG["symbol"], "MNQ=F")
+        o = mnq.size_order(plan(25930, 25925, 25940), CFG, STATE)
+        self.assertEqual(o["contracts"], 1)
 
     def test_trailing_floor_caps(self):
         # only $90 of floor room left: 90/90 = 1 contract

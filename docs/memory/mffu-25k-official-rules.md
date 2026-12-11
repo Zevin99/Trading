@@ -14,3 +14,11 @@ Read from help.myfundedfutures.com on 2026-12-11 (host had to be allowed in the 
 - **Builder 25K**: EOD trailing both stages, no eval consistency, 1 min day, $600 soft daily pause, news allowed, payout min $250, **$1,000 cap per payout, 5 payouts max, 50% consistency per cycle**, 80/20.
 - Not on the pages: the evaluation price (script assumes $109) and whether a payout may dip below the buffer (modelled: it may not).
 - Candidate A (gap-up opening-range long) at 1 MNQ: average payout per Rapid account ~$104 in year 1, ~$1,134 over 2 years, ~$2,737 over 3 (all starts); 2024+ holdout path $574 over 2 years with 30% of funded accounts blown. Use `backtest/prop_mffu25.py`; do not trust earlier assumed-rule sims.
+
+## Position size decision (Dec 2026): 1 MNQ, fixed
+
+Micros, not minis, and exactly one of them.
+
+- **Why not minis.** 1 NQ mini = 10 MNQ micros = $20/point. Candidate A's stop is 0.25 x ATR; at the Nov/Dec 2026 ATR of ~885 points that is 221 points = **$4,425 on a single mini**, against a $1,000 trailing drawdown. Even at the calmest stops of the last decade (~50 points) one mini risked ~$1,000, the entire floor. Minis are untradeable on a 25K account; the ~$8.40 per round turn they save on commission is irrelevant.
+- **Why not a risk budget that scales up.** A $150-$200 per-trade budget tested better on 2016-2023 (3-year median payout $3,189-$4,233 vs $2,935 fixed) but it is a quiet-market effect: 100% of 2016-19 trades had stops under $150 and **0% of 2026 trades do**, so it changes nothing on the 2024+ holdout and nothing today. Budgets of $250+ blow 46-73% of funded accounts.
+- **Setting:** `.claude/skills/mnq-daytrade/mnq.config.json` -> `max_contracts: 1`, pinned by `test_config_is_one_micro` in `test_mnq.py`.
