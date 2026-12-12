@@ -18,6 +18,8 @@ const MAX_TOKENS = 600;
 const EFFORT = "medium";
 
 const REQUEST_TIMEOUT_MS = 45000;
+const BRIDGE_TIMEOUT_MS = 130000;  // the Python bridge waits for the Claude Code command, which is slower than the API
+const DEFAULT_BRIDGE = "http://127.0.0.1:8765";
 const MIN_GAP_MS = 3000;          // minimum time between two scans of the same tab
 const MAX_IMAGE_EDGE = 1920;      // longest side sent to Claude; percentages survive uniform scaling
 const MAX_B64_CHARS = 4500000;    // stay under the 5 MB image limit of the API
@@ -173,8 +175,8 @@ function normalizeResult(raw) {
     ticker: cleanText(raw.ticker, 24) || "unknown",
     timeframe: cleanText(raw.timeframe, 12) || "unknown",
     pattern: cleanText(raw.pattern, 80) || (state === "alert" ? "Level interaction" : "No setup"),
-    x_pct: hasXY ? clamp(x, 0, 100) : 50,
-    y_pct: hasXY ? clamp(y, 0, 100) : 50,
+    x_pct: hasXY ? Math.round(clamp(x, 0, 100) * 100) / 100 : 50,
+    y_pct: hasXY ? Math.round(clamp(y, 0, 100) * 100) / 100 : 50,
     confidence,
     reason: limitWords(raw.reason, MAX_REASON_WORDS)
   };
@@ -309,6 +311,53 @@ async function askClaude(apiKey, base64Jpeg, signal) {
   return normalizeResult(extractJson(reply));
 }
 
+/* ------------------------------------------------------------------ Python bridge (no API key) */
+
+/* The bridge is the helper program chart_bridge.py running on this computer. Only loopback addresses are allowed, so a
+   screenshot of your screen can never be sent to some other server by a mistyped or tampered setting. */
+function bridgeBase(rawUrl) {
+  let u;
+  try {
+    u = new URL(String(rawUrl || DEFAULT_BRIDGE).trim());
+  } catch (err) {
+    throw new ScanError("bridge_url", "The Python bridge address is not a valid URL.");
+  }
+  if (u.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)) {
+    throw new ScanError("bridge_url", "The Python bridge must run on this computer (http://127.0.0.1:PORT).");
+  }
+  return u.origin;
+}
+
+async function askBridge(rawUrl, token, pngBase64, signal) {
+  const base = bridgeBase(rawUrl);
+  const bytes = Uint8Array.from(atob(pngBase64), (c) => c.charCodeAt(0));
+  let response;
+  try {
+    response = await fetch(base + "/analyze", {
+      method: "POST",
+      headers: { "content-type": "image/png", "x-bridge-token": token },
+      body: bytes,
+      signal
+    });
+  } catch (err) {
+    if (err && err.name === "AbortError") throw new ScanError("timeout", "The Python bridge did not answer within " + BRIDGE_TIMEOUT_MS / 1000 + " s.");
+    throw new ScanError("bridge_down", "Cannot reach the Python bridge at " + base + ". Start it with: python chart_bridge.py --serve");
+  }
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (err) {
+    data = null;
+  }
+  if (response.status === 401) throw new ScanError("auth", "The bridge rejected the token. Paste the token the bridge printed into the popup.");
+  if (response.status === 409) throw new ScanError("busy", "The bridge is still reading the previous screenshot.");
+  if (response.status === 429) throw new ScanError("throttled", (data && data.error) || "The bridge says that was too soon after the last reading.");
+  if (!response.ok || !data || !data.ok || !data.result) {
+    throw new ScanError("bridge", (data && data.error) || "The Python bridge returned an error (HTTP " + response.status + ").");
+  }
+  return normalizeResult(data.result);
+}
+
 /* ------------------------------------------------------------------ history */
 
 let historyQueue = Promise.resolve();
@@ -352,10 +401,19 @@ async function captureTab(tab, format) {
   }
 }
 
-async function runScan(tab, send, controller) {
+async function runScan(tab, send, controller, cfg) {
+  if (cfg.bridgeOn) {
+    const stored = await chrome.storage.local.get("bridgeToken");
+    const token = String(stored.bridgeToken || "").trim();
+    if (!token) throw new ScanError("auth", "Paste the bridge token into the extension popup (Python bridge section) first.");
+    bridgeBase(cfg.bridgeUrl); // refuse a non-local address before anything is captured
+    const png = await runCapture(tab, send);
+    return askBridge(cfg.bridgeUrl, token, png, controller.signal);
+  }
+
   const stored = await chrome.storage.local.get("apiKey");
   const apiKey = String(stored.apiKey || "").trim();
-  if (!apiKey) throw new ScanError("no_key", "No API key saved. Add one in the extension popup, or switch on Manual mode there.");
+  if (!apiKey) throw new ScanError("no_key", "No API key saved. Add one in the extension popup, or use Manual mode or the Python bridge there.");
 
   const dataUrl = await captureTab(tab, "jpeg");
   send({ type: "captured" });
@@ -429,13 +487,15 @@ chrome.runtime.onConnect.addListener((port) => {
 
     busy.set(tab.id, controller);
     owns = true;
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let timer = null;
     try {
+      const cfg = await chrome.storage.sync.get({ bridgeOn: false, bridgeUrl: DEFAULT_BRIDGE });
+      timer = setTimeout(() => controller.abort(), cfg.bridgeOn && !manual ? BRIDGE_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
       if (manual) {
         const png = await runCapture(tab, send);
         send({ type: "png", png });
       } else {
-        const result = await runScan(tab, send, controller);
+        const result = await runScan(tab, send, controller, cfg);
         const ts = Date.now();
         await pushHistory({ ts, state: result.state, ticker: result.ticker, timeframe: result.timeframe, pattern: result.pattern, confidence: result.confidence, reason: result.reason });
         send({ type: "result", result, ts });
@@ -449,7 +509,7 @@ chrome.runtime.onConnect.addListener((port) => {
       }
       send({ type: "error", code, error: text });
     } finally {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       busy.delete(tab.id);
       lastFinished.set(tab.id, Date.now());
       owns = false;

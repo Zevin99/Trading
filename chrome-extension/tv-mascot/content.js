@@ -12,7 +12,7 @@
   const TIP_GAP = 10;                 // space between the fingertip and the target
   const EDGE = 8;                     // keep bubbles this far from the viewport edge
   const STALE_MS = 90 * 1000;         // an alert older than this no longer matches the chart
-  const SCAN_TIMEOUT_MS = 55 * 1000;
+  const SCAN_TIMEOUT_MS = 150 * 1000;   // the background always answers sooner (45 s API, 130 s Python bridge)
   const NOTE_MS = 9000;               // how long a "watching" / "no setup" bubble stays up
   const DEFAULT_AUTO_SEC = 30;
 

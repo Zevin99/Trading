@@ -24,6 +24,32 @@ The extension cannot use a Claude.ai subscription directly (only an API key can 
 
 No key is stored and no API request is made in this mode.
 
+## Automatic, no API key: the Python bridge
+
+`bridge/chart_bridge.py` is a small helper that runs on your own computer (Python 3.8+, standard library only, nothing to pip install).
+The extension sends it each screenshot, it asks Claude through the **Claude Code command line** (`claude -p`, which signs in with your Claude
+subscription), and sends the reading back. Scan Now and Auto-Scan then work by themselves, with no copying and pasting.
+
+```bash
+npm install -g @anthropic-ai/claude-code     # once; then run `claude` once and sign in
+python chart_bridge.py --serve               # leave this window open; it prints a token
+```
+
+Popup -> **Python bridge**: paste the token, tick **Use the Python bridge**, press **Save**, then **Test connection**.
+
+| | |
+|---|---|
+| Speed | about 5 s a reading in testing |
+| Cost | each reading is one Claude call against your plan's usage; keep auto-scan at 60 s or slower |
+| `python chart_bridge.py --image chart.png` | read one saved screenshot and print the JSON, no extension involved |
+| `--backend api` | use an Anthropic API key instead (set `ANTHROPIC_API_KEY`) |
+| `--model`, `--effort`, `--timeout`, `--min-gap`, `--log file.jsonl` | optional |
+
+Safety: the server listens on 127.0.0.1 only and refuses anything else; every request needs the secret token, so a web page cannot make
+it spend your Claude usage; it rejects foreign Host headers, sends no CORS headers, caps uploads at 15 MB and reads one screenshot at a time.
+The extension in turn refuses any bridge address that is not on this computer. Order of precedence if several are switched on: Manual mode,
+then the Python bridge, then the API key.
+
 ## Why `<all_urls>`
 
 `chrome.tabs.captureVisibleTab` only works with the `<all_urls>` permission, or with `activeTab`, which Chrome grants on a toolbar click or a
@@ -42,6 +68,8 @@ so Claude sees the bare chart.
 ```bash
 node chrome-extension/test/e2e.cjs      # real Chromium + the extension + a mock chart + a local stand-in for api.anthropic.com
 node chrome-extension/test/manual.cjs   # manual mode: clipboard PNG, download fallback, pasted JSON, no API calls
+node chrome-extension/test/bridge.cjs   # the Python bridge end to end (extension -> chart_bridge.py -> stand-in claude -> mascot)
+python3 chrome-extension/bridge/test_bridge.py   # the bridge on its own: parsing, security, every failure path
 node chrome-extension/test/image.cjs    # the screenshot downscaler (retina / 4K captures)
 ```
 

@@ -99,6 +99,7 @@
     .h-reason { margin-top: 3px; color: var(--fg); overflow-wrap: anywhere; }
     .h-meta { margin-top: 2px; color: var(--dim); font-size: 10px; }
     .empty { color: var(--dim); }
+    code { font: 11px var(--font); color: var(--cyan); }
     kbd { padding: 1px 5px; border: 2px solid var(--line); background: var(--bg); font: 11px var(--font); }
     .foot { color: var(--dim); font-size: 10px; margin: 0; }
   </style>
@@ -142,6 +143,20 @@
       <button id="apply" type="button">Show on chart</button>
     </div>
     <div id="manualNote" class="note">Works with your Claude subscription. Nothing is sent anywhere by the extension.</div>
+  </section>
+
+  <section>
+    <h2>Python bridge (no API key, automatic)</h2>
+    <label class="check"><input id="bridgeOn" type="checkbox"> Use the Python bridge (your Claude plan, via Claude Code)</label>
+    <label for="bridgeUrl">Bridge address (this computer only)</label>
+    <div class="row"><input id="bridgeUrl" type="text" spellcheck="false" placeholder="http://127.0.0.1:8765"></div>
+    <label for="bridgeToken" style="margin-top:8px">Token (the bridge prints it when it starts)</label>
+    <div class="row"><input id="bridgeToken" type="password" autocomplete="off" spellcheck="false" placeholder="paste the token here"></div>
+    <div class="row">
+      <button id="bridgeSave" type="button">Save</button>
+      <button id="bridgeTest" class="ghost" type="button">Test connection</button>
+    </div>
+    <div id="bridgeNote" class="note">Run <code>python chart_bridge.py --serve</code> first. Scan Now and Auto-Scan then work by themselves. Each reading uses your Claude plan, so keep auto-scan at 60 s or slower.</div>
   </section>
 
   <section>

@@ -17,6 +17,13 @@ const copyPromptBtn = document.getElementById("copyPrompt");
 const replyBox = document.getElementById("reply");
 const applyBtn = document.getElementById("apply");
 const manualNote = document.getElementById("manualNote");
+const bridgeOn = document.getElementById("bridgeOn");
+const bridgeUrl = document.getElementById("bridgeUrl");
+const bridgeToken = document.getElementById("bridgeToken");
+const bridgeSave = document.getElementById("bridgeSave");
+const bridgeTest = document.getElementById("bridgeTest");
+const bridgeNote = document.getElementById("bridgeNote");
+const DEFAULT_BRIDGE = "http://127.0.0.1:8765";
 
 const TV_URL = /^https:\/\/([a-z0-9-]+\.)*tradingview\.com\//i;
 let manualMode = false;
@@ -53,7 +60,7 @@ function setNote(node, text, kind) {
 async function renderKey() {
   const { apiKey } = await chrome.storage.local.get("apiKey");
   if (apiKey) setNote(keyNote, "Key saved: " + maskKey(apiKey), "ok");
-  else setNote(keyNote, "No key saved. Add one, or turn on Manual mode below to use a Claude chat instead.", "bad");
+  else setNote(keyNote, "No key saved. Add one, or use the Python bridge or Manual mode below instead.", "bad");
   clearBtn.disabled = !apiKey;
 }
 
@@ -244,6 +251,69 @@ async function loadMode() {
   renderMode();
 }
 
+/* ------------------------------------------------------------------ Python bridge */
+
+function bridgeBase() {
+  let u;
+  try {
+    u = new URL((bridgeUrl.value || DEFAULT_BRIDGE).trim());
+  } catch (err) {
+    return null;
+  }
+  return u.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname) ? u.origin : null;
+}
+
+async function loadBridge() {
+  const sync = await chrome.storage.sync.get({ bridgeOn: false, bridgeUrl: DEFAULT_BRIDGE });
+  const local = await chrome.storage.local.get("bridgeToken");
+  bridgeOn.checked = !!sync.bridgeOn;
+  bridgeUrl.value = sync.bridgeUrl || DEFAULT_BRIDGE;
+  bridgeToken.value = "";
+  bridgeToken.placeholder = local.bridgeToken ? "token saved (" + String(local.bridgeToken).slice(0, 4) + "...)  paste a new one to replace it" : "paste the token here";
+}
+
+bridgeSave.addEventListener("click", async () => {
+  const base = bridgeBase();
+  if (!base) {
+    setNote(bridgeNote, "The bridge address must be on this computer, like http://127.0.0.1:8765.", "bad");
+    return;
+  }
+  const token = bridgeToken.value.trim();
+  await chrome.storage.sync.set({ bridgeOn: bridgeOn.checked, bridgeUrl: base });
+  if (token) await chrome.storage.local.set({ bridgeToken: token });
+  bridgeToken.value = "";
+  await loadBridge();
+  const saved = (await chrome.storage.local.get("bridgeToken")).bridgeToken;
+  if (bridgeOn.checked && !saved) setNote(bridgeNote, "Saved, but there is no token yet. Paste the token the bridge printed and press Save again.", "bad");
+  else setNote(bridgeNote, bridgeOn.checked ? "Saved. Scan Now will use the bridge. Press Test connection to check it." : "Saved. The bridge is switched off.", "ok");
+});
+
+bridgeTest.addEventListener("click", async () => {
+  const base = bridgeBase();
+  if (!base) {
+    setNote(bridgeNote, "The bridge address must be on this computer, like http://127.0.0.1:8765.", "bad");
+    return;
+  }
+  setNote(bridgeNote, "Testing...", "");
+  let health;
+  try {
+    health = await (await fetch(base + "/health", { cache: "no-store" })).json();
+  } catch (err) {
+    setNote(bridgeNote, "Cannot reach " + base + ". Start it with: python chart_bridge.py --serve", "bad");
+    return;
+  }
+  const token = ((await chrome.storage.local.get("bridgeToken")).bridgeToken || "").trim();
+  let pong = null;
+  try {
+    pong = await fetch(base + "/ping", { headers: { "x-bridge-token": token }, cache: "no-store" });
+  } catch (err) {
+    pong = null;
+  }
+  if (!pong || pong.status === 401) setNote(bridgeNote, "The bridge is running, but the token is missing or wrong. Paste the token it printed and press Save.", "bad");
+  else if (!health.backend_ready) setNote(bridgeNote, "The bridge is running, but its Claude backend is not ready" + (health.backend === "cli" ? ": Claude Code was not found. Install it and run `claude` once." : ": set ANTHROPIC_API_KEY."), "bad");
+  else setNote(bridgeNote, "Bridge OK (backend: " + health.backend + ", " + health.readings + " readings so far). Press Scan Now on the chart.", "ok");
+});
+
 /* ------------------------------------------------------------------ history */
 
 function formatTime(ts) {
@@ -304,6 +374,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 renderKey();
 loadMode();
+loadBridge();
 renderAuto();
 renderShortcut();
 renderHistory();
