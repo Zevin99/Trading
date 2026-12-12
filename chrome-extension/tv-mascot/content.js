@@ -21,7 +21,8 @@
     scanning: "Scanning...",
     alert: "Alert",
     invalid: "No setup",
-    error: "Error"
+    error: "Error",
+    copied: "Copied"
   };
 
   /* ---------------------------------------------------------------- tiny DOM helpers */
@@ -152,11 +153,13 @@
   const autoLabel = el("span", { class: "tvm-sw-label", text: "Auto-Scan" });
   const hideBtn = el("button", { class: "tvm-btn tvm-mini", type: "button", "data-act": "hide", title: "Hide the mascot", "aria-label": "Hide the mascot", text: "Hide" });
 
+  const autoSwitch = el("label", { class: "tvm-switch", title: "Scan the chart automatically" }, [autoInput, el("span", { class: "tvm-slider" }), autoLabel]);
+
   const pill = el("div", { id: "tvm-pill", role: "toolbar", "aria-label": "Chart mascot controls", "data-st": "watching" }, [
     el("span", { class: "tvm-grip", title: "Drag to move" }),
     el("span", { class: "tvm-status" }, [statusDot, statusText]),
     scanBtn,
-    el("label", { class: "tvm-switch", title: "Scan the chart automatically" }, [autoInput, el("span", { class: "tvm-slider" }), autoLabel]),
+    autoSwitch,
     hideBtn
   ]);
 
@@ -165,7 +168,7 @@
 
   /* ---------------------------------------------------------------- state */
 
-  const settings = { autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null };
+  const settings = { autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null, manualMode: false };
   const view = { kind: "watching", mode: "dock", side: "left", x: 0, y: 0 };
   let scanning = false;
   let mascotHidden = false;
@@ -384,9 +387,59 @@
     else goWatchingWithNote(result, ts);
   }
 
+  /* ---------------------------------------------------------------- manual mode (no API key) */
+
+  /* Put the screenshot on the clipboard as a PNG; if Chrome refuses (for example after the keyboard shortcut,
+     which is not a click on the page), save it to Downloads instead. */
+  async function copyPng(base64) {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const blob = new Blob([bytes], { type: "image/png" });
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      return "clipboard";
+    } catch (err) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "tradingview-chart-" + Date.now() + ".png";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      return "download";
+    }
+  }
+
+  function goCopied(how) {
+    clearTimeout(staleTimer);
+    view.kind = "watching";
+    view.mode = "dock";
+    view.side = "left";
+    setSpritePose("watching");
+    const copied = how === "clipboard";
+    setStatus("copied", copied ? "Chart copied to the clipboard." : "Chart saved to Downloads.");
+    applyView();
+    showBubble({
+      title: copied ? "Chart copied" : "Chart saved",
+      reason: copied
+        ? "Paste it into your Claude chat with Ctrl+V (Cmd+V on a Mac), then paste Claude's JSON reply into this extension's popup."
+        : "Chrome would not allow clipboard access, so the chart was saved to your Downloads folder. Drag that file into your Claude chat.",
+      fadeMs: 16000
+    });
+  }
+
+  function renderMode() {
+    scanBtn.textContent = settings.manualMode ? "Copy Chart" : "Scan Now";
+    const label = settings.manualMode ? "Copy a screenshot of the chart for Claude" : "Scan the chart now";
+    scanBtn.setAttribute("aria-label", label);
+    scanBtn.title = label;
+    autoSwitch.style.display = settings.manualMode ? "none" : "";
+  }
+
   /* ---------------------------------------------------------------- scanning */
 
-  function requestScan(source, onCaptured) {
+  function requestScan(source, onCaptured, kind) {
     return new Promise((resolve, reject) => {
       let port;
       try {
@@ -397,13 +450,13 @@
       }
       const timer = setTimeout(() => {
         try { port.disconnect(); } catch (err) { /* already closed */ }
-        reject(Object.assign(new Error("Timed out waiting for Claude."), { code: "timeout" }));
+        reject(Object.assign(new Error(kind === "capture" ? "Timed out taking the screenshot." : "Timed out waiting for Claude."), { code: "timeout" }));
       }, SCAN_TIMEOUT_MS);
 
       port.onMessage.addListener((message) => {
         if (message.type === "captured") {
           onCaptured();
-        } else if (message.type === "result") {
+        } else if (message.type === "result" || message.type === "png") {
           clearTimeout(timer);
           resolve(message);
           try { port.disconnect(); } catch (err) { /* already closed */ }
@@ -417,7 +470,7 @@
         clearTimeout(timer);
         reject(Object.assign(new Error("Lost the connection to the extension. Refresh this tab."), { code: "disconnected" }));
       });
-      port.postMessage({ type: "scan", source: source });
+      port.postMessage({ type: kind === "capture" ? "capture" : "scan", source: source });
     });
   }
 
@@ -436,11 +489,16 @@
     await sleep(120);
 
     try {
+      const manual = settings.manualMode;
       const message = await requestScan(source, () => {
         root.classList.remove("tvm-capturing");
         goScanning();
-      });
+      }, manual ? "capture" : "scan");
       root.classList.remove("tvm-capturing");
+      if (manual) {
+        goCopied(await copyPng(message.png));
+        return { ok: true, state: "copied" };
+      }
       applyResult(message.result, message.ts);
       return { ok: true, state: message.result.state };
     } catch (err) {
@@ -463,7 +521,7 @@
 
   function scheduleAuto() {
     clearTimeout(autoTimer);
-    if (!settings.autoScanSec || !extensionAlive()) return;
+    if (!settings.autoScanSec || settings.manualMode || !extensionAlive()) return;
     const delay = Math.max(settings.autoScanSec * 1000, autoPausedUntil - Date.now());
     autoTimer = setTimeout(async () => {
       if (!document.hidden && !scanning && isChartPage() && !root.classList.contains("tvm-off")) {
@@ -557,11 +615,13 @@
 
   function loadSettings() {
     try {
-      chrome.storage.sync.get({ autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null }, (stored) => {
+      chrome.storage.sync.get({ autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null, manualMode: false }, (stored) => {
         if (chrome.runtime.lastError) return;
         settings.autoScanSec = Number(stored.autoScanSec) || 0;
         settings.lastAutoSec = Number(stored.lastAutoSec) || DEFAULT_AUTO_SEC;
         settings.pillPos = stored.pillPos;
+        settings.manualMode = !!stored.manualMode;
+        renderMode();
         renderAuto();
         placePillFromSaved();
         scheduleAuto();
@@ -578,9 +638,23 @@
       scheduleAuto();
     }
     if (changes.lastAutoSec && Number(changes.lastAutoSec.newValue)) settings.lastAutoSec = Number(changes.lastAutoSec.newValue);
+    if (changes.manualMode) {
+      settings.manualMode = !!changes.manualMode.newValue;
+      renderMode();
+      scheduleAuto();
+    }
   });
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.type === "apply-result") {
+      if (!isChartPage()) {
+        sendResponse({ ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." });
+      } else {
+        applyResult(message.result, message.ts || Date.now());
+        sendResponse({ ok: true });
+      }
+      return false;
+    }
     if (message && message.type === "scan-now") {
       if (scanning) {
         sendResponse({ ok: false, error: "A scan is already running." });
@@ -621,6 +695,7 @@
 
   /* ---------------------------------------------------------------- start */
 
+  renderMode();
   renderAuto();
   setSpritePose("watching");
   setStatus("watching");

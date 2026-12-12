@@ -328,11 +328,8 @@ function pushHistory(entry) {
 const busy = new Map();       // tabId -> AbortController of the scan in flight
 const lastFinished = new Map(); // tabId -> timestamp
 
-async function runScan(tab, send, controller) {
-  const stored = await chrome.storage.local.get("apiKey");
-  const apiKey = String(stored.apiKey || "").trim();
-  if (!apiKey) throw new ScanError("no_key", "Add your Anthropic API key in the extension popup first.");
-
+/* Guards + screenshot, shared by the API scan (JPEG, quality 80) and manual mode (lossless PNG). */
+async function captureTab(tab, format) {
   const fresh = await chrome.tabs.get(tab.id);
   /* captureVisibleTab needs the broad <all_urls> permission, so refuse everything that is not TradingView here. */
   let host = "";
@@ -347,18 +344,48 @@ async function runScan(tab, send, controller) {
   if (!fresh.active) {
     throw new ScanError("hidden", "This tab is not the visible tab, so Chrome cannot screenshot it.");
   }
-
-  let dataUrl;
+  const options = format === "png" ? { format: "png" } : { format: "jpeg", quality: 80 };
   try {
-    dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId != null ? tab.windowId : null, { format: "jpeg", quality: 80 });
+    return await chrome.tabs.captureVisibleTab(tab.windowId != null ? tab.windowId : null, options);
   } catch (err) {
     throw new ScanError("capture", "Chrome blocked the screenshot: " + cleanText(err && err.message, 140));
   }
+}
+
+async function runScan(tab, send, controller) {
+  const stored = await chrome.storage.local.get("apiKey");
+  const apiKey = String(stored.apiKey || "").trim();
+  if (!apiKey) throw new ScanError("no_key", "No API key saved. Add one in the extension popup, or switch on Manual mode there.");
+
+  const dataUrl = await captureTab(tab, "jpeg");
   send({ type: "captured" });
 
   const base64 = await prepareImage(dataUrl);
   const result = await askClaude(apiKey, base64, controller.signal);
   return result;
+}
+
+/* Manual mode: a lossless PNG for the clipboard, no key and no API call. */
+async function runCapture(tab, send) {
+  const dataUrl = await captureTab(tab, "png");
+  send({ type: "captured" });
+  const comma = dataUrl.indexOf(",");
+  const original = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+  try {
+    const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+    const longest = Math.max(bitmap.width, bitmap.height);
+    if (longest <= MAX_IMAGE_EDGE) {
+      bitmap.close();
+      return original;
+    }
+    const scale = MAX_IMAGE_EDGE / longest;
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return bufferToBase64(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+  } catch (err) {
+    return original;
+  }
 }
 
 chrome.runtime.onConnect.addListener((port) => {
@@ -384,7 +411,8 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 
   port.onMessage.addListener(async (message) => {
-    if (!message || message.type !== "scan") return;
+    if (!message || (message.type !== "scan" && message.type !== "capture")) return;
+    const manual = message.type === "capture";
     if (!tab || tab.id == null) {
       send({ type: "error", code: "no_tab", error: "This scan did not come from a browser tab." });
       return;
@@ -394,7 +422,7 @@ chrome.runtime.onConnect.addListener((port) => {
       return;
     }
     const wait = MIN_GAP_MS - (Date.now() - (lastFinished.get(tab.id) || 0));
-    if (wait > 0) {
+    if (wait > 0 && !manual) {
       send({ type: "error", code: "throttled", error: "Please wait " + Math.ceil(wait / 1000) + " s between scans." });
       return;
     }
@@ -403,15 +431,20 @@ chrome.runtime.onConnect.addListener((port) => {
     owns = true;
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
-      const result = await runScan(tab, send, controller);
-      const ts = Date.now();
-      await pushHistory({ ts, state: result.state, ticker: result.ticker, timeframe: result.timeframe, pattern: result.pattern, confidence: result.confidence, reason: result.reason });
-      send({ type: "result", result, ts });
+      if (manual) {
+        const png = await runCapture(tab, send);
+        send({ type: "png", png });
+      } else {
+        const result = await runScan(tab, send, controller);
+        const ts = Date.now();
+        await pushHistory({ ts, state: result.state, ticker: result.ticker, timeframe: result.timeframe, pattern: result.pattern, confidence: result.confidence, reason: result.reason });
+        send({ type: "result", result, ts });
+      }
     } catch (err) {
       const code = err instanceof ScanError ? err.code : "unexpected";
       const text = err instanceof ScanError ? err.message : "Unexpected error: " + cleanText(err && err.message, 160);
       if (!(err instanceof ScanError)) console.error("[tv-mascot]", err);
-      if (code !== "no_key") {
+      if (code !== "no_key" && !manual) {
         await pushHistory({ ts: Date.now(), state: "error", ticker: "", timeframe: "", pattern: "Scan failed", confidence: "", reason: text });
       }
       send({ type: "error", code, error: text });
@@ -422,6 +455,39 @@ chrome.runtime.onConnect.addListener((port) => {
       owns = false;
     }
   });
+});
+
+/* ------------------------------------------------------------------ manual mode: the prompt and Claude's pasted reply */
+
+const MANUAL_INTRO = [
+  "I will send you screenshots of my TradingView chart, one at a time. For every screenshot, follow the rules below",
+  "and reply with ONLY the JSON object they describe: no greeting, no explanation, no markdown fences.",
+  "",
+  SYSTEM_PROMPT,
+  "",
+  "Reply \"Ready\" to this message. After that, answer each screenshot I send with only the JSON object."
+].join("\n");
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message) return false;
+  if (message.type === "get-manual-prompt") {
+    sendResponse({ ok: true, text: MANUAL_INTRO });
+    return false;
+  }
+  if (message.type === "parse-reply") {
+    (async () => {
+      try {
+        const result = normalizeResult(extractJson(String(message.text || "")));
+        const ts = Date.now();
+        await pushHistory({ ts, state: result.state, ticker: result.ticker, timeframe: result.timeframe, pattern: result.pattern, confidence: result.confidence, reason: result.reason, source: "manual" });
+        sendResponse({ ok: true, result, ts });
+      } catch (err) {
+        sendResponse({ ok: false, error: err instanceof ScanError ? err.message : "Could not read that reply: " + cleanText(err && err.message, 120) });
+      }
+    })();
+    return true; // answer asynchronously
+  }
+  return false;
 });
 
 /* ------------------------------------------------------------------ keyboard shortcut */
@@ -450,11 +516,11 @@ chrome.runtime.onInstalled.addListener(async () => {
 
 /* The toolbar icon is drawn here from a 16x16 pixel grid, so the extension ships no image files. */
 const ICON_RECTS = [
-  [5, 3, 6, 1, "#e8923a"], [3, 4, 10, 1, "#e8923a"], [2, 5, 12, 6, "#e8923a"], [3, 11, 10, 1, "#e8923a"],
-  [0, 6, 2, 2, "#e8923a"], [14, 6, 2, 2, "#e8923a"],
-  [3, 10, 10, 1, "#c4722a"], [4, 11, 8, 1, "#c4722a"],
+  [5, 3, 6, 1, "#ff8a1f"], [3, 4, 10, 1, "#ff8a1f"], [2, 5, 12, 6, "#ff8a1f"], [3, 11, 10, 1, "#ff8a1f"],
+  [0, 6, 2, 2, "#ff8a1f"], [14, 6, 2, 2, "#ff8a1f"],
+  [3, 10, 10, 1, "#d96a0b"], [4, 11, 8, 1, "#d96a0b"],
   [5, 6, 2, 2, "#2b1708"], [9, 6, 2, 2, "#2b1708"],
-  [4, 12, 2, 3, "#c4722a"], [7, 12, 2, 2, "#c4722a"], [10, 12, 2, 3, "#c4722a"]
+  [4, 12, 2, 3, "#d96a0b"], [7, 12, 2, 2, "#d96a0b"], [10, 12, 2, 3, "#d96a0b"]
 ];
 
 function drawIcon(size) {

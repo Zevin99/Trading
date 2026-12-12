@@ -63,6 +63,24 @@
     button.ghost { background: var(--bg); color: var(--fg); border-color: var(--line); box-shadow: none; }
     button.big { flex: 1; padding: 9px 12px; font-size: 12px; background: var(--amber); }
 
+    textarea {
+      width: 100%;
+      min-height: 74px;
+      margin-top: 8px;
+      padding: 7px 8px;
+      font: 11px/1.4 var(--font);
+      color: var(--fg);
+      background: var(--bg);
+      border: 2px solid var(--line);
+      border-radius: 0;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid var(--amber); outline-offset: 1px; }
+    .check { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--fg); font-size: 12px; cursor: pointer; }
+    .check input { width: 14px; height: 14px; accent-color: var(--cyan); }
+    ol.steps { margin: 0 0 8px; padding-left: 18px; color: var(--dim); font-size: 11px; }
+    ol.steps li { margin: 2px 0; }
+    ol.steps b { color: var(--fg); }
     .note { margin-top: 7px; color: var(--dim); font-size: 11px; }
     .note.ok { color: var(--green); }
     .note.bad { color: var(--red); }
@@ -106,6 +124,24 @@
       <button id="clear" class="ghost" type="button">Remove</button>
     </div>
     <div id="keyNote" class="note">No key saved.</div>
+  </section>
+
+  <section>
+    <h2>No API key? Use manual mode</h2>
+    <label class="check"><input id="manual" type="checkbox"> Manual mode (Claude chat instead of the API)</label>
+    <ol class="steps">
+      <li>Press <b>Copy Chart</b> on the pill. The chart goes to your clipboard as an image.</li>
+      <li>In a Claude chat, send the instructions once (button below), then paste the chart image.</li>
+      <li>Copy Claude's JSON reply, paste it here, press <b>Show on chart</b>.</li>
+    </ol>
+    <div class="row">
+      <button id="copyPrompt" class="ghost" type="button">Copy instructions for Claude</button>
+    </div>
+    <textarea id="reply" spellcheck="false" placeholder="Paste Claude's JSON reply here"></textarea>
+    <div class="row">
+      <button id="apply" type="button">Show on chart</button>
+    </div>
+    <div id="manualNote" class="note">Works with your Claude subscription. Nothing is sent anywhere by the extension.</div>
   </section>
 
   <section>
