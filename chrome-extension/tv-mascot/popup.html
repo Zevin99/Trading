@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TradingView Pixel Mascot</title>
+  <style>
+    :root {
+      --bg: #131722;
+      --bg2: #1e222d;
+      --ink: #0b1020;
+      --fg: #d1d4dc;
+      --dim: #787b86;
+      --line: #363a45;
+      --green: #26a69a;
+      --red: #ef5350;
+      --cyan: #4dd0e1;
+      --amber: #ffb300;
+      --font: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--fg); }
+    body { width: 380px; padding: 14px; font: 12px/1.45 var(--font); }
+
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    header canvas { width: 40px; height: 40px; image-rendering: pixelated; flex: none; }
+    h1 { margin: 0; font-size: 14px; letter-spacing: 0.02em; }
+    header p { margin: 2px 0 0; color: var(--dim); font-size: 11px; }
+
+    section { margin-bottom: 14px; padding: 10px; background: var(--bg2); border: 2px solid var(--line); }
+    h2 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); }
+
+    label { display: block; margin-bottom: 4px; color: var(--dim); font-size: 11px; }
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row + .row { margin-top: 8px; }
+    input[type="password"], input[type="text"], select {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 8px;
+      font: 12px var(--font);
+      color: var(--fg);
+      background: var(--bg);
+      border: 2px solid var(--line);
+      border-radius: 0;
+    }
+    input:focus, select:focus, button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+
+    button {
+      padding: 7px 10px;
+      font: 800 11px var(--font);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      background: var(--cyan);
+      border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      border-radius: 0;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:active { transform: translate(2px, 2px); box-shadow: none; }
+    button:disabled { background: var(--line); color: var(--dim); cursor: default; transform: none; box-shadow: 2px 2px 0 var(--ink); filter: none; }
+    button.ghost { background: var(--bg); color: var(--fg); border-color: var(--line); box-shadow: none; }
+    button.big { flex: 1; padding: 9px 12px; font-size: 12px; background: var(--amber); }
+
+    .note { margin-top: 7px; color: var(--dim); font-size: 11px; }
+    .note.ok { color: var(--green); }
+    .note.bad { color: var(--red); }
+
+    #history { list-style: none; margin: 0; padding: 0; }
+    #history li { padding: 7px 0; border-top: 1px solid var(--line); }
+    #history li:first-child { border-top: 0; padding-top: 0; }
+    .h-top { display: flex; align-items: center; gap: 6px; }
+    .h-time { color: var(--dim); font-size: 10px; flex: none; }
+    .h-pattern { font-weight: 800; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .badge { flex: none; padding: 1px 5px; font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--ink); background: var(--dim); }
+    .badge.high { background: var(--green); }
+    .badge.medium { background: var(--amber); }
+    .badge.low { background: var(--red); }
+    .badge.err { background: var(--red); }
+    .h-reason { margin-top: 3px; color: var(--fg); overflow-wrap: anywhere; }
+    .h-meta { margin-top: 2px; color: var(--dim); font-size: 10px; }
+    .empty { color: var(--dim); }
+    kbd { padding: 1px 5px; border: 2px solid var(--line); background: var(--bg); font: 11px var(--font); }
+    .foot { color: var(--dim); font-size: 10px; margin: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <canvas id="logo" width="16" height="16" aria-hidden="true"></canvas>
+    <div>
+      <h1>TradingView Pixel Mascot</h1>
+      <p>Claude Vision reads your NQ / MNQ chart</p>
+    </div>
+  </header>
+
+  <section>
+    <h2>Anthropic API key</h2>
+    <label for="key">Stored only in this browser. Only the extension's background worker can read it.</label>
+    <div class="row">
+      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
+      <button id="toggle" class="ghost" type="button" aria-label="Show or hide the key you are typing">Show</button>
+    </div>
+    <div class="row">
+      <button id="save" type="button">Save key</button>
+      <button id="clear" class="ghost" type="button">Remove</button>
+    </div>
+    <div id="keyNote" class="note">No key saved.</div>
+  </section>
+
+  <section>
+    <h2>Scan</h2>
+    <div class="row">
+      <button id="scan" class="big" type="button">Scan Chart</button>
+    </div>
+    <div class="row">
+      <label for="auto" style="margin:0;flex:none">Auto-scan</label>
+      <select id="auto">
+        <option value="0">Off</option>
+        <option value="15">Every 15 s</option>
+        <option value="30">Every 30 s</option>
+        <option value="60">Every 60 s</option>
+      </select>
+    </div>
+    <div id="scanNote" class="note">Open a chart on tradingview.com, then press Scan Chart.</div>
+    <div class="note">Shortcut: <kbd id="shortcut">not set</kbd> <button id="shortcutBtn" class="ghost" type="button" style="padding:2px 6px">Change</button></div>
+    <div class="note">Each scan sends one screenshot of the visible tab to Anthropic and uses API credit.</div>
+  </section>
+
+  <section>
+    <h2>Last 5 scans</h2>
+    <ul id="history"></ul>
+    <div id="historyEmpty" class="empty">No scans yet.</div>
+  </section>
+
+  <p class="foot">Describes price action only. It is not trading advice.</p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

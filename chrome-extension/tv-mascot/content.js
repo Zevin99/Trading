@@ -1,0 +1,645 @@
+(() => {
+  "use strict";
+
+  if (window.__tvmMascotLoaded) return;
+  window.__tvmMascotLoaded = true;
+
+  /* ---------------------------------------------------------------- constants */
+
+  const PX = 3;                       // CSS pixels per sprite pixel
+  const SPRITE = 32 * PX;             // 96 px sprite box
+  const TIP_Y = 18.5 * PX;            // height of the pointing fingertip inside the sprite
+  const TIP_GAP = 10;                 // space between the fingertip and the target
+  const EDGE = 8;                     // keep bubbles this far from the viewport edge
+  const STALE_MS = 90 * 1000;         // an alert older than this no longer matches the chart
+  const SCAN_TIMEOUT_MS = 55 * 1000;
+  const NOTE_MS = 9000;               // how long a "watching" / "no setup" bubble stays up
+  const DEFAULT_AUTO_SEC = 30;
+
+  const STATUS = {
+    watching: "Watching",
+    scanning: "Scanning...",
+    alert: "Alert",
+    invalid: "No setup",
+    error: "Error"
+  };
+
+  /* ---------------------------------------------------------------- tiny DOM helpers */
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  function el(tag, props, kids) {
+    const node = document.createElement(tag);
+    if (props) {
+      for (const key of Object.keys(props)) {
+        if (key === "class") node.className = props[key];
+        else if (key === "text") node.textContent = props[key];
+        else node.setAttribute(key, props[key]);
+      }
+    }
+    (kids || []).forEach((kid) => node.appendChild(kid));
+    return node;
+  }
+
+  function svg(tag, attrs, kids) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const key of Object.keys(attrs || {})) node.setAttribute(key, attrs[key]);
+    (kids || []).forEach((kid) => node.appendChild(kid));
+    return node;
+  }
+
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  function extensionAlive() {
+    try {
+      return !!(chrome.runtime && chrome.runtime.id);
+    } catch (err) {
+      return false;
+    }
+  }
+
+  /* ---------------------------------------------------------------- the sprite (32 x 32 pixel grid, built as SVG rects) */
+
+  const INK = "#0b1020";
+  const BODY = "#d1d4dc";
+  const SHADE = "#9598a1";
+  const HILITE = "#f0f3fa";
+  const SCREEN = "#131722";
+  const WICK = "#787b86";
+
+  function px(x, y, w, h, fill, cls) {
+    const attrs = { x: x, y: y, width: w, height: h };
+    if (fill) attrs.fill = fill;
+    if (cls) attrs["class"] = cls;
+    return svg("rect", attrs);
+  }
+
+  function group(cls, kids) {
+    return svg("g", { "class": cls }, kids);
+  }
+
+  function buildSprite() {
+    const root = svg("svg", {
+      "class": "tvm-sprite is-watching",
+      viewBox: "0 0 32 32",
+      width: String(SPRITE),
+      height: String(SPRITE),
+      "shape-rendering": "crispEdges",
+      "aria-hidden": "true"
+    });
+
+    // antenna: a candlestick
+    root.appendChild(group("tvm-antenna", [
+      px(15, 0, 2, 9, WICK),
+      px(12, 1, 8, 7, INK),
+      px(13, 2, 6, 5, null, "tvm-candle")
+    ]));
+
+    // feet
+    root.appendChild(group("tvm-feet", [px(9, 29, 5, 2, INK), px(18, 29, 5, 2, INK)]));
+
+    // body with a rounded outline, a shaded underside and a highlight
+    root.appendChild(group("tvm-body", [
+      px(7, 9, 18, 1, INK), px(6, 10, 20, 1, INK), px(5, 11, 22, 16, INK), px(6, 27, 20, 1, INK), px(7, 28, 18, 1, INK),
+      px(7, 10, 18, 1, BODY), px(6, 11, 20, 16, BODY), px(7, 27, 18, 1, BODY),
+      px(6, 25, 20, 2, SHADE), px(7, 27, 18, 1, SHADE),
+      px(8, 11, 6, 1, HILITE)
+    ]));
+
+    // face screen, eyes (open + closed), mouths
+    root.appendChild(px(8, 12, 16, 10, SCREEN));
+    root.appendChild(group("tvm-eyes", [
+      group("tvm-eyes-open", [px(11, 15, 3, 4, null, "tvm-eye"), px(18, 15, 3, 4, null, "tvm-eye")]),
+      group("tvm-eyes-closed", [px(11, 17, 3, 1, null, "tvm-eye"), px(18, 17, 3, 1, null, "tvm-eye")])
+    ]));
+    root.appendChild(group("tvm-mouth-smile", [px(13, 19, 1, 1, null, "tvm-eye"), px(14, 20, 4, 1, null, "tvm-eye"), px(18, 19, 1, 1, null, "tvm-eye")]));
+    root.appendChild(group("tvm-mouth-flat", [px(14, 20, 4, 1, null, "tvm-eye")]));
+    root.appendChild(group("tvm-mouth-o", [px(15, 19, 2, 2, null, "tvm-eye")]));
+
+    // arms
+    root.appendChild(group("tvm-armL-down", [px(1, 15, 4, 10, INK), px(2, 16, 2, 8, BODY)]));
+    root.appendChild(group("tvm-armR-down", [px(27, 15, 4, 10, INK), px(28, 16, 2, 8, BODY)]));
+    root.appendChild(group("tvm-armR-point", [px(27, 16, 5, 5, INK), px(27, 17, 5, 3, BODY), px(29, 17, 3, 1, HILITE), px(27, 19, 5, 1, SHADE)]));
+    root.appendChild(group("tvm-shrug", [
+      px(0, 11, 4, 12, INK), px(0, 19, 5, 4, INK), px(1, 12, 2, 9, BODY), px(1, 20, 4, 2, BODY),
+      px(28, 11, 4, 12, INK), px(27, 19, 5, 4, INK), px(29, 12, 2, 9, BODY), px(27, 20, 4, 2, BODY)
+    ]));
+
+    // glyphs over the head: "!" for an alert, "?" for no setup
+    root.appendChild(group("tvm-bang", [px(23, 0, 2, 6, null, "tvm-bang"), px(23, 7, 2, 2, null, "tvm-bang")]));
+    root.appendChild(group("tvm-ques", [
+      px(23, 0, 3, 1, null, "tvm-ques"), px(22, 1, 1, 2, null, "tvm-ques"), px(26, 1, 1, 2, null, "tvm-ques"),
+      px(25, 3, 1, 1, null, "tvm-ques"), px(24, 4, 1, 2, null, "tvm-ques"), px(24, 7, 1, 2, null, "tvm-ques")
+    ]));
+
+    return root;
+  }
+
+  /* ---------------------------------------------------------------- build the overlay */
+
+  const sprite = buildSprite();
+  const bubbleTitle = el("span", { class: "tvm-b-title" });
+  const bubbleChip = el("span", { class: "tvm-chip" });
+  const bubbleReason = el("div", { class: "tvm-b-reason" });
+  const bubbleMeta = el("div", { class: "tvm-b-meta" });
+  const bubble = el("div", { class: "tvm-bubble", role: "status" }, [
+    el("div", { class: "tvm-b-head" }, [bubbleTitle, bubbleChip]),
+    bubbleReason,
+    bubbleMeta
+  ]);
+
+  const actor = el("div", { id: "tvm-actor", "data-mode": "dock", "data-side": "left", "data-kind": "watching" }, [
+    el("div", { class: "tvm-ring" }),
+    el("div", { class: "tvm-dot" }),
+    el("div", { class: "tvm-flip" }, [el("div", { class: "tvm-bob" }, [sprite])]),
+    bubble
+  ]);
+
+  const statusDot = el("span", { class: "tvm-status-dot" });
+  const statusText = el("span", { class: "tvm-status-text", text: STATUS.watching });
+  const scanBtn = el("button", { class: "tvm-btn", type: "button", "data-act": "scan", "aria-label": "Scan the chart now", text: "Scan Now" });
+  const autoInput = el("input", { type: "checkbox", "aria-label": "Auto-scan" });
+  const autoLabel = el("span", { class: "tvm-sw-label", text: "Auto-Scan" });
+  const hideBtn = el("button", { class: "tvm-btn tvm-mini", type: "button", "data-act": "hide", title: "Hide the mascot", "aria-label": "Hide the mascot", text: "Hide" });
+
+  const pill = el("div", { id: "tvm-pill", role: "toolbar", "aria-label": "Chart mascot controls", "data-st": "watching" }, [
+    el("span", { class: "tvm-grip", title: "Drag to move" }),
+    el("span", { class: "tvm-status" }, [statusDot, statusText]),
+    scanBtn,
+    el("label", { class: "tvm-switch", title: "Scan the chart automatically" }, [autoInput, el("span", { class: "tvm-slider" }), autoLabel]),
+    hideBtn
+  ]);
+
+  const root = el("div", { id: "tvm-root" }, [actor, pill]);
+  document.documentElement.appendChild(root);
+
+  /* ---------------------------------------------------------------- state */
+
+  const settings = { autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null };
+  const view = { kind: "watching", mode: "dock", side: "left", x: 0, y: 0 };
+  let scanning = false;
+  let mascotHidden = false;
+  let staleTimer = 0;
+  let noteTimer = 0;
+  let autoTimer = 0;
+  let autoPausedUntil = 0;
+  let lastBubble = null;
+
+  /* ---------------------------------------------------------------- where is the chart? */
+
+  function isChartPage() {
+    if (/^\/chart(\/|$)/.test(location.pathname)) return true;
+    return !!document.querySelector(".chart-container, .chart-markup-table");
+  }
+
+  function chartRect() {
+    const node = document.querySelector(".layout__area--center") || document.querySelector(".chart-container") || document.querySelector(".chart-markup-table");
+    if (node) {
+      const r = node.getBoundingClientRect();
+      if (r.width > 300 && r.height > 200) return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    }
+    return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  }
+
+  const keepOnScreen = (x, y) => ({
+    x: clamp(x, SPRITE / 2 + EDGE, window.innerWidth - SPRITE / 2 - EDGE),
+    y: clamp(y, SPRITE / 2 + EDGE, window.innerHeight - SPRITE / 2 - EDGE)
+  });
+
+  /* watching: top-right of the chart, next to the right edge; invalidated: the bottom-right corner of the chart */
+  function dockPoint(kind) {
+    const r = chartRect();
+    return kind === "invalid"
+      ? keepOnScreen(r.right - 120, r.bottom - 100)
+      : keepOnScreen(r.right - 120, r.top + 110);
+  }
+
+  /* ---------------------------------------------------------------- layout */
+
+  function layoutBubble() {
+    const bw = bubble.offsetWidth;
+    const bh = bubble.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    let spriteLeft;
+    let spriteTop;
+    if (view.mode === "point") {
+      spriteTop = view.y - TIP_Y;
+      spriteLeft = view.side === "left" ? view.x - TIP_GAP - SPRITE : view.x + TIP_GAP;
+    } else {
+      spriteTop = view.y - SPRITE / 2;
+      spriteLeft = view.x - SPRITE / 2;
+    }
+    const centerX = spriteLeft + SPRITE / 2;
+    const bx = clamp(centerX - bw / 2, EDGE, Math.max(EDGE, vw - EDGE - bw));
+    let by = spriteTop - bh - 12;
+    let below = false;
+    if (by < EDGE) {
+      by = spriteTop + SPRITE + 12;
+      below = true;
+    }
+    if (by + bh > vh - EDGE) by = Math.max(EDGE, vh - EDGE - bh);
+
+    bubble.style.left = Math.round(bx - view.x) + "px";
+    bubble.style.top = Math.round(by - view.y) + "px";
+    bubble.style.setProperty("--tail-x", Math.round(clamp(centerX - bx, 14, Math.max(14, bw - 14))) + "px");
+    bubble.classList.toggle("is-below", below);
+  }
+
+  function applyView() {
+    if (view.kind === "watching" || view.kind === "invalid") {
+      const p = dockPoint(view.kind);
+      view.x = p.x;
+      view.y = p.y;
+    }
+    actor.style.left = Math.round(view.x) + "px";
+    actor.style.top = Math.round(view.y) + "px";
+    actor.dataset.mode = view.mode;
+    actor.dataset.side = view.side;
+    actor.dataset.kind = view.kind;
+    layoutBubble();
+  }
+
+  function setSpritePose(kind) {
+    sprite.setAttribute("class", "tvm-sprite is-" + kind);
+  }
+
+  function setStatus(key, detail) {
+    pill.dataset.st = key;
+    statusText.textContent = STATUS[key] || key;
+    pill.title = detail || "";
+  }
+
+  /* ---------------------------------------------------------------- bubble */
+
+  function showBubble(opts) {
+    clearTimeout(noteTimer);
+    lastBubble = opts;
+    bubble.classList.toggle("is-error", !!opts.error);
+    bubbleTitle.textContent = opts.title;
+    bubbleChip.textContent = opts.chip || "";
+    bubbleChip.className = "tvm-chip" + (opts.chip ? " is-" + opts.chipClass : "");
+    bubbleChip.style.display = opts.chip ? "" : "none";
+    bubbleReason.textContent = opts.reason;
+    bubbleMeta.textContent = opts.meta || "";
+    bubbleMeta.style.display = opts.meta ? "" : "none";
+    layoutBubble();
+    bubble.classList.add("is-on");
+    if (opts.fadeMs) noteTimer = setTimeout(hideBubble, opts.fadeMs);
+  }
+
+  function hideBubble() {
+    clearTimeout(noteTimer);
+    bubble.classList.remove("is-on");
+  }
+
+  const clockTime = (ts) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  /* ---------------------------------------------------------------- states */
+
+  function goWatching(reasonNote) {
+    clearTimeout(staleTimer);
+    view.kind = "watching";
+    view.mode = "dock";
+    view.side = "left";
+    setSpritePose("watching");
+    setStatus("watching", reasonNote ? reasonNote.reason : "");
+    applyView();
+  }
+
+  function goScanning() {
+    clearTimeout(staleTimer);
+    hideBubble();
+    // keep the current spot (even if it is the last alert's target) and just switch the pose
+    view.kind = "scanning";
+    setSpritePose("scanning");
+    setStatus("scanning");
+    actor.dataset.kind = "scanning";
+  }
+
+  function goAlert(result, ts) {
+    const x = (result.x_pct / 100) * window.innerWidth;
+    const y = (result.y_pct / 100) * window.innerHeight;
+    const side = x > window.innerWidth / 2 ? "left" : "right";
+    // if the preferred side has no room for the sprite, use the other one
+    const room = side === "left" ? x - TIP_GAP - SPRITE : window.innerWidth - x - TIP_GAP - SPRITE;
+    view.side = room < 0 ? (side === "left" ? "right" : "left") : side;
+    view.kind = "alert";
+    view.mode = "point";
+    view.x = x;
+    view.y = y;
+    setSpritePose("alert");
+    setStatus("alert", result.pattern + " - " + result.reason);
+    applyView();
+    showBubble({
+      title: result.pattern,
+      chip: result.confidence,
+      chipClass: result.confidence,
+      reason: result.reason,
+      meta: [result.ticker, result.timeframe, clockTime(ts)].filter((s) => s && s !== "unknown").join(" · ")
+    });
+    clearTimeout(staleTimer);
+    staleTimer = setTimeout(() => {
+      goWatching({ reason: "Last alert expired - scan again." });
+      setStatus("watching", "Last alert expired - scan again.");
+      hideBubble();
+    }, STALE_MS);
+  }
+
+  function goInvalid(result, ts) {
+    clearTimeout(staleTimer);
+    view.kind = "invalid";
+    view.mode = "dock";
+    view.side = "left";
+    setSpritePose("invalid");
+    setStatus("invalid", result.pattern + " - " + result.reason);
+    applyView();
+    showBubble({
+      title: result.pattern || "No setup",
+      chip: result.confidence,
+      chipClass: result.confidence,
+      reason: result.reason,
+      meta: [result.ticker, result.timeframe, clockTime(ts)].filter((s) => s && s !== "unknown").join(" · "),
+      fadeMs: NOTE_MS
+    });
+  }
+
+  function goWatchingWithNote(result, ts) {
+    goWatching(result);
+    showBubble({
+      title: result.pattern || "Watching",
+      chip: result.confidence,
+      chipClass: result.confidence,
+      reason: result.reason,
+      meta: [result.ticker, result.timeframe, clockTime(ts)].filter((s) => s && s !== "unknown").join(" · "),
+      fadeMs: NOTE_MS
+    });
+  }
+
+  function goError(message) {
+    clearTimeout(staleTimer);
+    view.kind = "invalid";
+    view.mode = "dock";
+    view.side = "left";
+    setSpritePose("invalid");
+    setStatus("error", message);
+    applyView();
+    showBubble({ title: "Scan failed", reason: message, error: true, fadeMs: 14000 });
+  }
+
+  function applyResult(result, ts) {
+    if (result.state === "alert") goAlert(result, ts);
+    else if (result.state === "invalidated") goInvalid(result, ts);
+    else goWatchingWithNote(result, ts);
+  }
+
+  /* ---------------------------------------------------------------- scanning */
+
+  function requestScan(source, onCaptured) {
+    return new Promise((resolve, reject) => {
+      let port;
+      try {
+        port = chrome.runtime.connect({ name: "tvm-scan" });
+      } catch (err) {
+        reject(Object.assign(new Error("The extension was reloaded. Refresh this tab."), { code: "reloaded" }));
+        return;
+      }
+      const timer = setTimeout(() => {
+        try { port.disconnect(); } catch (err) { /* already closed */ }
+        reject(Object.assign(new Error("Timed out waiting for Claude."), { code: "timeout" }));
+      }, SCAN_TIMEOUT_MS);
+
+      port.onMessage.addListener((message) => {
+        if (message.type === "captured") {
+          onCaptured();
+        } else if (message.type === "result") {
+          clearTimeout(timer);
+          resolve(message);
+          try { port.disconnect(); } catch (err) { /* already closed */ }
+        } else if (message.type === "error") {
+          clearTimeout(timer);
+          reject(Object.assign(new Error(message.error), { code: message.code }));
+          try { port.disconnect(); } catch (err) { /* already closed */ }
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        clearTimeout(timer);
+        reject(Object.assign(new Error("Lost the connection to the extension. Refresh this tab."), { code: "disconnected" }));
+      });
+      port.postMessage({ type: "scan", source: source });
+    });
+  }
+
+  async function runScan(source) {
+    if (scanning) return { ok: false, error: "A scan is already running." };
+    if (!extensionAlive()) return { ok: false, error: "The extension was reloaded. Refresh this tab." };
+    if (!isChartPage()) return { ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." };
+    if (document.hidden) return { ok: false, error: "This tab is in the background; Chrome can only screenshot the visible tab." };
+
+    scanning = true;
+    scanBtn.disabled = true;
+    // hide the mascot and the pill so they are not in the screenshot, and let the browser paint that
+    root.classList.add("tvm-capturing");
+    await nextFrame();
+    await nextFrame();
+    await sleep(120);
+
+    try {
+      const message = await requestScan(source, () => {
+        root.classList.remove("tvm-capturing");
+        goScanning();
+      });
+      root.classList.remove("tvm-capturing");
+      applyResult(message.result, message.ts);
+      return { ok: true, state: message.result.state };
+    } catch (err) {
+      root.classList.remove("tvm-capturing");
+      goError(err.message);
+      if (err.code === "no_key" || err.code === "auth") {
+        // scanning again every few seconds would only repeat the same failure
+        setAutoScan(0);
+      } else if (err.code === "rate_limit") {
+        autoPausedUntil = Date.now() + 60000;
+      }
+      return { ok: false, error: err.message, code: err.code };
+    } finally {
+      scanning = false;
+      scanBtn.disabled = false;
+    }
+  }
+
+  /* ---------------------------------------------------------------- auto-scan */
+
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    if (!settings.autoScanSec || !extensionAlive()) return;
+    const delay = Math.max(settings.autoScanSec * 1000, autoPausedUntil - Date.now());
+    autoTimer = setTimeout(async () => {
+      if (!document.hidden && !scanning && isChartPage() && !root.classList.contains("tvm-off")) {
+        await runScan("auto");
+      }
+      scheduleAuto();
+    }, delay);
+  }
+
+  function setAutoScan(seconds) {
+    const previous = settings.autoScanSec;
+    const patch = { autoScanSec: seconds };
+    if (seconds === 0 && previous > 0) patch.lastAutoSec = previous;
+    settings.autoScanSec = seconds;
+    if (seconds > 0) settings.lastAutoSec = seconds;
+    renderAuto();
+    scheduleAuto();
+    try {
+      chrome.storage.sync.set(patch);
+    } catch (err) { /* extension reloaded: the toggle still works for this page view */ }
+  }
+
+  function renderAuto() {
+    autoInput.checked = settings.autoScanSec > 0;
+    autoLabel.textContent = settings.autoScanSec > 0 ? "Auto " + settings.autoScanSec + "s" : "Auto-Scan";
+  }
+
+  autoInput.addEventListener("change", () => {
+    setAutoScan(autoInput.checked ? settings.lastAutoSec || DEFAULT_AUTO_SEC : 0);
+  });
+
+  scanBtn.addEventListener("click", () => {
+    runScan("manual");
+  });
+
+  hideBtn.addEventListener("click", () => {
+    mascotHidden = !mascotHidden;
+    root.classList.toggle("tvm-mascot-hidden", mascotHidden);
+    hideBtn.textContent = mascotHidden ? "Show" : "Hide";
+    hideBtn.title = mascotHidden ? "Show the mascot" : "Hide the mascot";
+    hideBtn.setAttribute("aria-label", hideBtn.title);
+  });
+
+  /* ---------------------------------------------------------------- draggable pill */
+
+  function placePill(left, top) {
+    const w = pill.offsetWidth;
+    const h = pill.offsetHeight;
+    pill.style.left = Math.round(clamp(left, 4, Math.max(4, window.innerWidth - w - 4))) + "px";
+    pill.style.top = Math.round(clamp(top, 4, Math.max(4, window.innerHeight - h - 4))) + "px";
+    pill.style.bottom = "auto";
+  }
+
+  function placePillFromSaved() {
+    const pos = settings.pillPos;
+    if (!pos || typeof pos.fx !== "number" || typeof pos.fy !== "number") return;
+    placePill(pos.fx * (window.innerWidth - pill.offsetWidth), pos.fy * (window.innerHeight - pill.offsetHeight));
+  }
+
+  let drag = null;
+
+  pill.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("button, label, input")) return;
+    const rect = pill.getBoundingClientRect();
+    drag = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    pill.setPointerCapture(event.pointerId);
+    pill.classList.add("is-dragging");
+    event.preventDefault();
+  });
+
+  pill.addEventListener("pointermove", (event) => {
+    if (drag) placePill(event.clientX - drag.dx, event.clientY - drag.dy);
+  });
+
+  function endDrag() {
+    if (!drag) return;
+    drag = null;
+    pill.classList.remove("is-dragging");
+    const rect = pill.getBoundingClientRect();
+    const fx = clamp(rect.left / Math.max(1, window.innerWidth - rect.width), 0, 1);
+    const fy = clamp(rect.top / Math.max(1, window.innerHeight - rect.height), 0, 1);
+    settings.pillPos = { fx: fx, fy: fy };
+    try {
+      chrome.storage.sync.set({ pillPos: settings.pillPos });
+    } catch (err) { /* extension reloaded */ }
+  }
+  pill.addEventListener("pointerup", endDrag);
+  pill.addEventListener("pointercancel", endDrag);
+
+  /* ---------------------------------------------------------------- settings, messages, lifecycle */
+
+  function loadSettings() {
+    try {
+      chrome.storage.sync.get({ autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null }, (stored) => {
+        if (chrome.runtime.lastError) return;
+        settings.autoScanSec = Number(stored.autoScanSec) || 0;
+        settings.lastAutoSec = Number(stored.lastAutoSec) || DEFAULT_AUTO_SEC;
+        settings.pillPos = stored.pillPos;
+        renderAuto();
+        placePillFromSaved();
+        scheduleAuto();
+      });
+    } catch (err) { /* extension reloaded */ }
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "sync") return;
+    if (changes.autoScanSec) {
+      settings.autoScanSec = Number(changes.autoScanSec.newValue) || 0;
+      if (settings.autoScanSec > 0) settings.lastAutoSec = settings.autoScanSec;
+      renderAuto();
+      scheduleAuto();
+    }
+    if (changes.lastAutoSec && Number(changes.lastAutoSec.newValue)) settings.lastAutoSec = Number(changes.lastAutoSec.newValue);
+  });
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.type === "scan-now") {
+      if (scanning) {
+        sendResponse({ ok: false, error: "A scan is already running." });
+      } else if (!isChartPage()) {
+        sendResponse({ ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." });
+      } else {
+        runScan(message.source || "manual");
+        sendResponse({ ok: true, started: true });
+      }
+    }
+    return false;
+  });
+
+  function teardown() {
+    clearTimeout(autoTimer);
+    clearTimeout(staleTimer);
+    clearTimeout(noteTimer);
+    clearInterval(tick);
+    root.remove();
+    window.__tvmMascotLoaded = false;
+  }
+
+  function onResize() {
+    applyView();
+    if (pill.style.top) placePillFromSaved();
+  }
+  window.addEventListener("resize", onResize);
+
+  /* every 1.5 s: follow the chart layout, hide on non-chart pages, notice a reloaded extension */
+  const tick = setInterval(() => {
+    if (!extensionAlive()) {
+      teardown();
+      return;
+    }
+    root.classList.toggle("tvm-off", !isChartPage());
+    if (!scanning && (view.kind === "watching" || view.kind === "invalid")) applyView();
+  }, 1500);
+
+  /* ---------------------------------------------------------------- start */
+
+  renderAuto();
+  setSpritePose("watching");
+  setStatus("watching");
+  root.classList.toggle("tvm-off", !isChartPage());
+  // first placement without a slide-in from the corner
+  actor.style.transition = "none";
+  applyView();
+  requestAnimationFrame(() => requestAnimationFrame(() => { actor.style.transition = ""; }));
+  loadSettings();
+})();

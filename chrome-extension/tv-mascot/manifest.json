@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "TradingView Pixel Mascot (Claude Vision)",
+  "version": "1.0.0",
+  "description": "A pixel-art mascot that scans your TradingView NQ/MNQ chart with Claude Vision and walks to the level it finds.",
+  "minimum_chrome_version": "105",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.tradingview.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "TradingView Pixel Mascot",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "scan-chart": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Scan the TradingView chart with Claude"
+    }
+  }
+}
