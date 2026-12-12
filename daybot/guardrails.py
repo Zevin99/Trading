@@ -29,8 +29,8 @@ class Limits:
     max_daily_loss_pct: float = 2.5         # video: 2.5% daily loss = done for the day
     max_trades_per_day: int = 3
     max_data_age_sec: int = 30              # "fresh broker data: yes/no"
-    # Prop firm rule (Lucid 25K Flex). Copy the real number from Lucid's rules page.
-    firm_loss_limit_usd: float | None = None
+    # Prop firm rule: MyFundedFutures 25K, $1,000 trailing max loss (their help-center pages, read 2026-12-11).
+    firm_loss_limit_usd: float | None = 1000.0
     firm_buffer_usd: float = 300.0          # stay this far away from the firm's limit
     session_start: dtime = dtime(9, 30)
     session_end: dtime = dtime(15, 45)      # no new entries near the close

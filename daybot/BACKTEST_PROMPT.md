@@ -17,8 +17,8 @@ Report, for both the tuning period and the hold-out:
 - the same stats for simply holding the index over the same period
 - how many days the 2.5% daily loss rule would have stopped trading
 
-Also run the rules against the firm's own limits: would this have broken the Lucid 25K
-Flex loss limit on any day or run of days? Show the dates.
+Also run the rules against the firm's own limits: would this have broken the MyFundedFutures 25K
+(Rapid, Rapid EOD and Builder) trailing max loss ($1,000) on any day or run of days? Show the dates.
 
 Tell me plainly if the sample is too small to mean anything, and what to change next.
 Do not change the rules yourself. Suggest changes and wait.

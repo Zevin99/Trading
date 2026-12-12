@@ -12,6 +12,7 @@ Market: MNQ (Micro Nasdaq-100 futures), 5-minute bars, New York time. Both sides
 2. STOP: 1 tick beyond the far side of the gap (below the gap bottom for a long). If the stop is more than 125 points away, skip the trade.
 3. TARGET: 2R. Anything still open is closed at 15:55.
 4. SIZE: risk at most $250 per trade (1% of 25K): contracts = floor(250 / (stop points x $2)); if that is 0, skip. Max 3 trades a day; stop for the day at -2.5% (-$625).
+   NOTE: MFFU 25K has a $1,000 trailing max loss, so four full-size losers would end the account. The backtest also reports a smaller-risk variant ($100 per trade).
 5. DO NOT TRADE: FOMC, CPI and NFP days; days with missing or short data; before 9:35 or after 15:45; when in doubt.
 
 ## Always true (enforced in guardrails.py, not here)
