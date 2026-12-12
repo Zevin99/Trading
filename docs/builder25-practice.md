@@ -11,3 +11,12 @@ Fee assumed $150 per attempt. Keep-alive trade assumed so the 7-day inactivity c
 | V2 | starts 2016-2023 (era candidate A was picked on) | 677 | 80% | 0% | 67% | 0% | +$863 |
 | V2 | starts 2024-01..2025-11 | 156 | 36% (64% still open, data ends) | 0% | 100% | 0% | +$130 |
 | V2c (stop capped 125 pt) | hold-out starts 2025-12..2026-11 | 84 | 35% (rest open) | 0% | 48% | 86% | -$87 |
+
+## V3 optimizer (artifact)
+
+`daybot/build_trade_log.py` writes `daybot/trade_log.json` (real MNQ trade sequences, 55 variants of direction x gap x stop cap).
+`daybot/optimizer/sim.js` replays them through the Builder rules (also used by the page); `daybot/optimizer/index.html` is the React + Tailwind dashboard.
+Friction: $1.30 commission, 1.5 ticks per side (x2 when ATR > 1.25x its median), $150 per 21 eval sessions, abandon at 126 sessions.
+Result for V2 (long, gap 0.15%, stop cap 125 pt): EV per attempt +$955 -> +$787 (costs) -> +$120 (subscription) in 2016-2023, and -$571 in 2024-Nov 2025, -$495 in the holdout.
+Walk-forward (7 folds, 540 settings): mean in-sample EV +$234, mean next-year EV +$8, 4 of 7 folds flagged overfit. Long+Short and symmetric variants are worse (win rate 41-49%).
+JS vs Python parity on the V2 defaults: pass 74.4% vs 73.0%, EV $714 vs $739 (the JS sizes with full costs in the stop).
