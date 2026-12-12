@@ -167,7 +167,7 @@ g.strokeStyle=cl>=o?'#26a69a':'#ef5350';g.fillStyle=g.strokeStyle;g.beginPath();
   const dot = await rectOf(".tvm-dot");
   ok("target marker is on the exact (x_pct, y_pct) screen point", Math.abs(dot.cx - target.x) <= 1.5 && Math.abs(dot.cy - target.y) <= 1.5, "dot=(" + dot.cx.toFixed(1) + "," + dot.cy.toFixed(1) + ") want=(" + target.x + "," + target.y.toFixed(1) + ")");
   const sp = await rectOf(".tvm-sprite");
-  ok("mascot stands beside the target on the side with room (left of it, facing right)", sp.x + sp.w <= target.x - 5 && Math.abs((sp.y + 18.5 * 3) - target.y) <= 6, "sprite right=" + (sp.x + sp.w).toFixed(0) + " fingertip y=" + (sp.y + 55.5).toFixed(0) + " target y=" + target.y.toFixed(0));
+  ok("mascot stands beside the target on the side with room (left of it, facing right)", sp.x + sp.w <= target.x - 5 && Math.abs((sp.y + 14.5 * 3) - target.y) <= 6, "sprite right=" + (sp.x + sp.w).toFixed(0) + " fingertip y=" + (sp.y + 43.5).toFixed(0) + " target y=" + target.y.toFixed(0));
   const bub = await rectOf(".tvm-bubble");
   ok("speech bubble is visible, inside the viewport, and shows pattern + reason", (await q(".tvm-bubble").evaluate((e) => e.classList.contains("is-on"))) && bub.x >= 0 && bub.y >= 0 && bub.x + bub.w <= VIEW.width && bub.y + bub.h <= VIEW.height);
   const btxt = await q(".tvm-bubble").innerText();

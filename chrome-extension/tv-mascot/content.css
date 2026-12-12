@@ -63,9 +63,9 @@
 /* docked: the sprite is centred on the anchor and faces the chart (to the left) */
 #tvm-actor[data-mode="dock"] .tvm-flip { left: -48px; top: -48px; transform: scaleX(-1); }
 
-/* pointing: the fingertip (3 px * 18.5 below the sprite top) sits 10 px from the target */
-#tvm-actor[data-mode="point"][data-side="left"] .tvm-flip { left: -106px; top: -55.5px; transform: none; }
-#tvm-actor[data-mode="point"][data-side="right"] .tvm-flip { left: 10px; top: -55.5px; transform: scaleX(-1); }
+/* pointing: the fingertip (3 px * 14.5 below the sprite top) sits 10 px from the target */
+#tvm-actor[data-mode="point"][data-side="left"] .tvm-flip { left: -106px; top: -43.5px; transform: none; }
+#tvm-actor[data-mode="point"][data-side="right"] .tvm-flip { left: 10px; top: -43.5px; transform: scaleX(-1); }
 
 .tvm-bob { width: 96px; height: 96px; pointer-events: none; }
 
@@ -114,42 +114,49 @@
 
 /* ------------------------------------------------------------------ sprite parts and poses */
 
-.tvm-candle { fill: #26a69a; }
-.tvm-eye { fill: #4dd0e1; }
-.tvm-bang { fill: var(--tvm-amber, #ffb300); }
-.tvm-ques { fill: #9598a1; }
+.tvm-sprite { --c-body: #d9a68a; --c-shade: #b8826a; --c-hi: #ecc9b4; --c-glyph: #ffb300; }
+.tvm-sprite.is-watching { --c-body: #d9a68a; --c-shade: #b8826a; --c-hi: #ecc9b4; }
+.tvm-sprite.is-scanning { --c-body: #e8923a; --c-shade: #c4722a; --c-hi: #f6b36a; }
+.tvm-sprite.is-alert { --c-body: #ffb300; --c-shade: #d98c00; --c-hi: #ffd65c; --c-glyph: #ffb300; }
+.tvm-sprite.is-invalid { --c-body: #9aa0ab; --c-shade: #767c88; --c-hi: #b8bec8; --c-glyph: #9aa0ab; }
 
-.tvm-armL-down, .tvm-armR-down, .tvm-armR-point, .tvm-shrug,
-.tvm-mouth-smile, .tvm-mouth-flat, .tvm-mouth-o,
-.tvm-bang, .tvm-ques, .tvm-eyes-closed { display: none; }
+.tvm-fill { fill: var(--c-body); }
+.tvm-shade { fill: var(--c-shade); }
+.tvm-hi { fill: var(--c-hi); }
+.tvm-eye { fill: #2b1708; }
+.tvm-glyph { fill: var(--c-glyph); }
+.tvm-shadow { fill: rgba(11, 16, 32, 0.3); }
 
-/* watching: smile, both arms down, green candle, blink + bob */
-.is-watching .tvm-armL-down, .is-watching .tvm-armR-down, .is-watching .tvm-mouth-smile { display: inline; }
+.tvm-nubs, .tvm-armL, .tvm-armR-point, .tvm-shrug, .tvm-legsB,
+.tvm-eyes-wide, .tvm-eyes-closed, .tvm-bang, .tvm-ques { display: none; }
+
+/* watching (peach): nubs, skittering legs, blinking square eyes */
+.is-watching .tvm-nubs, .is-watching .tvm-legsB { display: inline; }
 .is-watching .tvm-eyes-closed { display: inline; opacity: 0; }
 
-/* scanning: eyes and body sweep left and right, candle flickers */
-.is-scanning .tvm-armL-down, .is-scanning .tvm-armR-down, .is-scanning .tvm-mouth-flat { display: inline; }
-.is-scanning .tvm-candle { fill: #4dd0e1; }
+/* scanning (orange): same body, eyes and body sweep from side to side, legs run fast */
+.is-scanning .tvm-nubs, .is-scanning .tvm-legsB { display: inline; }
 
-/* alert: pointing arm, open mouth, amber eyes and candle, "!" over the head */
-.is-alert .tvm-armL-down, .is-alert .tvm-armR-point, .is-alert .tvm-mouth-o, .is-alert .tvm-bang { display: inline; }
-.is-alert .tvm-candle { fill: #ffb300; }
-.is-alert .tvm-eye { fill: #ffb300; }
+/* alert (amber): left nub, the right arm reaches out to point, wide eyes, "!" over the head */
+.is-alert .tvm-armL, .is-alert .tvm-armR-point, .is-alert .tvm-eyes-wide, .is-alert .tvm-bang { display: inline; }
+.is-alert .tvm-eyes-open { display: none; }
 
-/* invalidated: shrug, flat mouth, grey candle, "?" over the head */
-.is-invalid .tvm-shrug, .is-invalid .tvm-mouth-flat, .is-invalid .tvm-ques { display: inline; }
-.is-invalid .tvm-candle { fill: #787b86; }
-.is-invalid .tvm-eye { fill: #9598a1; }
+/* invalidated (grey): arms up in a shrug, eyes flat, "?" over the head */
+.is-invalid .tvm-shrug, .is-invalid .tvm-eyes-closed, .is-invalid .tvm-ques { display: inline; }
+.is-invalid .tvm-eyes-open { display: none; }
 
 /* ---- animation (every step is a whole sprite pixel = 3 px so the art never smears) ---- */
 
 .is-watching .tvm-bob { animation: tvm-bob 1.6s steps(1, end) infinite; }
 .is-watching .tvm-eyes-open { animation: tvm-blink-open 4.2s steps(1, end) infinite; }
 .is-watching .tvm-eyes-closed { animation: tvm-blink-closed 4.2s steps(1, end) infinite; }
+.is-watching .tvm-legsA { animation: tvm-legs-a 0.8s steps(1, end) infinite; }
+.is-watching .tvm-legsB { animation: tvm-legs-b 0.8s steps(1, end) infinite; }
 
 .is-scanning .tvm-bob { animation: tvm-sweep-body 0.64s steps(1, end) infinite; }
 .is-scanning .tvm-eyes { animation: tvm-sweep-eyes 0.32s steps(1, end) infinite; }
-.is-scanning .tvm-candle { animation: tvm-flicker 0.4s steps(1, end) infinite; }
+.is-scanning .tvm-legsA { animation: tvm-legs-a 0.16s steps(1, end) infinite; }
+.is-scanning .tvm-legsB { animation: tvm-legs-b 0.16s steps(1, end) infinite; }
 
 .is-alert .tvm-bob { animation: tvm-bob 0.8s steps(1, end) infinite; }
 .is-alert .tvm-bang { animation: tvm-blink-bang 0.8s steps(1, end) infinite; }
@@ -170,6 +177,14 @@
   92% { opacity: 1; }
   97% { opacity: 0; }
 }
+@keyframes tvm-legs-a {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes tvm-legs-b {
+  0% { opacity: 0; }
+  50% { opacity: 1; }
+}
 @keyframes tvm-sweep-body {
   0% { transform: translateX(-6px); }
   50% { transform: translateX(6px); }
@@ -177,10 +192,6 @@
 @keyframes tvm-sweep-eyes {
   0% { transform: translateX(-2px); }
   50% { transform: translateX(2px); }
-}
-@keyframes tvm-flicker {
-  0% { fill: #4dd0e1; }
-  50% { fill: #ef5350; }
 }
 @keyframes tvm-blink-bang {
   0% { opacity: 1; }
@@ -334,5 +345,5 @@
 @media (prefers-reduced-motion: reduce) {
   #tvm-actor, .tvm-flip { transition-duration: 0.01s !important; }
   #tvm-root .tvm-bob, #tvm-root .tvm-eyes, #tvm-root .tvm-eyes-open, #tvm-root .tvm-eyes-closed,
-  #tvm-root .tvm-candle, #tvm-root .tvm-bang, #tvm-root .tvm-ring, #tvm-root .tvm-status-dot { animation: none !important; }
+  #tvm-root .tvm-legsA, #tvm-root .tvm-legsB, #tvm-root .tvm-bang, #tvm-root .tvm-ring, #tvm-root .tvm-status-dot { animation: none !important; }
 }

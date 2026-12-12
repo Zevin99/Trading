@@ -8,7 +8,7 @@
 
   const PX = 3;                       // CSS pixels per sprite pixel
   const SPRITE = 32 * PX;             // 96 px sprite box
-  const TIP_Y = 18.5 * PX;            // height of the pointing fingertip inside the sprite
+  const TIP_Y = 14.5 * PX;            // height of the pointing fingertip inside the sprite
   const TIP_GAP = 10;                 // space between the fingertip and the target
   const EDGE = 8;                     // keep bubbles this far from the viewport edge
   const STALE_MS = 90 * 1000;         // an alert older than this no longer matches the chart
@@ -62,18 +62,12 @@
 
   /* ---------------------------------------------------------------- the sprite (32 x 32 pixel grid, built as SVG rects) */
 
-  const INK = "#0b1020";
-  const BODY = "#d1d4dc";
-  const SHADE = "#9598a1";
-  const HILITE = "#f0f3fa";
-  const SCREEN = "#131722";
-  const WICK = "#787b86";
-
-  function px(x, y, w, h, fill, cls) {
-    const attrs = { x: x, y: y, width: w, height: h };
-    if (fill) attrs.fill = fill;
-    if (cls) attrs["class"] = cls;
-    return svg("rect", attrs);
+  /*
+   * The mascot is a chunky space-invader blob: a stepped dome, two square eyes, side nubs for arms and four stubby legs.
+   * Colours come from CSS (peach when idle, orange while scanning, amber on an alert, grey when there is no setup).
+   */
+  function px(x, y, w, h, cls) {
+    return svg("rect", { x: x, y: y, width: w, height: h, "class": cls });
   }
 
   function group(cls, kids) {
@@ -90,48 +84,42 @@
       "aria-hidden": "true"
     });
 
-    // antenna: a candlestick
-    root.appendChild(group("tvm-antenna", [
-      px(15, 0, 2, 9, WICK),
-      px(12, 1, 8, 7, INK),
-      px(13, 2, 6, 5, null, "tvm-candle")
-    ]));
+    // soft shadow bar under the feet
+    root.appendChild(px(8, 30, 16, 1, "tvm-shadow"));
 
-    // feet
-    root.appendChild(group("tvm-feet", [px(9, 29, 5, 2, INK), px(18, 29, 5, 2, INK)]));
+    // legs: two frames that swap to make it skitter
+    root.appendChild(group("tvm-legsA", [px(8, 24, 2, 4, "tvm-shade"), px(11, 24, 2, 3, "tvm-shade"), px(19, 24, 2, 3, "tvm-shade"), px(22, 24, 2, 4, "tvm-shade")]));
+    root.appendChild(group("tvm-legsB", [px(8, 24, 2, 3, "tvm-shade"), px(11, 24, 2, 4, "tvm-shade"), px(19, 24, 2, 4, "tvm-shade"), px(22, 24, 2, 3, "tvm-shade")]));
 
-    // body with a rounded outline, a shaded underside and a highlight
-    root.appendChild(group("tvm-body", [
-      px(7, 9, 18, 1, INK), px(6, 10, 20, 1, INK), px(5, 11, 22, 16, INK), px(6, 27, 20, 1, INK), px(7, 28, 18, 1, INK),
-      px(7, 10, 18, 1, BODY), px(6, 11, 20, 16, BODY), px(7, 27, 18, 1, BODY),
-      px(6, 25, 20, 2, SHADE), px(7, 27, 18, 1, SHADE),
-      px(8, 11, 6, 1, HILITE)
-    ]));
-
-    // face screen, eyes (open + closed), mouths
-    root.appendChild(px(8, 12, 16, 10, SCREEN));
-    root.appendChild(group("tvm-eyes", [
-      group("tvm-eyes-open", [px(11, 15, 3, 4, null, "tvm-eye"), px(18, 15, 3, 4, null, "tvm-eye")]),
-      group("tvm-eyes-closed", [px(11, 17, 3, 1, null, "tvm-eye"), px(18, 17, 3, 1, null, "tvm-eye")])
-    ]));
-    root.appendChild(group("tvm-mouth-smile", [px(13, 19, 1, 1, null, "tvm-eye"), px(14, 20, 4, 1, null, "tvm-eye"), px(18, 19, 1, 1, null, "tvm-eye")]));
-    root.appendChild(group("tvm-mouth-flat", [px(14, 20, 4, 1, null, "tvm-eye")]));
-    root.appendChild(group("tvm-mouth-o", [px(15, 19, 2, 2, null, "tvm-eye")]));
-
-    // arms
-    root.appendChild(group("tvm-armL-down", [px(1, 15, 4, 10, INK), px(2, 16, 2, 8, BODY)]));
-    root.appendChild(group("tvm-armR-down", [px(27, 15, 4, 10, INK), px(28, 16, 2, 8, BODY)]));
-    root.appendChild(group("tvm-armR-point", [px(27, 16, 5, 5, INK), px(27, 17, 5, 3, BODY), px(29, 17, 3, 1, HILITE), px(27, 19, 5, 1, SHADE)]));
+    // arms (drawn before the body so they tuck behind it)
+    root.appendChild(group("tvm-nubs", [px(2, 13, 3, 3, "tvm-fill"), px(27, 13, 3, 3, "tvm-fill")]));
+    root.appendChild(group("tvm-armL", [px(2, 13, 3, 3, "tvm-fill")]));
+    root.appendChild(group("tvm-armR-point", [px(27, 13, 5, 3, "tvm-fill"), px(27, 15, 5, 1, "tvm-shade"), px(30, 13, 2, 1, "tvm-hi")]));
     root.appendChild(group("tvm-shrug", [
-      px(0, 11, 4, 12, INK), px(0, 19, 5, 4, INK), px(1, 12, 2, 9, BODY), px(1, 20, 4, 2, BODY),
-      px(28, 11, 4, 12, INK), px(27, 19, 5, 4, INK), px(29, 12, 2, 9, BODY), px(27, 20, 4, 2, BODY)
+      px(1, 8, 3, 8, "tvm-fill"), px(1, 8, 3, 1, "tvm-hi"), px(3, 15, 3, 2, "tvm-fill"),
+      px(28, 8, 3, 8, "tvm-fill"), px(28, 8, 3, 1, "tvm-hi"), px(26, 15, 3, 2, "tvm-fill")
+    ]));
+
+    // body: stepped dome, full middle, rounded underside, shaded belly, highlight on the top-left
+    root.appendChild(group("tvm-body", [
+      px(11, 8, 10, 1, "tvm-fill"), px(9, 9, 14, 1, "tvm-fill"), px(7, 10, 18, 1, "tvm-fill"),
+      px(5, 11, 22, 11, "tvm-fill"), px(6, 22, 20, 1, "tvm-fill"), px(7, 23, 18, 1, "tvm-fill"),
+      px(6, 21, 20, 1, "tvm-shade"), px(6, 22, 20, 1, "tvm-shade"), px(7, 23, 18, 1, "tvm-shade"),
+      px(11, 8, 4, 1, "tvm-hi"), px(9, 9, 3, 1, "tvm-hi"), px(7, 10, 2, 1, "tvm-hi")
+    ]));
+
+    // eyes: open squares, wide squares (alert), flat lines (blink / no setup)
+    root.appendChild(group("tvm-eyes", [
+      group("tvm-eyes-open", [px(10, 13, 3, 3, "tvm-eye"), px(19, 13, 3, 3, "tvm-eye")]),
+      group("tvm-eyes-wide", [px(10, 12, 3, 4, "tvm-eye"), px(19, 12, 3, 4, "tvm-eye")]),
+      group("tvm-eyes-closed", [px(10, 15, 3, 1, "tvm-eye"), px(19, 15, 3, 1, "tvm-eye")])
     ]));
 
     // glyphs over the head: "!" for an alert, "?" for no setup
-    root.appendChild(group("tvm-bang", [px(23, 0, 2, 6, null, "tvm-bang"), px(23, 7, 2, 2, null, "tvm-bang")]));
+    root.appendChild(group("tvm-bang", [px(15, 0, 2, 5, "tvm-glyph"), px(15, 6, 2, 2, "tvm-glyph")]));
     root.appendChild(group("tvm-ques", [
-      px(23, 0, 3, 1, null, "tvm-ques"), px(22, 1, 1, 2, null, "tvm-ques"), px(26, 1, 1, 2, null, "tvm-ques"),
-      px(25, 3, 1, 1, null, "tvm-ques"), px(24, 4, 1, 2, null, "tvm-ques"), px(24, 7, 1, 2, null, "tvm-ques")
+      px(14, 0, 4, 1, "tvm-glyph"), px(13, 1, 2, 1, "tvm-glyph"), px(17, 1, 2, 2, "tvm-glyph"),
+      px(16, 3, 2, 1, "tvm-glyph"), px(15, 4, 2, 2, "tvm-glyph"), px(15, 7, 2, 1, "tvm-glyph")
     ]));
 
     return root;
