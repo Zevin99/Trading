@@ -2,7 +2,7 @@
 
 An orange pixel-art mascot that lives on your TradingView chart. You take the screenshot yourself, Claude reads it in a normal chat, and you paste Claude's short reply into the extension. The mascot then walks to the spot Claude pointed at and shows a speech bubble.
 
-The extension never takes screenshots, never calls an API and never needs a key. It only has the `storage` permission and runs on `https://*.tradingview.com/*`.
+The mascot roams the chart and the bar shows a built-in **BUY / SELL / WAIT** signal. The extension never takes screenshots and never needs an API key. Permissions: `storage`, TradingView pages, and `query1.finance.yahoo.com` (free delayed 5-minute prices for the signal).
 
 ## Install (Chrome / Edge / Brave)
 
@@ -13,7 +13,18 @@ The extension never takes screenshots, never calls an API and never needs a key.
 
 After you reload or update the extension, refresh the TradingView tab. An open tab shows "Extension was updated" with a Refresh button until you do.
 
-## Use
+## The built-in signal
+
+A plain rule, the 45-minute opening-range breakout on the New York cash session (range = 9:30 to 10:15 NY time, from 5-minute bars):
+
+- **BUY**: the latest 5-minute bar closed above the range high. **SELL**: closed below the range low.
+- **WAIT**: inside the range. **RANGE**: still forming. **FLAT**: after 15:55 NY.
+- Outside market hours it shows the last session, marked `(last)`. Click the badge for the levels.
+- Works for NQ, MNQ, ES, MES, YM, RTY charts (symbol read from the tab title). Prices are about 10 minutes delayed.
+
+It is a rule readout, not advice. My own backtests found this kind of breakout has little reliable edge and that the SELL side lost more than the BUY side. Paper-trade it first.
+
+## Use (optional: Claude reading)
 
 1. Click the extension icon, press **Copy instructions for Claude**, and paste that as the first message in a Claude chat.
 2. Screenshot your chart (Windows `Win+Shift+S`, Mac `Cmd+Shift+4`), paste it into the same chat, send.
@@ -23,10 +34,10 @@ States: **watching** (calm), **alert** (a setup was spotted, the mascot walks to
 
 ## Privacy
 
-Everything stays in your browser. Nothing is sent anywhere by the extension. Older versions stored an API key or bridge token; the update deletes them.
+Nothing about you is sent anywhere. The only request is a public price lookup for the symbol on your chart. Older versions stored an API key or bridge token; the update deletes them.
 
 ## Tests
 
-`node test/manual.cjs` (paste flow, mascot position, bad replies) and `node test/reload.cjs` (update notice). They need Playwright with Chromium and use a fake TradingView page.
+`node test/signal.cjs` (the rule, roaming, badge), `node test/manual.cjs` (paste flow) and `node test/reload.cjs` (update notice). They need Playwright with Chromium and use a fake TradingView page.
 
 `folder-guide.png` shows which folder to pick in step 3.

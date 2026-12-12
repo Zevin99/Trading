@@ -2,13 +2,14 @@
   "manifest_version": 3,
   "name": "TradingView Pixel Mascot (Claude Vision)",
   "version": "1.0.0",
-  "description": "An orange pixel-art mascot on your TradingView chart. Paste Claude's reading of a screenshot into the popup and the mascot walks to the level it found.",
+  "description": "An orange pixel-art mascot that roams your TradingView chart and shows a built-in BUY / SELL / WAIT opening-range signal. Can also show a reading you paste from Claude.",
   "minimum_chrome_version": "105",
   "permissions": [
     "storage"
   ],
   "host_permissions": [
-    "https://*.tradingview.com/*"
+    "https://*.tradingview.com/*",
+    "https://query1.finance.yahoo.com/*"
   ],
   "background": {
     "service_worker": "background.js"

@@ -147,9 +147,12 @@
   const hideBtn = el("button", { class: "tvm-btn tvm-mini", type: "button", "data-act": "hide", title: "Hide the mascot", "aria-label": "Hide the mascot", text: "Hide" });
 
 
+  const sigBadge = el("button", { class: "tvm-sig", type: "button", "data-side": "none", title: "Built-in opening-range signal", text: "Signal..." });
+
   const pill = el("div", { id: "tvm-pill", role: "toolbar", "aria-label": "Chart mascot controls", "data-st": "watching" }, [
     el("span", { class: "tvm-grip", title: "Drag to move" }),
     el("span", { class: "tvm-status" }, [statusDot, statusText]),
+    sigBadge,
     hideBtn
   ]);
 
@@ -159,7 +162,7 @@
   /* ---------------------------------------------------------------- state */
 
   const settings = { pillPos: null };
-  const view = { kind: "watching", mode: "dock", side: "left", x: 0, y: 0 };
+  const view = { kind: "watching", mode: "dock", side: "left", x: 0, y: 0, roam: null };
   let mascotHidden = false;
   let staleTimer = 0;
   let noteTimer = 0;
@@ -228,7 +231,11 @@
   }
 
   function applyView() {
-    if (view.kind === "watching" || view.kind === "invalid") {
+    if (view.kind === "watching" && view.roam) {
+      const p = keepOnScreen(view.roam.x, view.roam.y);
+      view.x = p.x;
+      view.y = p.y;
+    } else if (view.kind === "watching" || view.kind === "invalid") {
       const p = dockPoint(view.kind);
       view.x = p.x;
       view.y = p.y;
@@ -289,6 +296,8 @@
   }
 
   function goAlert(result, ts) {
+    view.roam = null;
+    actor.classList.remove("tvm-roaming");
     const x = (result.x_pct / 100) * window.innerWidth;
     const y = (result.y_pct / 100) * window.innerHeight;
     const side = x > window.innerWidth / 2 ? "left" : "right";
@@ -319,6 +328,8 @@
 
   function goInvalid(result, ts) {
     clearTimeout(staleTimer);
+    view.roam = null;
+    actor.classList.remove("tvm-roaming");
     view.kind = "invalid";
     view.mode = "dock";
     view.side = "left";
@@ -363,6 +374,70 @@
     else if (result.state === "invalidated") goInvalid(result, ts);
     else goWatchingWithNote(result, ts);
   }
+
+  /* ---------------------------------------------------------------- roaming: while watching, the mascot wanders over the chart */
+
+  function roamStep() {
+    if (view.kind !== "watching" || mascotHidden || document.hidden || !isChartPage() || drag) return;
+    const r = chartRect();
+    const padX = SPRITE / 2 + 24, padTop = SPRITE / 2 + 90, padBottom = SPRITE / 2 + 40;   // room for the bubble above him
+    const x = r.left + padX + Math.random() * Math.max(10, r.right - r.left - 2 * padX);
+    const y = r.top + padTop + Math.random() * Math.max(10, r.bottom - r.top - padTop - padBottom);
+    const from = view.roam ? view.roam.x : view.x;
+    actor.dataset.face = x >= from ? "right" : "left";
+    actor.classList.add("tvm-roaming");
+    view.roam = { x, y };
+    applyView();
+  }
+
+  /* ---------------------------------------------------------------- built-in BUY / SELL / WAIT indicator */
+
+  const SIDE_LABEL = { buy: "BUY", sell: "SELL", wait: "WAIT", flat: "FLAT", building: "RANGE", none: "--" };
+  let lastSide = null;
+  let lastSignalText = "Reading prices...";
+  let poseTimer = 0;
+
+  function chartTicker() {
+    const fromUrl = new URLSearchParams(location.search).get("symbol");
+    const t = (document.title.split(/\s+/)[0] || "").trim();
+    return /^[A-Z0-9_!.:-]{2,}$/i.test(t) ? t : fromUrl || "";
+  }
+
+  function onSignal(res) {
+    if (!res || !res.ok) {
+      sigBadge.dataset.side = "none";
+      sigBadge.textContent = "--";
+      lastSignalText = (res && res.error) || "No signal.";
+      sigBadge.title = lastSignalText;
+      return;
+    }
+    const s = res.signal;
+    sigBadge.dataset.side = s.side;
+    sigBadge.textContent = (SIDE_LABEL[s.side] || "--") + (s.live || s.side === "none" ? "" : " (last)");
+    lastSignalText = s.text + (s.live ? "" : " Market is closed - this is the last session.");
+    sigBadge.title = lastSignalText;
+    if ((s.side === "buy" || s.side === "sell") && s.live && s.side !== lastSide && view.kind !== "alert" && !mascotHidden) {
+      showBubble({ title: s.side === "buy" ? "BUY signal" : "SELL signal", chip: SIDE_LABEL[s.side], chipClass: s.side, reason: s.text, meta: [res.symbol, "5m", "opening-range rule"].join(" · "), fadeMs: 14000 });
+      setSpritePose("alert");
+      clearTimeout(poseTimer);
+      poseTimer = setTimeout(() => { if (view.kind === "watching") setSpritePose("watching"); }, 14000);
+    }
+    lastSide = s.side;
+  }
+
+  function pollSignal() {
+    if (!extensionAlive() || !isChartPage() || document.hidden) return;
+    try {
+      chrome.runtime.sendMessage({ type: "get-signal", ticker: chartTicker() }, (res) => {
+        if (chrome.runtime.lastError) return;
+        onSignal(res);
+      });
+    } catch (err) { /* extension reloaded */ }
+  }
+
+  sigBadge.addEventListener("click", () => {
+    showBubble({ title: "Opening-range signal", chip: SIDE_LABEL[sigBadge.dataset.side] || "--", chipClass: sigBadge.dataset.side, reason: lastSignalText, meta: "BUY above / SELL below the 9:30-10:15 NY range. A rule, not advice.", fadeMs: 12000 });
+  });
 
   hideBtn.addEventListener("click", () => {
     mascotHidden = !mascotHidden;
@@ -448,6 +523,8 @@
     clearTimeout(staleTimer);
     clearTimeout(noteTimer);
     clearInterval(tick);
+    clearInterval(roamTimer);
+    clearInterval(signalTimer);
     root.classList.remove("tvm-off");
     actor.style.display = "none";
     pill.textContent = "";
@@ -474,6 +551,11 @@
     root.classList.toggle("tvm-off", !isChartPage());
     if (view.kind === "watching" || view.kind === "invalid") applyView();
   }, 1500);
+
+  var roamTimer = setInterval(roamStep, 6500);
+  var signalTimer = setInterval(pollSignal, 30000);
+  setTimeout(roamStep, 1200);
+  setTimeout(pollSignal, 1500);
 
   /* ---------------------------------------------------------------- start */
 

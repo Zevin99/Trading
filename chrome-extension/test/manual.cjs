@@ -25,7 +25,7 @@ const CHART = `<!doctype html><meta charset="utf-8"><title>NQ1!</title><style>ht
   const page = await ctx.newPage(); await page.goto("https://www.tradingview.com/chart/abc/"); await page.waitForSelector("#tvm-root", { state: "attached" }); await sleep(900);
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://www.tradingview.com" });
   const pillTxt = (await page.locator("#tvm-pill").innerText()).toLowerCase();
-  ok("the pill has no scan, copy or auto-scan controls", !/scan|copy|auto/.test(pillTxt) && (await page.locator("#tvm-pill button").count()) === 1, JSON.stringify(pillTxt.replace(/\s+/g, " ")));
+  ok("the pill has only the signal badge and Hide (no scan, copy or auto-scan)", !/scan|copy|auto/.test(pillTxt) && (await page.locator("#tvm-pill button").count()) === 2, JSON.stringify(pillTxt.replace(/\s+/g, " ")));
 
   /* ---- the popup */
   const pop = await ctx.newPage(); await pop.goto("chrome-extension://" + extId + "/popup.html"); await sleep(500);

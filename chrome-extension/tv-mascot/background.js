@@ -1,4 +1,5 @@
 "use strict";
+importScripts("signal.js");
 
 /*
  * Service worker. The extension takes no screenshots and calls no API. You take a screenshot yourself, ask Claude about it
@@ -190,11 +191,30 @@ const MANUAL_INTRO = [
   "Reply \"Ready\" to this message. After that, answer each screenshot I send with only the JSON object."
 ].join("\n");
 
+/* Built-in indicator: free delayed 5-minute bars from Yahoo Finance, read here in the background, cached for 30 s per symbol. */
+const sigCache = new Map();
+async function getSignal(ticker) {
+  const sym = self.TVM_SIGNAL.yahooSymbol(ticker);
+  if (!sym) return { ok: false, error: "No price source for " + (ticker || "this symbol") + " (works for NQ, MNQ, ES, MES, YM, RTY)." };
+  const hit = sigCache.get(sym);
+  if (hit && Date.now() - hit.at < 30000) return hit.out;
+  const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=5m&range=5d", { cache: "no-store" });
+  if (!res.ok) return { ok: false, error: "Price source answered " + res.status + "." };
+  const bars = self.TVM_SIGNAL.parseYahoo(await res.json());
+  const out = { ok: true, symbol: sym, signal: self.TVM_SIGNAL.computeSignal(bars, Date.now()) };
+  sigCache.set(sym, { at: Date.now(), out });
+  return out;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message) return false;
   if (message.type === "get-manual-prompt") {
     sendResponse({ ok: true, text: MANUAL_INTRO });
     return false;
+  }
+  if (message.type === "get-signal") {
+    getSignal(String(message.ticker || "")).then(sendResponse, () => sendResponse({ ok: false, error: "Could not read prices." }));
+    return true;
   }
   if (message.type === "parse-reply") {
     (async () => {

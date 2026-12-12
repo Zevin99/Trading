@@ -347,3 +347,27 @@
   #tvm-root .tvm-bob, #tvm-root .tvm-eyes, #tvm-root .tvm-eyes-open, #tvm-root .tvm-eyes-closed,
   #tvm-root .tvm-legsA, #tvm-root .tvm-legsB, #tvm-root .tvm-bang, #tvm-root .tvm-ring, #tvm-root .tvm-status-dot { animation: none !important; }
 }
+
+
+/* ------------------------------------------------------------------ roaming + built-in signal badge */
+
+#tvm-actor.tvm-roaming,
+#tvm-actor.tvm-roaming .tvm-flip { transition: left 4.5s ease-in-out, top 4.5s ease-in-out; }
+#tvm-actor[data-mode="dock"][data-face="right"] .tvm-flip { transform: none; }
+
+.tvm-chip.is-buy { background: var(--tvm-green); color: #05140f; }
+.tvm-chip.is-sell { background: var(--tvm-red); color: #fff; }
+
+.tvm-sig {
+  pointer-events: auto;
+  cursor: pointer;
+  font: 700 11px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  padding: 5px 8px;
+  border: 2px solid #3a4150;
+  background: #1a1f2b;
+  color: #aab2c0;
+}
+.tvm-sig[data-side="buy"] { background: var(--tvm-green); border-color: var(--tvm-green); color: #05140f; }
+.tvm-sig[data-side="sell"] { background: var(--tvm-red); border-color: var(--tvm-red); color: #fff; }
+.tvm-sig[data-side="building"], .tvm-sig[data-side="wait"] { color: var(--tvm-amber); border-color: var(--tvm-amber); }
