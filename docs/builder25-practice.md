@@ -24,3 +24,12 @@ JS vs Python parity on the V2 defaults: pass 74.4% vs 73.0%, EV $714 vs $739 (th
 ## Fade test (the exact opposite side)
 Short the 5-minute close above the opening range on gap-up days (FL), plus long below on gap-down days (FLS), or both ways every day (FSYM), same stop and exit.
 Win rate 32-37%, net at 1 MNQ -$11.7k (FL), -$16.9k (FLS), -$5.2k (FSYM) over 2016-2026; EV per attempt negative in every era under both cost models. The breakout side has the drift; the fade pays the stop.
+
+## Fresh-entry scan for a fast pass (backtest/newentry_scan.py)
+
+3,200 new rules (calendar, prior-day structure, opening drive, 2-feature combos; 8 entry times x 2 sides x 4 stops), costs included.
+Eras: train 2016-2020, validate 2021-2023, regime 2024-01..2025-11, hold-out 2025-12+ (not used to pick).
+- Positive in all three eras: 156 rules. Pure luck would give about 400 -> no evidence of edge.
+- Best look-alikes ("two down days then buy the open", "first 3 days of the month", "Mondays"): $15-35 per trade at 1 MNQ, t-stat 1-2.5,
+  0.13-0.19 trades per session, and the first one loses on the hold-out (-$61/trade).
+- A pass in under 20 sessions needs about $75 per session after costs. Best found: about $3-6 per session. No rule is within 10x of it.
