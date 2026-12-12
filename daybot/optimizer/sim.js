@@ -17,7 +17,7 @@
 
   function variantKey(c) {
     const cap = c.atrMax && c.atrMode === "scale" ? c.atrMax : "none";
-    return c.dir + "|" + (c.dir === "SYM" ? "na" : c.gap.toFixed(4)) + "|" + cap;
+    return c.dir + "|" + (c.dir === "SYM" || c.dir === "FSYM" ? "na" : c.gap.toFixed(4)) + "|" + cap;
   }
 
   /* trades for a config, all money per ONE micro contract */

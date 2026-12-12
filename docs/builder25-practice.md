@@ -20,3 +20,7 @@ Friction: $1.30 commission, 1.5 ticks per side (x2 when ATR > 1.25x its median),
 Result for V2 (long, gap 0.15%, stop cap 125 pt): EV per attempt +$955 -> +$787 (costs) -> +$120 (subscription) in 2016-2023, and -$571 in 2024-Nov 2025, -$495 in the holdout.
 Walk-forward (7 folds, 540 settings): mean in-sample EV +$234, mean next-year EV +$8, 4 of 7 folds flagged overfit. Long+Short and symmetric variants are worse (win rate 41-49%).
 JS vs Python parity on the V2 defaults: pass 74.4% vs 73.0%, EV $714 vs $739 (the JS sizes with full costs in the stop).
+
+## Fade test (the exact opposite side)
+Short the 5-minute close above the opening range on gap-up days (FL), plus long below on gap-down days (FLS), or both ways every day (FSYM), same stop and exit.
+Win rate 32-37%, net at 1 MNQ -$11.7k (FL), -$16.9k (FLS), -$5.2k (FSYM) over 2016-2026; EV per attempt negative in every era under both cost models. The breakout side has the drift; the fade pays the stop.

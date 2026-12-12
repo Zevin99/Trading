@@ -35,17 +35,19 @@ def main():
     out = {}
     for g in GAPS:
         Fm = np.vstack([(gap > g) & valid, (gap < -g) & valid, valid])
-        for dname in ("L", "LS", "SYM"):
-            if dname == "SYM" and g != GAPS[0]: continue
+        for dname in ("L", "LS", "SYM", "FL", "FLS", "FSYM"):
+            if dname in ("SYM", "FSYM") and g != GAPS[0]: continue
             for cap in CAPS:
                 atr = atr_raw if cap is None else np.minimum(atr_raw, cap / 0.25)
                 runs = []
                 if dname == "L": runs = [(0, 0, +1)]
                 elif dname == "LS": runs = [(0, 0, +1), (1, 1, -1)]
+                elif dname == "FL": runs = [(0, 1, -1)]                 # fade: short when the 5m close breaks ABOVE the range on a gap-up day
+                elif dname == "FLS": runs = [(0, 1, -1), (1, 0, +1)]     # ... and long when it breaks BELOW the range on a gap-down day
                 else: runs = [(2, 2, 0)]
                 rows = []
                 for fid, dmode, sd_ in runs:
-                    p = list(A0); p[9] = fid; p[6] = dmode
+                    p = list(A0); p[9] = fid; p[6] = dmode; p[7] = 1.0 if dname.startswith("F") else 0.0
                     has, pnl, nb, worst = run(p, arr, Fm, atr)
                     for d in np.where(has)[0]:
                         n = int(nb[d]); mae = max(0.0, -worst[d, :n].min() / 2.0)
@@ -53,7 +55,7 @@ def main():
                         side = sd_ if sd_ else 0                        # SYM: side recovered below
                         rows.append((int(d), side, G, 0.25 * atr[d], mae, 0.25 * atr_raw[d], rel[d]))
                 rows.sort()
-                key = "%s|%s|%s" % (dname, "na" if dname == "SYM" else ("%.4f" % g), "none" if cap is None else cap)
+                key = "%s|%s|%s" % (dname, "na" if dname in ("SYM", "FSYM") else ("%.4f" % g), "none" if cap is None else cap)
                 out[key] = dict(day=[r[0] for r in rows], side=[r[1] for r in rows], g=[int(round(r[2] * 4)) for r in rows], sd=[int(round(r[3] * 4)) for r in rows],
                                 mae=[int(round(r[4] * 4)) for r in rows], sdr=[int(round(r[5] * 4)) for r in rows], rel=[int(round(r[6] * 100)) for r in rows])
         print("gap %.4f done" % g, flush=True)
