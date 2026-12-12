@@ -60,7 +60,7 @@
 
   function attempt(T, first, S, d0, c) {
     const dend = Math.min(d0 + c.horizon, S), giveEnd = Math.min(d0 + c.giveUp, dend);
-    const r = { status: "open", passSess: -1, evSess: 0, paid: 0, payouts: 0, fundBlown: false, cost: 0, censored: d0 + c.horizon > S };
+    const r = { status: "open", passSess: -1, evSess: 0, paid: 0, payouts: 0, fundBlown: false, pays: [], cost: 0, censored: d0 + c.horizon > S };
     let bal = 0, peak = 0, floor = -MLL, j = first[d0];
     let endEval = giveEnd - d0;
     for (; j < T.n && T.day[j] < giveEnd; j++) {
@@ -90,7 +90,7 @@
       if (bal > peak) { peak = bal; floor = Math.min(peak - MLL, LOCK); }
       const avail = bal - BUF, need = r.payouts === 0 ? avail : bal - after;
       if (avail >= NET && need >= NET && cycD >= MINDAYS && cycP > 0 && cycB <= PCONS * cycP) {
-        const pay = Math.min(avail, CAPPAY); bal -= pay; after = bal; r.paid += pay * SPLIT; r.payouts++; cycP = 0; cycB = 0; cycD = 0;
+        const pay = Math.min(avail, CAPPAY); bal -= pay; after = bal; r.paid += pay * SPLIT; r.payouts++; r.pays.push([T.day[j], Math.round(pay), Math.round(pay * SPLIT)]); cycP = 0; cycB = 0; cycD = 0;
         if (r.payouts >= MAXPAY) return r;
       }
     }
