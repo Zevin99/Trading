@@ -27,9 +27,12 @@ Win rate 32-37%, net at 1 MNQ -$11.7k (FL), -$16.9k (FLS), -$5.2k (FSYM) over 20
 
 ## Fresh-entry scan for a fast pass (backtest/newentry_scan.py)
 
-3,200 new rules (calendar, prior-day structure, opening drive, 2-feature combos; 8 entry times x 2 sides x 4 stops), costs included.
+New rules (calendar, prior-day structure, opening drive, 2-feature combos; 8 entry times x 2 sides x 4 stops), costs included.
 Eras: train 2016-2020, validate 2021-2023, regime 2024-01..2025-11, hold-out 2025-12+ (not used to pick).
-- Positive in all three eras: 156 rules. Pure luck would give about 400 -> no evidence of edge.
-- Best look-alikes ("two down days then buy the open", "first 3 days of the month", "Mondays"): $15-35 per trade at 1 MNQ, t-stat 1-2.5,
-  0.13-0.19 trades per session, and the first one loses on the hold-out (-$61/trade).
-- A pass in under 20 sessions needs about $75 per session after costs. Best found: about $3-6 per session. No rule is within 10x of it.
+Double-check fixes: drive rules entering before 09:35 used bars not yet closed (look-ahead) and are now skipped; the "luck" baseline is a random-mask null
+(same rule count and frequency, random days), not a 12.5% guess.
+- Positive in all three eras: 156 real rules vs 123-159 for random masks (5 runs) -> no better than chance.
+- Hold-out: only 57 of the 156 survivors are positive there (37%).
+- Best look-alikes ("two down days", "first 3 days of the month", "Mondays", "prior close in bottom 20%"): $15-35 per trade at 1 MNQ, t-stat 1-2.5,
+  0.13-0.19 trades per session. Hold-out: two-down -$61/trade; first-3-days +$103 (35 trades); Mondays +$7; prior-low +$27.
+- A pass in under 20 sessions needs about $75 per session after costs. Best found: about $3-6 per session.

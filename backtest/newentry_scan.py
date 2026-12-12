@@ -118,6 +118,7 @@ def evaluate(D, name):
     out = np.full(len(atr), np.nan)
     for cn, m in C.items():
         for t in TIMES:
+            if t < 5 and ("drive" in cn or "open5" in cn): continue      # the first-5-min drive is not known before 09:35
             for side in (1, -1):
                 for k in STOPS:
                     run(D["O"], D["H"], D["L"], D["C"], atr, m, t, side, k, out)
@@ -140,7 +141,7 @@ if __name__ == "__main__":
     s = s.sort_values("worst", ascending=False)
     print("positive in train, validate and regime:", len(s))
     # expected survivors by luck: chance each era positive ~ 0.5 -> 12.5% of rules
-    print("(by pure luck about %d would survive)" % round(0.125 * len(df)))
+    print("(compare with a random-mask null: ~120-160 survive by luck, see docs)")
     De = prepD(load(True)); es = pd.DataFrame(evaluate(De, "ES"))
     key = ["cond", "t", "side", "k"]
     m = s.merge(es[key + ["train_ev", "valid_ev", "reg_ev", "hold_ev"]], on=key, suffixes=("", "_es"))
