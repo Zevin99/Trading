@@ -198,7 +198,7 @@ async function getSignal(ticker) {
   if (!sym) return { ok: false, error: "No price source for " + (ticker || "this symbol") + " (works for NQ, MNQ, ES, MES, YM, RTY)." };
   const hit = sigCache.get(sym);
   if (hit && Date.now() - hit.at < 30000) return hit.out;
-  const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=5m&range=5d", { cache: "no-store" });
+  const res = await fetch("https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(sym) + "?interval=5m&range=1mo", { cache: "no-store" });
   if (!res.ok) return { ok: false, error: "Price source answered " + res.status + "." };
   const bars = self.TVM_SIGNAL.parseYahoo(await res.json());
   const out = { ok: true, symbol: sym, signal: self.TVM_SIGNAL.computeSignal(bars, Date.now()) };

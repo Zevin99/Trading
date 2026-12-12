@@ -370,4 +370,5 @@
 }
 .tvm-sig[data-side="buy"] { background: var(--tvm-green); border-color: var(--tvm-green); color: #05140f; }
 .tvm-sig[data-side="sell"] { background: var(--tvm-red); border-color: var(--tvm-red); color: #fff; }
+.tvm-sig[data-side="skip"] { color: #7d8594; border-color: #3a4150; }
 .tvm-sig[data-side="building"], .tvm-sig[data-side="wait"] { color: var(--tvm-amber); border-color: var(--tvm-amber); }

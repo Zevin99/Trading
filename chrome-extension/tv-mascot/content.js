@@ -147,7 +147,7 @@
   const hideBtn = el("button", { class: "tvm-btn tvm-mini", type: "button", "data-act": "hide", title: "Hide the mascot", "aria-label": "Hide the mascot", text: "Hide" });
 
 
-  const sigBadge = el("button", { class: "tvm-sig", type: "button", "data-side": "none", title: "Built-in opening-range signal", text: "Signal..." });
+  const sigBadge = el("button", { class: "tvm-sig", type: "button", "data-side": "none", title: "Built-in gap-up opening-range indicator", text: "Signal..." });
 
   const pill = el("div", { id: "tvm-pill", role: "toolbar", "aria-label": "Chart mascot controls", "data-st": "watching" }, [
     el("span", { class: "tvm-grip", title: "Drag to move" }),
@@ -392,7 +392,7 @@
 
   /* ---------------------------------------------------------------- built-in BUY / SELL / WAIT indicator */
 
-  const SIDE_LABEL = { buy: "BUY", sell: "SELL", wait: "WAIT", flat: "FLAT", building: "RANGE", none: "--" };
+  const SIDE_LABEL = { buy: "BUY", sell: "SELL", wait: "WAIT", skip: "SKIP", flat: "FLAT", building: "RANGE", none: "--" };
   let lastSide = null;
   let lastSignalText = "Reading prices...";
   let poseTimer = 0;
@@ -417,7 +417,7 @@
     lastSignalText = s.text + (s.live ? "" : " Market is closed - this is the last session.");
     sigBadge.title = lastSignalText;
     if ((s.side === "buy" || s.side === "sell") && s.live && s.side !== lastSide && view.kind !== "alert" && !mascotHidden) {
-      showBubble({ title: s.side === "buy" ? "BUY signal" : "SELL signal", chip: SIDE_LABEL[s.side], chipClass: s.side, reason: s.text, meta: [res.symbol, "5m", "opening-range rule"].join(" · "), fadeMs: 14000 });
+      showBubble({ title: s.side === "buy" ? "BUY signal" : "SELL signal", chip: SIDE_LABEL[s.side], chipClass: s.side, reason: s.text, meta: [res.symbol, "5m", "gap-up opening-range long"].join(" · "), fadeMs: 14000 });
       setSpritePose("alert");
       clearTimeout(poseTimer);
       poseTimer = setTimeout(() => { if (view.kind === "watching") setSpritePose("watching"); }, 14000);
@@ -436,7 +436,7 @@
   }
 
   sigBadge.addEventListener("click", () => {
-    showBubble({ title: "Opening-range signal", chip: SIDE_LABEL[sigBadge.dataset.side] || "--", chipClass: sigBadge.dataset.side, reason: lastSignalText, meta: "BUY above / SELL below the 9:30-10:15 NY range. A rule, not advice.", fadeMs: 12000 });
+    showBubble({ title: "Gap-up opening-range indicator", chip: SIDE_LABEL[sigBadge.dataset.side] || "--", chipClass: sigBadge.dataset.side, reason: lastSignalText, meta: "Long only: gap up > 0.15%, then BUY on a 5m close above the 9:30-10:15 high (10:20-14:00). A rule, not advice.", fadeMs: 12000 });
   });
 
   hideBtn.addEventListener("click", () => {

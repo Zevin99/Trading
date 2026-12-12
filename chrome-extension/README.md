@@ -2,7 +2,7 @@
 
 An orange pixel-art mascot that lives on your TradingView chart. You take the screenshot yourself, Claude reads it in a normal chat, and you paste Claude's short reply into the extension. The mascot then walks to the spot Claude pointed at and shows a speech bubble.
 
-The mascot roams the chart and the bar shows a built-in **BUY / SELL / WAIT** signal. The extension never takes screenshots and never needs an API key. Permissions: `storage`, TradingView pages, and `query1.finance.yahoo.com` (free delayed 5-minute prices for the signal).
+The mascot roams the chart and the bar shows a built-in **BUY / WAIT / SKIP** indicator. The extension never takes screenshots and never needs an API key. Permissions: `storage`, TradingView pages, and `query1.finance.yahoo.com` (free delayed 5-minute prices for the signal).
 
 ## Install (Chrome / Edge / Brave)
 
@@ -15,29 +15,13 @@ After you reload or update the extension, refresh the TradingView tab. An open t
 
 ## The built-in signal
 
-A plain rule, the 45-minute opening-range breakout on the New York cash session (range = 9:30 to 10:15 NY time, from 5-minute bars):
+The kept strategy "Candidate A" (`daybot/RULES.md`): a gap-up opening-range long on the New York cash session, from 5-minute bars:
 
-- **BUY**: the latest 5-minute bar closed above the range high. **SELL**: closed below the range low.
-- **WAIT**: inside the range. **RANGE**: still forming. **FLAT**: after 15:55 NY.
+1. **Gap**: today's 9:30 open must be more than 0.15% above yesterday's 16:00 close. If not, the badge says **SKIP** (no trade today).
+2. **Range**: the high of 9:30 to 10:15 NY. **RANGE** while it is forming.
+3. **BUY**: a 5-minute bar closes above that high, with the close between 10:20 and 14:00. One trade a day. The bubble gives the entry, the stop (0.25 x 14-day ATR, at most 125 points) and "out at 15:55". No target.
+4. **WAIT**: waiting for that close. **SKIP** also after a stop-out or if nothing triggered by 14:00. **FLAT**: after 15:55. Long only, it never shows SELL.
 - Outside market hours it shows the last session, marked `(last)`. Click the badge for the levels.
-- Works for NQ, MNQ, ES, MES, YM, RTY charts (symbol read from the tab title). Prices are about 10 minutes delayed.
+- Works for NQ, MNQ, ES, MES, YM, RTY charts (symbol read from the tab title). Prices are about 10 minutes delayed; the ATR comes from the last month of 5-minute bars.
 
-It is a rule readout, not advice. My own backtests found this kind of breakout has little reliable edge and that the SELL side lost more than the BUY side. Paper-trade it first.
-
-## Use (optional: Claude reading)
-
-1. Click the extension icon, press **Copy instructions for Claude**, and paste that as the first message in a Claude chat.
-2. Screenshot your chart (Windows `Win+Shift+S`, Mac `Cmd+Shift+4`), paste it into the same chat, send.
-3. Copy Claude's reply, paste it in the popup box, press **Show on chart**.
-
-States: **watching** (calm), **alert** (a setup was spotted, the mascot walks to it), **no setup** (shrug). Last five readings are listed in the popup.
-
-## Privacy
-
-Nothing about you is sent anywhere. The only request is a public price lookup for the symbol on your chart. Older versions stored an API key or bridge token; the update deletes them.
-
-## Tests
-
-`node test/signal.cjs` (the rule, roaming, badge), `node test/manual.cjs` (paste flow) and `node test/reload.cjs` (update notice). They need Playwright with Chromium and use a fake TradingView page.
-
-`folder-guide.png` shows which folder to pick in step 3.
+It is a rule readout, not advice. On 10 years of NQ it made about $17.8k at 1 MNQ (PF 1.69), but it lost money in 2024-25 once prop-account costs are counted and has no proven edge on new data. Paper-trade it first.
