@@ -324,3 +324,17 @@ has never been negative (worst +0.004 R, now +0.200 R), and the last 80 trades m
 them - and 51 of the last 53 trades were in the highest quintile, averaging +0.196 R and +$2,422. But today's ATR (885)
 is more than twice the median of even the highest quintile (425), i.e. outside anything in the 10-year history. That is
 the case for the 125-point stop cap, not for standing aside.
+
+## "Bottom tick" calls: sell-side sweep + bullish FVG (`backtest/sweep_fvg.py`)
+
+The recording behind the chart mascot idea ("First Claude to bottom tick NQ") shows no rules, so this tests the concept: a 5-minute bar
+that sweeps a level (prior-day low, overnight low, or the session low so far) and closes back above it, followed within 3 bars by a
+bullish fair value gap; buy the next open, stop one tick under the swept low, 1 MNQ, full costs. 1,544 NQ signals 2016-2026.
+
+* **Location is real.** The swept low is the exact low of the day 11.9% of the time (a random 5-minute bar: 1.0%), within 0.10 ATR 42.2% of
+  the time (random: 10.2%), median distance 0.13 ATR (random: 0.35). Same on ES x4: 10.9% vs 1.2%.
+* **Trading it is not an edge.** Holding to 15:55: -0.026 R a trade, PF 0.98, -$2,067 over 11 years (2016-20 +0.038, 2021-23 -0.096, 2024-26 -0.056).
+  1R target: -0.010 R. 2R target: -0.008 R. ES x4: -0.003 / +0.013 / -0.001 R. The sweep without the gap is worse (-0.03 to -0.08 R), a random entry
+  minute with the same stop is far worse (-0.07 to -0.27 R), so the gap confirmation is worth about +0.05 to +0.07 R - and that is
+  roughly what the costs take back.
+* So an alert from the mascot is a good map of where the low probably was, not a trade by itself.
