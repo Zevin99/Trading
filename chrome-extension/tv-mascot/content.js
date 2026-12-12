@@ -476,12 +476,16 @@
 
   async function runScan(source) {
     if (scanning) return { ok: false, error: "A scan is already running." };
-    if (!extensionAlive()) return { ok: false, error: "The extension was reloaded. Refresh this tab." };
+    if (!extensionAlive()) {
+      showOrphanNotice();
+      return { ok: false, error: "The extension was reloaded. Refresh this tab." };
+    }
     if (!isChartPage()) return { ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." };
     if (document.hidden) return { ok: false, error: "This tab is in the background; Chrome can only screenshot the visible tab." };
 
     scanning = true;
     scanBtn.disabled = true;
+    const watchdog = setTimeout(() => root.classList.remove("tvm-capturing"), 8000); // never leave the overlay hidden
     // hide the mascot and the pill so they are not in the screenshot, and let the browser paint that
     root.classList.add("tvm-capturing");
     await nextFrame();
@@ -512,6 +516,8 @@
       }
       return { ok: false, error: err.message, code: err.code };
     } finally {
+      clearTimeout(watchdog);
+      root.classList.remove("tvm-capturing");
       scanning = false;
       scanBtn.disabled = false;
     }
@@ -668,13 +674,22 @@
     return false;
   });
 
-  function teardown() {
+  /* After the extension is reloaded or updated, this page's copy of the script is cut off from it. Say so, with a way out. */
+  function showOrphanNotice() {
     clearTimeout(autoTimer);
     clearTimeout(staleTimer);
     clearTimeout(noteTimer);
     clearInterval(tick);
-    root.remove();
-    window.__tvmMascotLoaded = false;
+    root.classList.remove("tvm-capturing");
+    root.classList.remove("tvm-off");
+    actor.style.display = "none";
+    pill.textContent = "";
+    pill.dataset.st = "error";
+    const refresh = el("button", { class: "tvm-btn", type: "button", text: "Refresh page", "aria-label": "Refresh this page" });
+    refresh.addEventListener("click", () => location.reload());
+    pill.appendChild(el("span", { class: "tvm-status" }, [el("span", { class: "tvm-status-dot" }), el("span", { class: "tvm-status-text", text: "Extension was updated" })]));
+    pill.appendChild(refresh);
+    pill.style.maxWidth = "none";
   }
 
   function onResize() {
@@ -684,9 +699,9 @@
   window.addEventListener("resize", onResize);
 
   /* every 1.5 s: follow the chart layout, hide on non-chart pages, notice a reloaded extension */
-  const tick = setInterval(() => {
+  var tick = setInterval(() => {
     if (!extensionAlive()) {
-      teardown();
+      showOrphanNotice();
       return;
     }
     root.classList.toggle("tvm-off", !isChartPage());
