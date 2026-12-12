@@ -109,79 +109,35 @@
     <canvas id="logo" width="16" height="16" aria-hidden="true"></canvas>
     <div>
       <h1>TradingView Pixel Mascot</h1>
-      <p>Claude Vision reads your NQ / MNQ chart</p>
+      <p>Claude's chart reading, shown by a mascot</p>
     </div>
   </header>
 
   <section>
-    <h2>Anthropic API key</h2>
-    <label for="key">Stored only in this browser. Only the extension's background worker can read it.</label>
-    <div class="row">
-      <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-...">
-      <button id="toggle" class="ghost" type="button" aria-label="Show or hide the key you are typing">Show</button>
-    </div>
-    <div class="row">
-      <button id="save" type="button">Save key</button>
-      <button id="clear" class="ghost" type="button">Remove</button>
-    </div>
-    <div id="keyNote" class="note">No key saved.</div>
-  </section>
-
-  <section>
-    <h2>No API key? Use manual mode</h2>
-    <label class="check"><input id="manual" type="checkbox"> Manual mode (Claude chat instead of the API)</label>
+    <h2>How it works</h2>
     <ol class="steps">
-      <li>Press <b>Copy Chart</b> on the pill. The chart goes to your clipboard as an image.</li>
-      <li>In a Claude chat, send the instructions once (button below), then paste the chart image.</li>
-      <li>Copy Claude's JSON reply, paste it here, press <b>Show on chart</b>.</li>
+      <li>Press <b>Copy instructions for Claude</b> below and send them as the first message of a Claude chat.</li>
+      <li>Take a screenshot of your TradingView chart (Windows: <b>Win+Shift+S</b>, Mac: <b>Cmd+Shift+4</b>), paste it into that chat and send it.</li>
+      <li>Claude answers with a short block of text. Copy it, paste it into the box below, press <b>Show on chart</b>.</li>
     </ol>
     <div class="row">
       <button id="copyPrompt" class="ghost" type="button">Copy instructions for Claude</button>
     </div>
-    <textarea id="reply" spellcheck="false" placeholder="Paste Claude's JSON reply here"></textarea>
-    <div class="row">
-      <button id="apply" type="button">Show on chart</button>
-    </div>
-    <div id="manualNote" class="note">Works with your Claude subscription. Nothing is sent anywhere by the extension.</div>
   </section>
 
   <section>
-    <h2>Python bridge (no API key, automatic)</h2>
-    <label class="check"><input id="bridgeOn" type="checkbox"> Use the Python bridge (your Claude plan, via Claude Code)</label>
-    <label for="bridgeUrl">Bridge address (this computer only)</label>
-    <div class="row"><input id="bridgeUrl" type="text" spellcheck="false" placeholder="http://127.0.0.1:8765"></div>
-    <label for="bridgeToken" style="margin-top:8px">Token (the bridge prints it when it starts)</label>
-    <div class="row"><input id="bridgeToken" type="password" autocomplete="off" spellcheck="false" placeholder="paste the token here"></div>
+    <h2>Claude's reading</h2>
+    <textarea id="reply" spellcheck="false" placeholder="Paste Claude's reply here"></textarea>
     <div class="row">
-      <button id="bridgeSave" type="button">Save</button>
-      <button id="bridgeTest" class="ghost" type="button">Test connection</button>
+      <button id="apply" class="big" type="button">Show on chart</button>
     </div>
-    <div id="bridgeNote" class="note">Run <code>python chart_bridge.py --serve</code> first. Scan Now and Auto-Scan then work by themselves. Each reading uses your Claude plan, so keep auto-scan at 60 s or slower.</div>
+    <div id="manualNote" class="note">The chart tab must be open at tradingview.com/chart. Nothing here is sent anywhere.</div>
   </section>
 
   <section>
-    <h2>Scan</h2>
-    <div class="row">
-      <button id="scan" class="big" type="button">Scan Chart</button>
-    </div>
-    <div class="row">
-      <label for="auto" style="margin:0;flex:none">Auto-scan</label>
-      <select id="auto">
-        <option value="0">Off</option>
-        <option value="15">Every 15 s</option>
-        <option value="30">Every 30 s</option>
-        <option value="60">Every 60 s</option>
-      </select>
-    </div>
-    <div id="scanNote" class="note">Open a chart on tradingview.com, then press Scan Chart.</div>
-    <div class="note">Shortcut: <kbd id="shortcut">not set</kbd> <button id="shortcutBtn" class="ghost" type="button" style="padding:2px 6px">Change</button></div>
-    <div class="note">Each scan sends one screenshot of the visible tab to Anthropic and uses API credit.</div>
-  </section>
-
-  <section>
-    <h2>Last 5 scans</h2>
+    <h2>Last 5 readings</h2>
     <ul id="history"></ul>
-    <div id="historyEmpty" class="empty">No scans yet.</div>
+    <div id="historyEmpty" class="empty">No readings yet.</div>
   </section>
 
   <p class="foot">Describes price action only. It is not trading advice.</p>

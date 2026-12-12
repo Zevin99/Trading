@@ -1,39 +1,15 @@
 "use strict";
 
 /*
- * Service worker. Everything that touches the network or the screenshot lives here:
- *   (chrome.tabs.captureVisibleTab only works with the <all_urls> permission, or with activeTab, which Chrome grants
- *    on a toolbar click or shortcut but not for the page's own Scan Now button or auto-scan. Hence <all_urls>,
- *    guarded below so a screenshot is only ever taken of a tradingview.com tab.)
- *   - the page (content.js) asks for a scan over a port,
- *   - this worker captures the visible tab, sends the image to the Anthropic Messages API,
- *     validates the JSON that comes back and saves the history,
- *   - the API key is read from chrome.storage.local here and never leaves this worker.
+ * Service worker. The extension takes no screenshots and calls no API. You take a screenshot yourself, ask Claude about it
+ * (the popup copies the instructions to give Claude), and paste Claude's JSON reply into the popup. This worker reads that reply,
+ * checks it against the schema, keeps the last five readings, and the page moves the mascot.
  */
 
-const MODEL = "claude-sonnet-5-5";
-const API_URL = "https://api.anthropic.com/v1/messages";
-const API_VERSION = "2023-06-01";
-const MAX_TOKENS = 600;
-const EFFORT = "medium";
-
-const REQUEST_TIMEOUT_MS = 45000;
-const BRIDGE_TIMEOUT_MS = 130000;  // the Python bridge waits for the Claude Code command, which is slower than the API
-const DEFAULT_BRIDGE = "http://127.0.0.1:8765";
-const MIN_GAP_MS = 3000;          // minimum time between two scans of the same tab
-const MAX_IMAGE_EDGE = 1920;      // longest side sent to Claude; percentages survive uniform scaling
-const MAX_B64_CHARS = 4500000;    // stay under the 5 MB image limit of the API
 const HISTORY_LIMIT = 5;
 const MAX_REASON_WORDS = 18;
 
-/* Keep the API key out of reach of content scripts (they run next to web page code). */
-try {
-  chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
-} catch (err) {
-  console.warn("[tv-mascot] could not restrict storage access:", err);
-}
-
-/* ------------------------------------------------------------------ prompt */
+/* ------------------------------------------------------------------ prompt (given to Claude by the popup's "Copy instructions") */
 
 const SYSTEM_PROMPT = [
   "You are a price-action analyst reading ONE screenshot of a TradingView chart.",
@@ -88,8 +64,6 @@ const SYSTEM_PROMPT = [
   "  \"reason\": \"max 18 words explaining the exact candle/level\"",
   "}"
 ].join("\n");
-
-const USER_PROMPT = "Analyze this TradingView screenshot using the rules in your instructions. Reply with only the JSON object.";
 
 /* ------------------------------------------------------------------ errors */
 
@@ -191,173 +165,6 @@ function normalizeResult(raw) {
   return result;
 }
 
-function bufferToBase64(buffer) {
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-/* Downscale very large screenshots (4K / retina) so the request stays fast and under the image size limit. */
-async function prepareImage(dataUrl) {
-  const comma = dataUrl.indexOf(",");
-  const original = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  try {
-    const blob = await (await fetch(dataUrl)).blob();
-    const bitmap = await createImageBitmap(blob);
-    const longest = Math.max(bitmap.width, bitmap.height);
-    if (longest <= MAX_IMAGE_EDGE && original.length <= MAX_B64_CHARS) {
-      bitmap.close();
-      return original;
-    }
-    const scale = Math.min(1, MAX_IMAGE_EDGE / longest);
-    const w = Math.max(1, Math.round(bitmap.width * scale));
-    const h = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = new OffscreenCanvas(w, h);
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
-    bitmap.close();
-    for (const quality of [0.85, 0.7, 0.55]) {
-      const out = await canvas.convertToBlob({ type: "image/jpeg", quality });
-      const b64 = bufferToBase64(await out.arrayBuffer());
-      if (b64.length <= MAX_B64_CHARS) return b64;
-    }
-    throw new ScanError("image", "The screenshot is too large to send, even after shrinking it.");
-  } catch (err) {
-    if (err instanceof ScanError) throw err;
-    if (original.length <= MAX_B64_CHARS) return original; // could not resize, but the original fits
-    throw new ScanError("image", "The screenshot is too large to send and could not be resized.");
-  }
-}
-
-function httpError(status, bodyText) {
-  let detail = "";
-  try {
-    const parsed = JSON.parse(bodyText);
-    detail = (parsed.error && (parsed.error.message || parsed.error.type)) || "";
-  } catch (err) {
-    detail = cleanText(bodyText, 160);
-  }
-  detail = cleanText(detail, 200);
-  if (status === 401) return new ScanError("auth", "Anthropic rejected the API key (401). Re-enter it in the extension popup.");
-  if (status === 403) return new ScanError("auth", "This API key is not allowed to use that model (403). " + detail);
-  if (status === 429) return new ScanError("rate_limit", "Rate limited by Anthropic (429). Lower the auto-scan frequency. " + detail);
-  if (status === 529 || status === 503) return new ScanError("overloaded", "Anthropic is overloaded (" + status + "). Try again in a minute.");
-  if (status === 400) return new ScanError("bad_request", "Anthropic rejected the request (400): " + detail);
-  return new ScanError("http", "Anthropic API error " + status + ": " + detail);
-}
-
-/* ------------------------------------------------------------------ Anthropic call */
-
-async function askClaude(apiKey, base64Jpeg, signal) {
-  const body = {
-    model: MODEL,
-    max_tokens: MAX_TOKENS,
-    output_config: { effort: EFFORT },
-    system: SYSTEM_PROMPT,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: base64Jpeg } },
-          { type: "text", text: USER_PROMPT }
-        ]
-      }
-    ]
-  };
-
-  let response;
-  try {
-    response = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "x-api-key": apiKey,
-        "anthropic-version": API_VERSION,
-        "content-type": "application/json",
-        "anthropic-dangerous-direct-browser-access": "true"
-      },
-      body: JSON.stringify(body),
-      signal
-    });
-  } catch (err) {
-    if (err && err.name === "AbortError") throw new ScanError("timeout", "Claude did not answer within " + REQUEST_TIMEOUT_MS / 1000 + " s.");
-    throw new ScanError("network", "Could not reach api.anthropic.com. Check your connection.");
-  }
-
-  const text = await response.text();
-  if (!response.ok) throw httpError(response.status, text);
-
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch (err) {
-    throw new ScanError("parse", "Anthropic returned a response that is not JSON.");
-  }
-
-  const blocks = Array.isArray(data.content) ? data.content : [];
-  const reply = blocks.filter((b) => b && b.type === "text").map((b) => b.text).join("\n").trim();
-
-  if (!reply) {
-    if (data.stop_reason === "max_tokens") {
-      throw new ScanError("truncated", "Claude used all " + MAX_TOKENS + " tokens before answering. Scan again.");
-    }
-    if (data.stop_reason === "refusal") {
-      throw new ScanError("refusal", "Claude declined to analyse this screenshot.");
-    }
-    throw new ScanError("parse", "Claude's reply was empty.");
-  }
-  return normalizeResult(extractJson(reply));
-}
-
-/* ------------------------------------------------------------------ Python bridge (no API key) */
-
-/* The bridge is the helper program chart_bridge.py running on this computer. Only loopback addresses are allowed, so a
-   screenshot of your screen can never be sent to some other server by a mistyped or tampered setting. */
-function bridgeBase(rawUrl) {
-  let u;
-  try {
-    u = new URL(String(rawUrl || DEFAULT_BRIDGE).trim());
-  } catch (err) {
-    throw new ScanError("bridge_url", "The Python bridge address is not a valid URL.");
-  }
-  if (u.protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)) {
-    throw new ScanError("bridge_url", "The Python bridge must run on this computer (http://127.0.0.1:PORT).");
-  }
-  return u.origin;
-}
-
-async function askBridge(rawUrl, token, pngBase64, signal) {
-  const base = bridgeBase(rawUrl);
-  const bytes = Uint8Array.from(atob(pngBase64), (c) => c.charCodeAt(0));
-  let response;
-  try {
-    response = await fetch(base + "/analyze", {
-      method: "POST",
-      headers: { "content-type": "image/png", "x-bridge-token": token },
-      body: bytes,
-      signal
-    });
-  } catch (err) {
-    if (err && err.name === "AbortError") throw new ScanError("timeout", "The Python bridge did not answer within " + BRIDGE_TIMEOUT_MS / 1000 + " s.");
-    throw new ScanError("bridge_down", "Cannot reach the Python bridge at " + base + ". Start it with: python chart_bridge.py --serve");
-  }
-  let data = null;
-  try {
-    data = await response.json();
-  } catch (err) {
-    data = null;
-  }
-  if (response.status === 401) throw new ScanError("auth", "The bridge rejected the token. Paste the token the bridge printed into the popup.");
-  if (response.status === 409) throw new ScanError("busy", "The bridge is still reading the previous screenshot.");
-  if (response.status === 429) throw new ScanError("throttled", (data && data.error) || "The bridge says that was too soon after the last reading.");
-  if (!response.ok || !data || !data.ok || !data.result) {
-    throw new ScanError("bridge", (data && data.error) || "The Python bridge returned an error (HTTP " + response.status + ").");
-  }
-  return normalizeResult(data.result);
-}
-
 /* ------------------------------------------------------------------ history */
 
 let historyQueue = Promise.resolve();
@@ -372,152 +179,7 @@ function pushHistory(entry) {
   return historyQueue;
 }
 
-/* ------------------------------------------------------------------ scans */
-
-const busy = new Map();       // tabId -> AbortController of the scan in flight
-const lastFinished = new Map(); // tabId -> timestamp
-
-/* Guards + screenshot, shared by the API scan (JPEG, quality 80) and manual mode (lossless PNG). */
-async function captureTab(tab, format) {
-  const fresh = await chrome.tabs.get(tab.id);
-  /* captureVisibleTab needs the broad <all_urls> permission, so refuse everything that is not TradingView here. */
-  let host = "";
-  try {
-    host = new URL(fresh.url || "").hostname;
-  } catch (err) {
-    host = "";
-  }
-  if (!/(^|\.)tradingview\.com$/i.test(host)) {
-    throw new ScanError("wrong_site", "Screenshots are only taken on tradingview.com tabs.");
-  }
-  if (!fresh.active) {
-    throw new ScanError("hidden", "This tab is not the visible tab, so Chrome cannot screenshot it.");
-  }
-  const options = format === "png" ? { format: "png" } : { format: "jpeg", quality: 80 };
-  try {
-    return await chrome.tabs.captureVisibleTab(tab.windowId != null ? tab.windowId : null, options);
-  } catch (err) {
-    throw new ScanError("capture", "Chrome blocked the screenshot: " + cleanText(err && err.message, 140));
-  }
-}
-
-async function runScan(tab, send, controller, cfg) {
-  if (cfg.bridgeOn) {
-    const stored = await chrome.storage.local.get("bridgeToken");
-    const token = String(stored.bridgeToken || "").trim();
-    if (!token) throw new ScanError("auth", "Paste the bridge token into the extension popup (Python bridge section) first.");
-    bridgeBase(cfg.bridgeUrl); // refuse a non-local address before anything is captured
-    const png = await runCapture(tab, send);
-    return askBridge(cfg.bridgeUrl, token, png, controller.signal);
-  }
-
-  const stored = await chrome.storage.local.get("apiKey");
-  const apiKey = String(stored.apiKey || "").trim();
-  if (!apiKey) throw new ScanError("no_key", "No API key saved. Add one in the extension popup, or use Manual mode or the Python bridge there.");
-
-  const dataUrl = await captureTab(tab, "jpeg");
-  send({ type: "captured" });
-
-  const base64 = await prepareImage(dataUrl);
-  const result = await askClaude(apiKey, base64, controller.signal);
-  return result;
-}
-
-/* Manual mode: a lossless PNG for the clipboard, no key and no API call. */
-async function runCapture(tab, send) {
-  const dataUrl = await captureTab(tab, "png");
-  send({ type: "captured" });
-  const comma = dataUrl.indexOf(",");
-  const original = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
-  try {
-    const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
-    const longest = Math.max(bitmap.width, bitmap.height);
-    if (longest <= MAX_IMAGE_EDGE) {
-      bitmap.close();
-      return original;
-    }
-    const scale = MAX_IMAGE_EDGE / longest;
-    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return bufferToBase64(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
-  } catch (err) {
-    return original;
-  }
-}
-
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== "tvm-scan") return;
-  const tab = port.sender && port.sender.tab;
-  let connected = true;
-
-  const send = (message) => {
-    if (!connected) return;
-    try {
-      port.postMessage(message);
-    } catch (err) {
-      connected = false;
-    }
-  };
-
-  const controller = new AbortController();
-  let owns = false;
-
-  port.onDisconnect.addListener(() => {
-    connected = false;
-    if (owns) controller.abort();
-  });
-
-  port.onMessage.addListener(async (message) => {
-    if (!message || (message.type !== "scan" && message.type !== "capture")) return;
-    const manual = message.type === "capture";
-    if (!tab || tab.id == null) {
-      send({ type: "error", code: "no_tab", error: "This scan did not come from a browser tab." });
-      return;
-    }
-    if (busy.has(tab.id)) {
-      send({ type: "error", code: "busy", error: "A scan is already running on this tab." });
-      return;
-    }
-    const wait = MIN_GAP_MS - (Date.now() - (lastFinished.get(tab.id) || 0));
-    if (wait > 0 && !manual) {
-      send({ type: "error", code: "throttled", error: "Please wait " + Math.ceil(wait / 1000) + " s between scans." });
-      return;
-    }
-
-    busy.set(tab.id, controller);
-    owns = true;
-    let timer = null;
-    try {
-      const cfg = await chrome.storage.sync.get({ bridgeOn: false, bridgeUrl: DEFAULT_BRIDGE });
-      timer = setTimeout(() => controller.abort(), cfg.bridgeOn && !manual ? BRIDGE_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
-      if (manual) {
-        const png = await runCapture(tab, send);
-        send({ type: "png", png });
-      } else {
-        const result = await runScan(tab, send, controller, cfg);
-        const ts = Date.now();
-        await pushHistory({ ts, state: result.state, ticker: result.ticker, timeframe: result.timeframe, pattern: result.pattern, confidence: result.confidence, reason: result.reason });
-        send({ type: "result", result, ts });
-      }
-    } catch (err) {
-      const code = err instanceof ScanError ? err.code : "unexpected";
-      const text = err instanceof ScanError ? err.message : "Unexpected error: " + cleanText(err && err.message, 160);
-      if (!(err instanceof ScanError)) console.error("[tv-mascot]", err);
-      if (code !== "no_key" && !manual) {
-        await pushHistory({ ts: Date.now(), state: "error", ticker: "", timeframe: "", pattern: "Scan failed", confidence: "", reason: text });
-      }
-      send({ type: "error", code, error: text });
-    } finally {
-      if (timer) clearTimeout(timer);
-      busy.delete(tab.id);
-      lastFinished.set(tab.id, Date.now());
-      owns = false;
-    }
-  });
-});
-
-/* ------------------------------------------------------------------ manual mode: the prompt and Claude's pasted reply */
+/* ------------------------------------------------------------------ the popup's requests */
 
 const MANUAL_INTRO = [
   "I will send you screenshots of my TradingView chart, one at a time. For every screenshot, follow the rules below",
@@ -550,28 +212,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
-/* ------------------------------------------------------------------ keyboard shortcut */
-
-chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== "scan-chart") return;
-  try {
-    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    const tab = tabs[0];
-    if (!tab || tab.id == null) return;
-    await chrome.tabs.sendMessage(tab.id, { type: "scan-now", source: "shortcut" });
-  } catch (err) {
-    // The active tab is not a TradingView tab (no content script there): nothing to do.
-  }
-});
-
-/* ------------------------------------------------------------------ first run + toolbar icon */
-
+/* Earlier versions kept an API key and a bridge token. Nothing uses them any more, so remove them when this version installs. */
 chrome.runtime.onInstalled.addListener(async () => {
-  const current = await chrome.storage.sync.get({ autoScanSec: null, lastAutoSec: null });
-  const defaults = {};
-  if (current.autoScanSec === null) defaults.autoScanSec = 0;
-  if (current.lastAutoSec === null) defaults.lastAutoSec = 30;
-  if (Object.keys(defaults).length) await chrome.storage.sync.set(defaults);
+  try {
+    await chrome.storage.local.remove(["apiKey", "bridgeToken"]);
+    await chrome.storage.sync.remove(["manualMode", "autoScanSec", "lastAutoSec", "bridgeOn", "bridgeUrl"]);
+  } catch (err) {
+    console.warn("[tv-mascot] could not clean up old settings:", err);
+  }
 });
 
 /* The toolbar icon is drawn here from a 16x16 pixel grid, so the extension ships no image files. */

@@ -11,7 +11,7 @@ let fails = 0; const ok = (n, c, e = "") => { console.log((c ? "PASS " : "FAIL "
   const page = await ctx.newPage(); await page.goto("https://www.tradingview.com/chart/x/"); await page.waitForSelector("#tvm-root", { state: "attached" }); await sleep(800);
   const st = () => page.evaluate(() => ({ root: !!document.getElementById("tvm-root"), pill: document.getElementById("tvm-pill") && document.getElementById("tvm-pill").innerText.replace(/\s+/g, " "),
     actor: document.getElementById("tvm-actor") && getComputedStyle(document.getElementById("tvm-actor")).display, btns: [...document.querySelectorAll("#tvm-pill button")].map((b) => b.innerText.trim()) }));
-  ok("before the reload the pill and mascot are there", (await st()).pill.includes("SCAN NOW") && (await st()).actor === "block");
+  ok("before the reload the pill and mascot are there", (await st()).pill.includes("HIDE") && (await st()).actor === "block");
   sw.evaluate(() => chrome.runtime.reload()).catch(() => {}); await sleep(4500);
   const a = await st();
   ok("after the reload the page does NOT silently lose everything", a.root && a.pill, JSON.stringify(a));

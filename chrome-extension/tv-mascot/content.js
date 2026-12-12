@@ -12,17 +12,13 @@
   const TIP_GAP = 10;                 // space between the fingertip and the target
   const EDGE = 8;                     // keep bubbles this far from the viewport edge
   const STALE_MS = 90 * 1000;         // an alert older than this no longer matches the chart
-  const SCAN_TIMEOUT_MS = 150 * 1000;   // the background always answers sooner (45 s API, 130 s Python bridge)
-  const NOTE_MS = 9000;               // how long a "watching" / "no setup" bubble stays up
-  const DEFAULT_AUTO_SEC = 30;
-
+    const NOTE_MS = 9000;               // how long a "watching" / "no setup" bubble stays up
+  
   const STATUS = {
     watching: "Watching",
-    scanning: "Scanning...",
     alert: "Alert",
     invalid: "No setup",
-    error: "Error",
-    copied: "Copied"
+    error: "Error"
   };
 
   /* ---------------------------------------------------------------- tiny DOM helpers */
@@ -65,7 +61,7 @@
 
   /*
    * The mascot is a chunky space-invader blob: a stepped dome, two square eyes, side nubs for arms and four stubby legs.
-   * Colours come from CSS (peach when idle, orange while scanning, amber on an alert, grey when there is no setup).
+   * Colours come from CSS (orange when watching, golden on an alert, muted tan when there is no setup).
    */
   function px(x, y, w, h, cls) {
     return svg("rect", { x: x, y: y, width: w, height: h, "class": cls });
@@ -148,18 +144,12 @@
 
   const statusDot = el("span", { class: "tvm-status-dot" });
   const statusText = el("span", { class: "tvm-status-text", text: STATUS.watching });
-  const scanBtn = el("button", { class: "tvm-btn", type: "button", "data-act": "scan", "aria-label": "Scan the chart now", text: "Scan Now" });
-  const autoInput = el("input", { type: "checkbox", "aria-label": "Auto-scan" });
-  const autoLabel = el("span", { class: "tvm-sw-label", text: "Auto-Scan" });
   const hideBtn = el("button", { class: "tvm-btn tvm-mini", type: "button", "data-act": "hide", title: "Hide the mascot", "aria-label": "Hide the mascot", text: "Hide" });
 
-  const autoSwitch = el("label", { class: "tvm-switch", title: "Scan the chart automatically" }, [autoInput, el("span", { class: "tvm-slider" }), autoLabel]);
 
   const pill = el("div", { id: "tvm-pill", role: "toolbar", "aria-label": "Chart mascot controls", "data-st": "watching" }, [
     el("span", { class: "tvm-grip", title: "Drag to move" }),
     el("span", { class: "tvm-status" }, [statusDot, statusText]),
-    scanBtn,
-    autoSwitch,
     hideBtn
   ]);
 
@@ -168,14 +158,11 @@
 
   /* ---------------------------------------------------------------- state */
 
-  const settings = { autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null, manualMode: false };
+  const settings = { pillPos: null };
   const view = { kind: "watching", mode: "dock", side: "left", x: 0, y: 0 };
-  let scanning = false;
   let mascotHidden = false;
   let staleTimer = 0;
   let noteTimer = 0;
-  let autoTimer = 0;
-  let autoPausedUntil = 0;
   let lastBubble = null;
 
   /* ---------------------------------------------------------------- where is the chart? */
@@ -301,16 +288,6 @@
     applyView();
   }
 
-  function goScanning() {
-    clearTimeout(staleTimer);
-    hideBubble();
-    // keep the current spot (even if it is the last alert's target) and just switch the pose
-    view.kind = "scanning";
-    setSpritePose("scanning");
-    setStatus("scanning");
-    actor.dataset.kind = "scanning";
-  }
-
   function goAlert(result, ts) {
     const x = (result.x_pct / 100) * window.innerWidth;
     const y = (result.y_pct / 100) * window.innerHeight;
@@ -387,182 +364,6 @@
     else goWatchingWithNote(result, ts);
   }
 
-  /* ---------------------------------------------------------------- manual mode (no API key) */
-
-  /* Put the screenshot on the clipboard as a PNG; if Chrome refuses (for example after the keyboard shortcut,
-     which is not a click on the page), save it to Downloads instead. */
-  async function copyPng(base64) {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const blob = new Blob([bytes], { type: "image/png" });
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      return "clipboard";
-    } catch (err) {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "tradingview-chart-" + Date.now() + ".png";
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-      return "download";
-    }
-  }
-
-  function goCopied(how) {
-    clearTimeout(staleTimer);
-    view.kind = "watching";
-    view.mode = "dock";
-    view.side = "left";
-    setSpritePose("watching");
-    const copied = how === "clipboard";
-    setStatus("copied", copied ? "Chart copied to the clipboard." : "Chart saved to Downloads.");
-    applyView();
-    showBubble({
-      title: copied ? "Chart copied" : "Chart saved",
-      reason: copied
-        ? "Paste it into your Claude chat with Ctrl+V (Cmd+V on a Mac), then paste Claude's JSON reply into this extension's popup."
-        : "Chrome would not allow clipboard access, so the chart was saved to your Downloads folder. Drag that file into your Claude chat.",
-      fadeMs: 16000
-    });
-  }
-
-  function renderMode() {
-    scanBtn.textContent = settings.manualMode ? "Copy Chart" : "Scan Now";
-    const label = settings.manualMode ? "Copy a screenshot of the chart for Claude" : "Scan the chart now";
-    scanBtn.setAttribute("aria-label", label);
-    scanBtn.title = label;
-    autoSwitch.style.display = settings.manualMode ? "none" : "";
-  }
-
-  /* ---------------------------------------------------------------- scanning */
-
-  function requestScan(source, onCaptured, kind) {
-    return new Promise((resolve, reject) => {
-      let port;
-      try {
-        port = chrome.runtime.connect({ name: "tvm-scan" });
-      } catch (err) {
-        reject(Object.assign(new Error("The extension was reloaded. Refresh this tab."), { code: "reloaded" }));
-        return;
-      }
-      const timer = setTimeout(() => {
-        try { port.disconnect(); } catch (err) { /* already closed */ }
-        reject(Object.assign(new Error(kind === "capture" ? "Timed out taking the screenshot." : "Timed out waiting for Claude."), { code: "timeout" }));
-      }, SCAN_TIMEOUT_MS);
-
-      port.onMessage.addListener((message) => {
-        if (message.type === "captured") {
-          onCaptured();
-        } else if (message.type === "result" || message.type === "png") {
-          clearTimeout(timer);
-          resolve(message);
-          try { port.disconnect(); } catch (err) { /* already closed */ }
-        } else if (message.type === "error") {
-          clearTimeout(timer);
-          reject(Object.assign(new Error(message.error), { code: message.code }));
-          try { port.disconnect(); } catch (err) { /* already closed */ }
-        }
-      });
-      port.onDisconnect.addListener(() => {
-        clearTimeout(timer);
-        reject(Object.assign(new Error("Lost the connection to the extension. Refresh this tab."), { code: "disconnected" }));
-      });
-      port.postMessage({ type: kind === "capture" ? "capture" : "scan", source: source });
-    });
-  }
-
-  async function runScan(source) {
-    if (scanning) return { ok: false, error: "A scan is already running." };
-    if (!extensionAlive()) {
-      showOrphanNotice();
-      return { ok: false, error: "The extension was reloaded. Refresh this tab." };
-    }
-    if (!isChartPage()) return { ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." };
-    if (document.hidden) return { ok: false, error: "This tab is in the background; Chrome can only screenshot the visible tab." };
-
-    scanning = true;
-    scanBtn.disabled = true;
-    const watchdog = setTimeout(() => root.classList.remove("tvm-capturing"), 8000); // never leave the overlay hidden
-    // hide the mascot and the pill so they are not in the screenshot, and let the browser paint that
-    root.classList.add("tvm-capturing");
-    await nextFrame();
-    await nextFrame();
-    await sleep(120);
-
-    try {
-      const manual = settings.manualMode;
-      const message = await requestScan(source, () => {
-        root.classList.remove("tvm-capturing");
-        goScanning();
-      }, manual ? "capture" : "scan");
-      root.classList.remove("tvm-capturing");
-      if (manual) {
-        goCopied(await copyPng(message.png));
-        return { ok: true, state: "copied" };
-      }
-      applyResult(message.result, message.ts);
-      return { ok: true, state: message.result.state };
-    } catch (err) {
-      root.classList.remove("tvm-capturing");
-      goError(err.message);
-      if (err.code === "no_key" || err.code === "auth") {
-        // scanning again every few seconds would only repeat the same failure
-        setAutoScan(0);
-      } else if (err.code === "rate_limit") {
-        autoPausedUntil = Date.now() + 60000;
-      }
-      return { ok: false, error: err.message, code: err.code };
-    } finally {
-      clearTimeout(watchdog);
-      root.classList.remove("tvm-capturing");
-      scanning = false;
-      scanBtn.disabled = false;
-    }
-  }
-
-  /* ---------------------------------------------------------------- auto-scan */
-
-  function scheduleAuto() {
-    clearTimeout(autoTimer);
-    if (!settings.autoScanSec || settings.manualMode || !extensionAlive()) return;
-    const delay = Math.max(settings.autoScanSec * 1000, autoPausedUntil - Date.now());
-    autoTimer = setTimeout(async () => {
-      if (!document.hidden && !scanning && isChartPage() && !root.classList.contains("tvm-off")) {
-        await runScan("auto");
-      }
-      scheduleAuto();
-    }, delay);
-  }
-
-  function setAutoScan(seconds) {
-    const previous = settings.autoScanSec;
-    const patch = { autoScanSec: seconds };
-    if (seconds === 0 && previous > 0) patch.lastAutoSec = previous;
-    settings.autoScanSec = seconds;
-    if (seconds > 0) settings.lastAutoSec = seconds;
-    renderAuto();
-    scheduleAuto();
-    try {
-      chrome.storage.sync.set(patch);
-    } catch (err) { /* extension reloaded: the toggle still works for this page view */ }
-  }
-
-  function renderAuto() {
-    autoInput.checked = settings.autoScanSec > 0;
-    autoLabel.textContent = settings.autoScanSec > 0 ? "Auto " + settings.autoScanSec + "s" : "Auto-Scan";
-  }
-
-  autoInput.addEventListener("change", () => {
-    setAutoScan(autoInput.checked ? settings.lastAutoSec || DEFAULT_AUTO_SEC : 0);
-  });
-
-  scanBtn.addEventListener("click", () => {
-    runScan("manual");
-  });
-
   hideBtn.addEventListener("click", () => {
     mascotHidden = !mascotHidden;
     root.classList.toggle("tvm-mascot-hidden", mascotHidden);
@@ -621,36 +422,15 @@
 
   function loadSettings() {
     try {
-      chrome.storage.sync.get({ autoScanSec: 0, lastAutoSec: DEFAULT_AUTO_SEC, pillPos: null, manualMode: false }, (stored) => {
+      chrome.storage.sync.get({ pillPos: null }, (stored) => {
         if (chrome.runtime.lastError) return;
-        settings.autoScanSec = Number(stored.autoScanSec) || 0;
-        settings.lastAutoSec = Number(stored.lastAutoSec) || DEFAULT_AUTO_SEC;
         settings.pillPos = stored.pillPos;
-        settings.manualMode = !!stored.manualMode;
-        renderMode();
-        renderAuto();
         placePillFromSaved();
-        scheduleAuto();
       });
     } catch (err) { /* extension reloaded */ }
   }
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "sync") return;
-    if (changes.autoScanSec) {
-      settings.autoScanSec = Number(changes.autoScanSec.newValue) || 0;
-      if (settings.autoScanSec > 0) settings.lastAutoSec = settings.autoScanSec;
-      renderAuto();
-      scheduleAuto();
-    }
-    if (changes.lastAutoSec && Number(changes.lastAutoSec.newValue)) settings.lastAutoSec = Number(changes.lastAutoSec.newValue);
-    if (changes.manualMode) {
-      settings.manualMode = !!changes.manualMode.newValue;
-      renderMode();
-      scheduleAuto();
-    }
-  });
-
+  /* The popup parses a reading Claude gave you and hands it to the page here. */
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message && message.type === "apply-result") {
       if (!isChartPage()) {
@@ -659,28 +439,15 @@
         applyResult(message.result, message.ts || Date.now());
         sendResponse({ ok: true });
       }
-      return false;
-    }
-    if (message && message.type === "scan-now") {
-      if (scanning) {
-        sendResponse({ ok: false, error: "A scan is already running." });
-      } else if (!isChartPage()) {
-        sendResponse({ ok: false, error: "Open a TradingView chart (tradingview.com/chart) first." });
-      } else {
-        runScan(message.source || "manual");
-        sendResponse({ ok: true, started: true });
-      }
     }
     return false;
   });
 
   /* After the extension is reloaded or updated, this page's copy of the script is cut off from it. Say so, with a way out. */
   function showOrphanNotice() {
-    clearTimeout(autoTimer);
     clearTimeout(staleTimer);
     clearTimeout(noteTimer);
     clearInterval(tick);
-    root.classList.remove("tvm-capturing");
     root.classList.remove("tvm-off");
     actor.style.display = "none";
     pill.textContent = "";
@@ -705,13 +472,11 @@
       return;
     }
     root.classList.toggle("tvm-off", !isChartPage());
-    if (!scanning && (view.kind === "watching" || view.kind === "invalid")) applyView();
+    if (view.kind === "watching" || view.kind === "invalid") applyView();
   }, 1500);
 
   /* ---------------------------------------------------------------- start */
 
-  renderMode();
-  renderAuto();
   setSpritePose("watching");
   setStatus("watching");
   root.classList.toggle("tvm-off", !isChartPage());
