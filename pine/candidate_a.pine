@@ -1,0 +1,84 @@
+//@version=6
+// Candidate A - the MNQ day-trade strategy from the 120,000-config search - written for TradingView so it can be re-run
+// on TradingView's own data and on index futures the search never saw.
+//
+// Rule: on a session opening more than `gapMin` above the prior session's close, buy the first candle that CLOSES above
+// the high of the opening range; enter at the next candle's open; stop `stopATR` x ATR(14) of the daily (session)
+// bars; flat near the close. One trade a session, long only, no target.
+//
+// Everything is counted in BARS SINCE THE SESSION OPEN, so it needs no time zone and works on any market's session.
+// On a 5-minute chart the defaults are candidate A exactly: opening range = the first 9 bars (45 min), the first signal
+// candle is bar 9 (closes 10:20 ET), the last is bar 53 (closes 14:00 ET), flat on bar 77 (15:55 ET).
+//
+// The prior close and the ATR are built from the chart's own sessions (not request.security, which returns a stale
+// daily bar intraday), so today uses only sessions that have finished: the same definition as the Python engine.
+strategy("Candidate A - gap-up opening-range break", overlay=true, calc_on_every_tick=false,
+     default_qty_type=strategy.fixed, default_qty_value=1, initial_capital=100000,
+     commission_type=strategy.commission.cash_per_contract, commission_value=0.62,
+     slippage=1, process_orders_on_close=false, close_entries_rule="ANY")
+
+orBars    = input.int(9,    "Opening range (bars)",            minval=1)
+firstBar  = input.int(9,    "First bar that may signal",       minval=1)
+lastBar   = input.int(53,   "Last bar that may signal")
+flatBar   = input.int(77,   "Flat by this bar")
+gapMin    = input.float(0.15, "Minimum gap above prior close (%)", step=0.05)
+stopATR   = input.float(0.25, "Stop (x ATR14 of daily bars)",  step=0.05, minval=0.05)
+atrLen    = input.int(14,   "ATR length (sessions)",           minval=2)
+
+// ---------- session state, built from finished sessions only ----------
+var float sO = na                                                               // the session being traded
+var float sH = na
+var float sL = na
+var float sC = na
+var float prevC = na                                                            // close of the previous session
+var float atr   = na                                                            // Wilder ATR through the previous session
+var int   nTR   = 0
+var float sumTR = 0.0
+var int   bar   = 0                                                             // bars since this session opened
+var float orHigh = na
+var bool  done   = false
+
+newSess = ta.change(time("D")) != 0
+if newSess
+    // close out the session that just finished (skip until a whole session has been seen: a na high would
+    // poison the running sum, because math.max(na, x) is na in Pine)
+    if not na(sC) and not na(sH) and not na(sL)
+        tr = na(prevC) ? sH - sL : math.max(sH - sL, math.max(math.abs(sH - prevC), math.abs(sL - prevC)))
+        if na(atr)
+            nTR  += 1
+            sumTR += tr
+            if nTR >= atrLen
+                atr := sumTR / atrLen
+        else
+            atr := (atr * (atrLen - 1) + tr) / atrLen
+        prevC := sC                                 // now: the prior session's close, what today's gap uses
+    sO := open
+    sH := high
+    sL := low
+    bar := 0
+    orHigh := na
+    done := false
+else
+    sH := math.max(sH, high)
+    sL := math.min(sL, low)
+    bar += 1
+sC := close
+
+if bar < orBars
+    orHigh := na(orHigh) ? high : math.max(orHigh, high)
+
+gapPct = 100.0 * (sO - prevC) / prevC
+ready  = not na(orHigh) and not na(atr) and atr > 0 and not na(prevC)
+
+if ready and not done and strategy.position_size == 0 and bar >= firstBar and bar <= lastBar and gapPct > gapMin and close > orHigh
+    strategy.entry("A", strategy.long)
+    done := true
+
+if strategy.position_size > 0
+    strategy.exit("A stop", from_entry="A", stop=strategy.position_avg_price - stopATR * atr)
+    if bar >= flatBar or session.islastbar
+        strategy.close("A", comment="flat by close")
+
+plot(orHigh, "opening-range high", color=color.new(color.orange, 0), style=plot.style_linebr, linewidth=2)
+plot(atr, "ATR14 (sessions)", display=display.data_window)
+plot(gapPct, "gap %", display=display.data_window)
