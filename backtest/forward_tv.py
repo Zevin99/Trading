@@ -16,6 +16,7 @@ against the Globex bars to see whether the price traded through the move or jump
     python backtest/forward_tv.py bars1.json [bars2.json ...]      (files written by the TradingView MCP tool)
 """
 import datetime
+from zoneinfo import ZoneInfo
 import json
 import os
 import sys
@@ -26,7 +27,7 @@ import pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data1m  # noqa: E402
 
-ET = datetime.timezone(datetime.timedelta(hours=-5))      # the bars' stamps are in New York standard time
+ET = ZoneInfo("America/New_York")   # a real zone, not a fixed offset: summer sessions are EDT (UTC-4)
 OPEN_MIN = 9 * 60 + 30
 SLOTS = 390
 SLOT_END = 385            # the 15:55 bar

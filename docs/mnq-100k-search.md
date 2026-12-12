@@ -286,3 +286,41 @@ pays. To be paid in 21 sessions you need ~$2,850-3,100 of profit with a $1,000 t
 Fastest honest path found: candidate A, 3-5 MNQ in the eval, 1 funded. Builder 25K: paid within 3 months 0.9-1.5%, within a year
 49-53%, median 39-43 weeks, 2-year net $1,207-1,211. Rapid 25K: within a year 36-37%, median 50-51 weeks, net $1,525-1,535.
 Builder pays sooner, Rapid pays more.
+
+## Live-data tests via the TradingView feed (Dec 2026)
+
+**Feed check first.** `CME_MINI:NQ1!` RTH 1-minute bars against the Databento history on 13 overlapping sessions:
+5,070 minutes, mean |close difference| 0.0004 pts, 100% identical. The two feeds are the same data.
+
+**Forward test** (`backtest/forward_tv.py`). The Databento history every search used ends 2026-11-26, so the 11 sessions
+from 2026-11-27 to 2026-12-11 were never seen by any search, gate or parameter choice. Candidate A on them: **2 trades,
+both winners, +$393 at 1 MNQ** (+$140, +$252, both held to 15:55, neither stopped). It stood aside on the other 9: seven
+had no qualifying gap, one gapped up but never broke the 45-minute range, one was a holiday half-session. Two trades
+prove nothing; it is a reality check on live bars, not evidence. One session (2026-12-04, gap -1.71%) was checked by
+hand on the Globex hourly bars: the price traded continuously through the move, so it was a real sell-off, not a roll.
+
+**A 5-minute version reproduces the 1-minute engine** (`backtest/validate_5m.py`): 599 vs 590 trades, $17,690 vs
+$17,817, correlation of daily results 0.997. So markets where only 5-minute history is deep enough can be tested the same way.
+
+**The rule on index futures the search never saw** (`backtest/crossmarket_tv.py`), 2026-07-24 to 2026-12-11, ~98 sessions
+each, each market's own tick size and micro value, results in R:
+
+| market | trades | % of sessions | avg R | net $ (1 micro) |
+|---|---|---|---|---|
+| NQ Nasdaq-100 | 22 | 22.2% | -0.053 | -316 |
+| ES S&P 500 | 24 | 24.5% | -0.062 | -178 |
+| YM Dow Jones | 17 | 17.3% | +0.057 | +87 |
+| RTY Russell 2000 | 14 | 14.3% | -0.292 | -148 |
+
+Pooled: 77 trades, -0.075 R. NQ's trade rate (22.2%) matches the historical 22%, and our own 1-minute engine agrees on
+the overlapping window (22 trades, -0.134 R, -$410), so the script is right: **this recent stretch is genuinely flat to
+negative in all four US index futures at once.**
+
+**Has the edge decayed?** Split at 2025: 2016-2024 **+0.324 R** (n=486, $15,310) vs 2025-2026 **+0.081 R** (n=104,
+$2,507) - a drop of 0.243 R, 2.1 standard errors. Suggestive, not conclusive. Against that: the rolling 60-trade average
+has never been negative (worst +0.004 R, now +0.200 R), and the last 80 trades made **+0.134 R, +$2,699**.
+
+**It is not a volatility problem.** By ATR quintile A earns +0.32 / +0.29 / +0.42 / +0.15 / +0.23 R - positive in all of
+them - and 51 of the last 53 trades were in the highest quintile, averaging +0.196 R and +$2,422. But today's ATR (885)
+is more than twice the median of even the highest quintile (425), i.e. outside anything in the 10-year history. That is
+the case for the 125-point stop cap, not for standing aside.
