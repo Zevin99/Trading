@@ -272,3 +272,36 @@ The structure is why: a first payout needs the funded account to climb from $0 t
 and the 32-session clock also has to contain passing the evaluation. Running the 25K's two permitted accounts does not
 help - both trade the same signals on the same days, so they are perfectly correlated and behave as one account at
 double size, which the table above shows is worse.
+
+## Size resolved: 4 micros, not 2 — the binding limit is the losing streak
+
+Three different ceilings apply at a 25-point stop ($50 a micro), and they disagree by 10x:
+
+| ceiling | allows |
+|---|---|
+| the plan's rule | 20 micros |
+| the $600 soft daily pause | 12 micros |
+| a single loss against the $1,000 drawdown | 20 micros |
+| **three losses in a row against $1,000** | **6 micros** |
+
+Three losses in a row happened 26 times in 11 years and five in a row three times, so the streak - not any single-day
+rule - is what actually binds. The plan's "20 micros" can never be used.
+
+Sweep at the 25-point stop, two-year accounts:
+
+| micros | 2016-23 NET | 2024+ NET | 2024+ med sessions to pass |
+|---|---|---|---|
+| 2 | +$128 | +$1,020 | 84 |
+| **3** | +$694 | **+$1,097** | 51 |
+| **4** | +$790 | **+$903** | **36** |
+| 6 | +$1,097 | -$71 | 24 |
+| 8 | +$1,216 | +$155 | 17 |
+| 12 | +$736 | -$617 | 15 |
+| 20 | -$1,216 | -$2,717 | 20 |
+
+The eras disagree above 4 micros - in-sample likes 8, out-of-sample does not - which is the usual warning. Positive in
+BOTH eras: 2, 3, 4 and 8. The consistent zone is **3-4 micros**, and the predicted streak ceiling of 6 lines up with
+where the out-of-sample column turns negative.
+
+**4 micros is the new recommendation**: 98% pass, median **36 sessions** out-of-sample against 84 at 2 micros, +$903 /
++$790 across the two eras. More than twice as fast as the previous leader for about the same money.
