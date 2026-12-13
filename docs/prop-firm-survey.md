@@ -83,3 +83,22 @@ generous enough that a random trader profits too. The real rule's edge is clear 
 (0.6: beats 100% of seeds in both eras), so the headline numbers are mostly the account structure, not the strategy.
 
 Cost of the volume: at size fraction 1.0 the simulation buys ~20 accounts a year (the 2024+ era); at 0.6, about 5.
+
+### Vest 1-Step evaluation (user pointed out Vest also sells evaluations), simulated with `backtest/vest_eval_sim.py`
+
+Reported $25K terms (review sites only): target 10% = $2,500 (builder offers 5/10/15/20%), static drawdown 6% = $1,500,
+no minimum days, no time limit, no consistency rule, split 80%, price $210-$430 by source. 2-Step reportedly removed from the
+builder 2026-11-23. Funded-stage claim rules are not in the snippets (assumed to mirror the Instant account: claim at $250).
+Fee assumed $375. Funding on the perpetual NOT modelled.
+
+| target | size fraction | 2024+ pass <=10 sessions | median sessions to pass | first claim <=32 sessions | NET per year 2016-23 / 2024+ |
+|---|---|---|---|---|---|
+| 5% ($1,250) | 0.3 | 26% | 20 | 27% | +$1,353 / +$2,453 |
+| 5% | 0.6 | 45% | 10 | 34% | +$1,135 / +$893 |
+| 5% | 1.0 | 42% | 12 | 37% | +$670 / +$394 |
+| 10% ($2,500) | 0.6 | 32% | 15 | 26% | +$737 / +$430 |
+| 20% ($5,000) | 0.6 | 17% | 23 | 15% | +$245 / -$1,497 |
+
+Control (20 coin-flip seeds): the real rule beats the control in 85-100% of seeds on the 5% rows. The control's mean NET is
+negative in 2024+ (-$185 to -$3,365), unlike the Instant account where the control profited, so the Evaluation structure
+rewards the strategy more than the Instant one. Pass within 10 sessions: real 25-45% vs control 18-28%.
