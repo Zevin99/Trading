@@ -209,3 +209,40 @@ gap is the overfitting signature.
 
 **Conclusion: 125 points at ~7 micros stays the configuration.** 75 points is statistically indistinguishable (+$423).
 Everything below 50 points is worse out-of-sample, and below 40 it is catastrophic.
+
+## 1 mini + micros, and a correction to the ATR figure (2026-12-13)
+
+**Correction first.** Earlier notes quoted a daily ATR near 860 points, taken from TradingView's 23-hour session.
+The cash-session ATR in this project's own data is **209 points**. So a 0.25 ATR stop is typically ~52 points and the
+125-point cap almost never binds. Statements elsewhere that lean on the 860 figure overstate the stop.
+
+**1 mini + micros (user request).** NQ mini = $20/point, MNQ micro = $2/point, so 1 mini + 5 micros = $30/point,
+15 micro-equivalents. 2024+, fixed size, two-year accounts:
+
+| size | $/pt | stop | passed | med sessions | paid <=32s | NET |
+|---|---|---|---|---|---|---|
+| 1 mini + 2 micro | 24 | 125pt | 98% | 14 | 6% | -$844 |
+| 1 mini + 5 micro | 30 | 125pt | 97% | 13 | 6% | -$1,466 |
+| 1 mini + 5 micro | 30 | 40pt | 97% | 13 | 4% | -$2,089 |
+| 7 micro | 14 | 25pt | 98% | 18 | 4% | +$237 |
+| **2 micro** | 4 | **25pt** | 84% | 84 | 1% | **+$1,020** |
+| **2 micro** | 4 | **40pt** | 83% | 99 | 2% | +$798 |
+
+One loss on 1 mini + 5 micros at a 125-point stop is $3,750 against a $1,000 drawdown. Every mini combination is
+firmly negative. **Smaller won.**
+
+**Control test, 25 coin-flip seeds.** The new leader is not an artifact:
+
+| config | era | REAL | control mean | control best | beats |
+|---|---|---|---|---|---|
+| 2 micro / 25pt | 2016-23 | +$128 | -$462 | -$130 | 100% |
+| 2 micro / 25pt | 2024+ | **+$1,020** | -$485 | +$428 | **100%** |
+| 2 micro / 40pt | 2016-23 | +$1,387 | -$377 | +$406 | 100% |
+| 2 micro / 40pt | 2024+ | +$798 | -$729 | +$238 | 100% |
+
+2 micros at a 25-40 point stop beats **every one of 25** coin-flip seeds in both eras - the cleanest control result in
+the project, and roughly double the +$435 from 1.3-cushion sizing at 125 points.
+
+**It still misses the stated targets.** Median 84-99 sessions to pass against a 10-session target, and 1-2% paid
+inside 32 sessions against a 6-week target. The configuration that makes the most money is the slowest one, and
+every configuration that passes in ~13 sessions loses money. That trade-off has now survived every test applied to it.
