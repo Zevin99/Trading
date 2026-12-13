@@ -305,3 +305,27 @@ where the out-of-sample column turns negative.
 
 **4 micros is the new recommendation**: 98% pass, median **36 sessions** out-of-sample against 84 at 2 micros, +$903 /
 +$790 across the two eras. More than twice as fast as the previous leader for about the same money.
+
+## Stop x contracts sweep (backtest/stop_sweep4.py): a plateau at 20-30 points, 3-5 micros
+
+28 cells (stops 15-60 points, 3-6 micros), full Builder simulation, fixed size, two-year accounts, $150 per evaluation.
+**17 of 28 are positive in both eras.** The eras agree in the 20-30 point band and diverge outside it: wide stops (40-60)
+are the best cells in 2016-2023 ($1,300-2,150) and lose money in 2024+; the 6-micro column goes negative out-of-sample
+at every stop.
+
+Top cells by the weaker era, with the 20-seed coin-flip control:
+
+| stop / micros | 2016-23 NET | 2024+ NET | 2024+ med sessions to pass | beats control (16-23 / 24+) |
+|---|---|---|---|---|
+| 30 pt / 3 | $1,255 | $1,148 | 38 | 100% / 95% |
+| 20 pt / 3 | $813 | $986 | 60 | - |
+| **25 pt / 4** | **$790** | **$903** | **36** | **100% / 100%** (control best -$56 / -$108) |
+| 20 pt / 4 | $926 | $792 | 38 | 100% / 100% |
+| 25 pt / 5 | $1,197 | $652 | 30 | - |
+
+Eight adjacent cells are positive in both eras, so the result is a region, not a spike - the neighbourhood test this
+project uses against overfitting. **25 pt / 4 micros stays the recommendation**: it beats every control seed in both
+eras and passes in a median 36 sessions out-of-sample. Faster cells exist (5 micros: 30 sessions, 6 micros: 20-24) but
+give up $250-$1,000 of 2024+ net each step.
+
+Still unmet: the 10-session pass target. The fastest cell that makes money in both eras passes in ~30 sessions.
