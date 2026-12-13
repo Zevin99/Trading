@@ -1,0 +1,188 @@
+//@version=6
+strategy("Candidate A + MFFU 25K Builder account", overlay = true, initial_capital = 25000,
+     default_qty_type = strategy.fixed, default_qty_value = 1, commission_type = strategy.commission.cash_per_contract,
+     commission_value = 0.62, slippage = 1, process_orders_on_close = true, calc_on_every_tick = false,
+     margin_long = 0, margin_short = 0, max_boxes_count = 100, max_lines_count = 200, max_labels_count = 300)
+
+// THE RULE (daybot/RULES.md). Run on MNQ1! or NQ1!, 5-minute chart, New York time. Entry green, stop and exit red.
+//  gap up > 0.15% -> take the high of 09:30-10:15 -> buy a 5m close above it between 10:20 and 14:00 -> stop
+//  0.25 x daily ATR(14) capped at 125 pts -> flat at 15:55. Long only, one trade a day.
+// ON TOP OF IT, the MFFU 25K Builder account is tracked bar by bar: the $1,000 EOD trailing floor that locks at +$100,
+// the $600 soft daily pause, the 20-micro cap, the $1,500 target, and cushion-based position sizing.
+// This is a simulation of a rule, not advice. Its edge is small and unproven forward - paper only.
+
+// ---------------------------------------------------------------- inputs
+gapMin   = input.float(0.15, "Min gap up, %", step = 0.01, group = "Rule") / 100
+orMins   = input.int(45, "Opening range, minutes", minval = 5, group = "Rule")
+firstEnt = input.int(10 * 60 + 20, "Earliest entry (bar close), min after midnight", group = "Rule")
+lastEnt  = input.int(14 * 60, "Latest entry (bar close), min after midnight", group = "Rule")
+flatAt   = input.int(15 * 60 + 55, "Flat at (bar start), min after midnight", group = "Rule")
+atrMult  = input.float(0.25, "Stop = x daily ATR(14)", step = 0.05, group = "Rule")
+stopCap  = input.float(125, "Stop cap, points", group = "Rule")
+
+useAcct  = input.bool(true,  "Size from the account cushion", group = "MFFU account")
+cushFrac = input.float(0.35, "Cushion fraction per trade", step = 0.05, minval = 0.05, group = "MFFU account",
+     tooltip = "Fraction of the room above the trailing floor that one losing trade may cost. 0.35 was the best tested; 0.6 was the older setting.")
+worstMult= input.float(1.3,  "Worst-case slip vs the stop", step = 0.1, group = "MFFU account",
+     tooltip = "On 99% of tested trades the worst open loss was under 1.3x the stop distance. Sizing uses that, not the stop itself.")
+maxQty   = input.int(20, "Max micros (plan limit)", minval = 1, maxval = 20, group = "MFFU account")
+target   = input.float(1500, "Evaluation target, $", group = "MFFU account")
+mll      = input.float(1000, "Max loss limit (trailing), $", group = "MFFU account")
+lockAt   = input.float(100,  "Floor locks at, $", group = "MFFU account")
+softDLL  = input.float(600,  "Soft daily loss pause, $", group = "MFFU account")
+showTbl  = input.bool(true, "Show the account panel", group = "Display")
+showDraw = input.bool(true, "Draw range, entry, stop, exit", group = "Display")
+
+GREEN = color.new(#26a69a, 0)
+RED   = color.new(#ef5350, 0)
+BLUE  = color.new(#5b9cf6, 0)
+AMBER = color.new(#f0a202, 0)
+
+// ---------------------------------------------------------------- session clock
+mn     = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+inRth  = mn >= 570 and mn < 960
+newDay = inRth and not inRth[1]
+barMin = timeframe.in_seconds() / 60
+lastBar= session.islastbar_regular
+dATR   = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+
+// ---------------------------------------------------------------- rule state
+var float rthClose = na
+var float orH   = na
+var float orL   = na
+var float entry = na
+var float stp   = na
+var bool  traded   = false
+var bool  eligible = false
+var box   orBox    = na
+var line  entLine  = na
+var line  stpLine  = na
+
+// ---------------------------------------------------------------- MFFU account state
+var float peak     = 0.0          // highest end-of-day balance
+var float floorLvl = 0.0          // trailing floor, set below from mll
+var float dayStart = 0.0          // realized balance at the start of today
+var bool  paused   = false        // soft daily loss hit -> no more trading today
+var bool  breached = false        // floor breached -> account dead
+var bool  passed   = false        // reached the target
+var int   tdays    = 0
+var int   passBar  = 0
+var int   breachBar= 0
+if bar_index == 0
+    floorLvl := -mll
+
+bal = strategy.netprofit                       // realized account balance (starts at 0)
+eq  = strategy.equity - strategy.initial_capital   // balance including open P&L
+
+if newDay
+    orH := na
+    orL := na
+    entry := na
+    stp := na
+    traded := false
+    paused := false
+    dayStart := bal
+    eligible := not na(rthClose) and (open / rthClose - 1) > gapMin
+
+if inRth
+    rthClose := close
+
+// opening range
+if inRth and mn < 570 + orMins
+    orH := na(orH) ? high : math.max(orH, high)
+    orL := na(orL) ? low : math.min(orL, low)
+    if eligible and showDraw and not breached
+        if na(orBox)
+            orBox := box.new(bar_index, orH, bar_index, orL, bgcolor = color.new(BLUE, 90), border_color = BLUE)
+        else
+            box.set_right(orBox, bar_index)
+            box.set_top(orBox, orH)
+            box.set_bottom(orBox, orL)
+
+// ---------------------------------------------------------------- account checks, bar by bar
+// floor breach uses the equity low of the bar while a position is open (the plan tests it intraday)
+openRisk = strategy.position_size > 0 ? (low - strategy.position_avg_price) * strategy.position_size * syminfo.pointvalue : 0.0
+if not breached and bal + openRisk <= floorLvl
+    breached := true
+    breachBar := bar_index
+    strategy.close_all(comment = "BREACH")
+    if showDraw
+        label.new(bar_index, high, "ACCOUNT BREACHED", style = label.style_label_down, color = RED, textcolor = color.white, size = size.normal)
+
+// soft daily loss: close out and stop for the day (it does NOT kill the account)
+dayPnL = bal - dayStart + (strategy.position_size > 0 ? (close - strategy.position_avg_price) * strategy.position_size * syminfo.pointvalue : 0.0)
+if not breached and not paused and dayPnL <= -softDLL
+    paused := true
+    strategy.close_all(comment = "soft DLL")
+    if showDraw
+        label.new(bar_index, low, "soft $" + str.tostring(softDLL, "#") + " pause", style = label.style_label_up, color = AMBER, textcolor = #101010)
+
+if not passed and not breached and bal >= target
+    passed := true
+    passBar := bar_index
+    if showDraw
+        label.new(bar_index, high, "EVALUATION PASSED in " + str.tostring(tdays) + " days", style = label.style_label_down, color = GREEN, textcolor = color.white, size = size.normal)
+
+// ---------------------------------------------------------------- entry
+stopPts  = math.min(atrMult * dATR, stopCap)
+riskOne  = stopPts * syminfo.pointvalue * worstMult                    // $ a single contract can lose, worst case
+cushion  = bal - floorLvl
+qty      = useAcct ? math.min(maxQty, math.max(1, math.floor(cushFrac * cushion / math.max(riskOne, 1)))) : 1
+barEnd   = mn + barMin
+canEnter = not breached and not paused and not passed and eligible and not traded and strategy.position_size == 0 and mn >= 570 + orMins and barEnd >= firstEnt and barEnd <= lastEnt and close > orH
+
+if canEnter
+    traded := true
+    entry := close
+    stp := close - stopPts
+    tdays += 1
+    strategy.entry("Long", strategy.long, qty = qty, comment = "BUY x" + str.tostring(qty))
+    if showDraw
+        label.new(bar_index, low, "BUY " + str.tostring(qty) + " @ " + str.tostring(entry, "#.00"), style = label.style_label_up, color = GREEN, textcolor = color.white)
+        entLine := line.new(bar_index, entry, bar_index + 1, entry, color = GREEN, width = 2)
+        stpLine := line.new(bar_index, stp, bar_index + 1, stp, color = RED, width = 2, style = line.style_dashed)
+
+// ---------------------------------------------------------------- exits
+if strategy.position_size > 0
+    strategy.exit("Stop", "Long", stop = stp)
+    if showDraw and not na(entLine)
+        line.set_x2(entLine, bar_index)
+        line.set_x2(stpLine, bar_index)
+    if mn >= flatAt or lastBar
+        strategy.close("Long", comment = "15:55")
+        if showDraw
+            label.new(bar_index, close, "EXIT " + str.tostring(close, "#.00"), style = label.style_label_down, color = RED, textcolor = color.white)
+
+// ---------------------------------------------------------------- end of day: trail the floor
+if lastBar and not breached
+    if bal > peak
+        peak := bal
+        floorLvl := math.min(peak - mll, lockAt)
+
+// ---------------------------------------------------------------- panel
+var table tb = table.new(position.top_right, 2, 8, border_width = 1)
+if showTbl and barstate.islast
+    status = breached ? "BREACHED" : passed ? "PASSED" : paused ? "paused today" : "running"
+    stCol  = breached ? RED : passed ? GREEN : AMBER
+    table.cell(tb, 0, 0, "MFFU 25K Builder", bgcolor = #1a1f2b, text_color = #d1d4dc)
+    table.cell(tb, 1, 0, status, bgcolor = stCol, text_color = color.white)
+    table.cell(tb, 0, 1, "balance", text_color = #d1d4dc)
+    table.cell(tb, 1, 1, "$" + str.tostring(bal, "#.00"), text_color = bal >= 0 ? GREEN : RED)
+    table.cell(tb, 0, 2, "trailing floor", text_color = #d1d4dc)
+    table.cell(tb, 1, 2, "$" + str.tostring(floorLvl, "#.00"), text_color = #d1d4dc)
+    table.cell(tb, 0, 3, "cushion", text_color = #d1d4dc)
+    table.cell(tb, 1, 3, "$" + str.tostring(cushion, "#.00"), text_color = #d1d4dc)
+    table.cell(tb, 0, 4, "to target", text_color = #d1d4dc)
+    table.cell(tb, 1, 4, "$" + str.tostring(math.max(target - bal, 0), "#.00"), text_color = #d1d4dc)
+    table.cell(tb, 0, 5, "trading days used", text_color = #d1d4dc)
+    table.cell(tb, 1, 5, str.tostring(tdays), text_color = #d1d4dc)
+    table.cell(tb, 0, 6, "next size", text_color = #d1d4dc)
+    table.cell(tb, 1, 6, str.tostring(qty) + " micro", text_color = #d1d4dc)
+    table.cell(tb, 0, 7, "sessions to pass", text_color = #d1d4dc)
+    table.cell(tb, 1, 7, passed ? str.tostring(tdays) : "-", text_color = #d1d4dc)
+
+bgcolor(breached ? color.new(RED, 93) : strategy.position_size > 0 ? color.new(GREEN, 93) : na)
+plot(strategy.position_size > 0 ? stp : na, "Stop", RED, 1, plot.style_linebr)
+plot(strategy.position_size > 0 ? entry : na, "Entry", GREEN, 1, plot.style_linebr)
+plot(floorLvl, "Account floor $", color.new(RED, 60), 1, display = display.data_window)
+plot(bal, "Account balance $", color.new(GREEN, 60), 1, display = display.data_window)
