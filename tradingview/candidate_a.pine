@@ -1,0 +1,80 @@
+//@version=6
+indicator("Candidate A: gap-up opening-range long", overlay = true, max_boxes_count = 50, max_lines_count = 200, max_labels_count = 200)
+// Run on MNQ1! / NQ1!, 5-minute chart, New York time. Entry = green, stop and exit = red. A rule readout, not advice.
+gapMin   = input.float(0.15, "Min gap up, %", step = 0.01) / 100
+atrMult  = input.float(0.25, "Stop = x daily ATR(14)", step = 0.05)
+stopCap  = input.float(125, "Stop cap, points")
+orMins   = input.int(45, "Opening range, minutes")
+lastEnt  = input.int(14 * 60, "Last entry, minutes after midnight", minval = 600)
+flatAt   = input.int(15 * 60 + 55, "Flat at, minutes after midnight")
+GREEN = color.new(#26a69a, 0)
+RED = color.new(#ef5350, 0)
+BLUE = color.new(#5b9cf6, 0)
+
+mn      = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+newDay  = ta.change(time("D", "0000-2400", "America/New_York")) != 0
+inRth   = mn >= 570 and mn < 960
+dATR    = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+pClose  = request.security(syminfo.tickerid, "D", close[1], lookahead = barmerge.lookahead_on)
+
+var float orH = na
+var float orL = na
+var float gap = na
+var float entry = na
+var float stp = na
+var bool traded = false
+var bool inPos = false
+var bool eligible = false
+var box orBox = na
+var line entLine = na
+var line stpLine = na
+
+if newDay
+    orH := na
+    orL := na
+    entry := na
+    stp := na
+    traded := false
+    inPos := false
+    gap := open / pClose - 1
+    eligible := gap > gapMin
+    orBox := na
+
+if inRth and mn < 570 + orMins
+    orH := na(orH) ? high : math.max(orH, high)
+    orL := na(orL) ? low : math.min(orL, low)
+    if eligible
+        if na(orBox)
+            orBox := box.new(bar_index, orH, bar_index, orL, bgcolor = color.new(BLUE, 88), border_color = BLUE)
+        else
+            box.set_right(orBox, bar_index)
+            box.set_top(orBox, orH)
+            box.set_bottom(orBox, orL)
+
+// entry: a 5-minute bar CLOSES above the range high, close time between 10:20 and the last-entry time
+barEnd = mn + timeframe.in_seconds() / 60
+if eligible and not traded and barstate.isconfirmed and mn >= 570 + orMins and barEnd >= 620 and barEnd <= lastEnt and close > orH
+    traded := true
+    inPos := true
+    entry := close
+    stp := close - math.min(atrMult * dATR, stopCap)
+    label.new(bar_index, low, "BUY " + str.tostring(entry, "#.00"), style = label.style_label_up, color = GREEN, textcolor = color.white)
+    entLine := line.new(bar_index, entry, bar_index + 1, entry, color = GREEN, width = 2)
+    stpLine := line.new(bar_index, stp, bar_index + 1, stp, color = RED, width = 2, style = line.style_dashed)
+    line.new(bar_index, orH, bar_index + 1, orH, color = BLUE, style = line.style_dashed, extend = extend.none)
+    label.new(bar_index, stp, "STOP " + str.tostring(stp, "#.00"), style = label.style_label_up, color = RED, textcolor = color.white, xloc = xloc.bar_index)
+
+if inPos
+    line.set_x2(entLine, bar_index)
+    line.set_x2(stpLine, bar_index)
+    if low <= stp
+        inPos := false
+        label.new(bar_index, stp, "EXIT (stop) " + str.tostring(stp, "#.00") + "  " + str.tostring(stp - entry, "+#.0;-#.0") + " pts", style = label.style_label_down, color = RED, textcolor = color.white)
+    else if mn >= flatAt
+        inPos := false
+        label.new(bar_index, close, "EXIT 15:55 " + str.tostring(close, "#.00") + "  " + str.tostring(close - entry, "+#.0;-#.0") + " pts", style = label.style_label_down, color = RED, textcolor = color.white)
+
+bgcolor(inPos ? color.new(GREEN, 92) : na)
+plot(inPos ? stp : na, "Stop", RED, 1, plot.style_linebr)
+plot(inPos ? entry : na, "Entry", GREEN, 1, plot.style_linebr)
+alertcondition(traded and not traded[1], "Candidate A BUY", "Candidate A: close above the opening-range high.")
