@@ -222,7 +222,8 @@ def attempt(d0, dend, pl, has, nbars, best, worst, pnl, cal, keep, risk1, szp):
         if has[d]:
             if first < 0: first = d
             lastcal = cal[d]
-            c = (_size(frac, kmax, bal - floor, risk1[d]) if frac > 0.0 else (_size(ff, fk, bal - floor, risk1[d]) if ff > 0.0 else cf))
+            # funded stage sizes itself: ff/fk win when given, so an evaluation can be sized aggressively and the funded account conservatively
+            c = (_size(ff, fk, bal - floor, risk1[d]) if ff > 0.0 else (_size(frac, kmax, bal - floor, risk1[d]) if frac > 0.0 else cf))
             for k in range(nbars[d]):
                 if intraday and not closeonly:
                     pk = bal + c * best[d, k]

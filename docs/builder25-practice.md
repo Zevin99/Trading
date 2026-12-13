@@ -36,3 +36,33 @@ Double-check fixes: drive rules entering before 09:35 used bars not yet closed (
 - Best look-alikes ("two down days", "first 3 days of the month", "Mondays", "prior close in bottom 20%"): $15-35 per trade at 1 MNQ, t-stat 1-2.5,
   0.13-0.19 trades per session. Hold-out: two-down -$61/trade; first-3-days +$103 (35 trades); Mondays +$7; prior-low +$27.
 - A pass in under 20 sessions needs about $75 per session after costs. Best found: about $3-6 per session.
+
+## Speed to pass: the frontier, and two-stage sizing (backtest/speed_frontier.py)
+
+Target set by the user: pass an evaluation in 1-2 weeks, first payout within ~6 weeks.
+
+**The arithmetic.** $/session = (cushion fraction x cushion / 1.3) x (trades per session) x (edge in R). Candidate A trades
+0.21 sessions and earns 0.118R, so at a 0.6 cushion it makes ~$6.30/session. Passing in 10 sessions needs $150/session - 24x more.
+Note the stop size cancels out: a tighter stop buys more contracts but each earns proportionally less, so only frequency
+and edge move the number.
+
+**Single-stage frontier** (Candidate A, stop cap 125, re-buy at $150):
+
+| eval sizing | pass <=10d | blown | median sessions | EV/attempt IS | EV/attempt HO |
+|---|---|---|---|---|---|
+| 0.3 cushion | 1% | 1% | 101 | +$218 | -$5 |
+| 0.6 cushion / 10 max (kept) | 8% | 22% | 53 | +$179 | +$57 |
+| 1.3 cushion | 25% | 61% | 7 | -$20 | -$121 |
+
+**Two-stage sizing** (new): the kernel now lets the funded account size itself (prop_mffu25 `attempt`, ff/fk now win over
+frac/kmax). An evaluation only risks $150, so size it aggressively; the funded account is the asset, so size it to survive.
+
+| eval / funded | passed | got paid in 63 sessions | median sessions to pass | evals bought | net $ |
+|---|---|---|---|---|---|
+| 1.3 / 0.5 cushion IS | 88% | 11% | 13 | 2.2 | -$247 |
+| 1.3 / 0.5 cushion HO | 95% | 18% | 14 | 2.7 | -$292 |
+| 2.0 / 0.5 cushion HO | 95% | 22% | 12 | 3.3 | -$329 |
+
+Pass rate went from 24% to 88-95% and the median pass from 53 sessions to 13. **The evaluation is no longer the bottleneck.**
+The funded stage is: a first payout needs $1,350 of profit plus a 2-day cycle with the best day <= 50%, and at a survivable
+size Candidate A makes ~$13/session, so it takes ~100 sessions. Net stays negative because 2-3 evaluations are burned at $150.
