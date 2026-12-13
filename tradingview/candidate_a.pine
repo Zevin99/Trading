@@ -73,7 +73,7 @@ if inPos
     if low <= stp
         inPos := false
         label.new(bar_index, stp, "EXIT (stop) " + str.tostring(stp, "#.00") + "  " + str.tostring(stp - entry, "+#.0;-#.0") + " pts", style = label.style_label_down, color = RED, textcolor = color.white)
-    else if mn >= flatAt
+    else if mn >= flatAt or session.islastbar_regular
         inPos := false
         label.new(bar_index, close, "EXIT 15:55 " + str.tostring(close, "#.00") + "  " + str.tostring(close - entry, "+#.0;-#.0") + " pts", style = label.style_label_down, color = RED, textcolor = color.white)
 

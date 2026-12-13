@@ -85,12 +85,12 @@ if strategy.position_size > 0
     if showDraw and not na(entLine)
         line.set_x2(entLine, bar_index)
         line.set_x2(stpLine, bar_index)
-    if mn >= flatAt
+    if mn >= flatAt or session.islastbar_regular      // also on early-close days (no 15:55 bar), never hold overnight
         strategy.close("Long", comment = "15:55")
         if showDraw
             label.new(bar_index, close, "EXIT 15:55 " + str.tostring(close, "#.00"), style = label.style_label_down, color = RED, textcolor = color.white)
 
-if strategy.position_size[1] > 0 and strategy.position_size == 0 and mn < flatAt and showDraw
+if strategy.position_size[1] > 0 and strategy.position_size == 0 and mn < flatAt and not session.islastbar_regular[1] and showDraw
     label.new(bar_index, stp, "EXIT (stop) " + str.tostring(stp, "#.00"), style = label.style_label_down, color = RED, textcolor = color.white)
 
 bgcolor(strategy.position_size > 0 ? color.new(GREEN, 92) : na)
