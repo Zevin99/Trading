@@ -154,3 +154,28 @@ trader, because 1000/2500 is the gambler's-ruin number and noise swamps an 0.041
 is not a strategy problem - it is a coin flip you buy for the price of an evaluation.** The strategy's edge does not
 help you pass; it helps the funded account survive afterwards. The two goals need different things, and only the
 first one is reachable quickly.
+
+## Correction: the aggressive evaluation IS +EV, and beats its control (2026-12-13)
+
+Earlier runs judged aggressive sizing on 32-63 session horizons and before the two-stage sizing fix. Re-run over a
+two-year horizon with the funded account sized separately at 0.20 cushion, Candidate A, re-buying at $150:
+
+| eval sizing | passed | med sessions to pass | fees | paid you | NET | beats coin-flip |
+|---|---|---|---|---|---|---|
+| 0.35 cushion | 81% | 141 | $244 | $298 | +$54 | 88% of 25 seeds |
+| 1.0 cushion | 98% | 23 | $395 | $770 | **+$375** | 96% |
+| 1.3 cushion | 98% | **14** | $407 | $842 | **+$435** | 96% |
+| 2.0 cushion | 98% | 12 | $510 | $882 | +$372 | 96% |
+
+Against 25 coin-flip-direction seeds the control averages **-$845 to -$1,007** at these sizings while the real rule
+makes +$372 to +$435. The edge shows up exactly where it matters: the coin flip burns $1,599 of evaluations at 1.3
+cushion against the real rule's $407, because it cannot survive. This is the first result in the project that is
+positive out-of-sample AND clears its control.
+
+**What it does not deliver.** First payout arrives at a median of **169 sessions (2016-23) / 202 sessions (2024+)** -
+eight to ten months. Only 2% of accounts are paid within 32 sessions. Passing fast and getting paid fast remain
+different problems.
+
+**The sample caveat that matters most.** 2024+ holds 739 sessions and a two-year account consumes 504, so there are
+only ~1.5 non-overlapping windows. The 2024+ column is close to a single observation and its start dates overlap
+heavily. 2016-2023 agrees in direction (100% passed, 99% paid), which helps, but this is not 25 independent trials.
