@@ -71,7 +71,41 @@ var int   breachBar= 0
 if bar_index == 0
     floorLvl := -mll
 
+// ---------------------------------------------------------------- reality check: what a bad patch actually looks like
+// Counts from the real 590-trade backtest, 2016-2026 (backtest/adaptive_test.py, docs/builder25-practice.md).
+// They are here so a red day can be compared against history instead of against your mood.
+HIST_2   = 71          // times 2 losses in a row happened
+HIST_3   = 26
+HIST_4   = 12
+HIST_5   = 3           // and 5 was the longest run in 11 years
+HIST_DD  = 1607.0      // deepest drawdown, $ at 1 micro
+HIST_UW  = 281         // longest spell below a previous high, calendar days
+var int   lossStreak  = 0
+var int   winStreak   = 0
+var int   worstStreak = 0
+var float peakBal     = 0.0
+var int   peakTime    = 0
+var float worstDD     = 0.0
+if bar_index == 0
+    peakTime := time
+
 bal = strategy.netprofit                       // realized account balance (starts at 0)
+
+if strategy.closedtrades > nz(strategy.closedtrades[1])
+    lastP = strategy.closedtrades.profit(strategy.closedtrades - 1)
+    if lastP < 0
+        lossStreak := lossStreak + 1
+        winStreak := 0
+    else
+        winStreak := winStreak + 1
+        lossStreak := 0
+    worstStreak := math.max(worstStreak, lossStreak)
+if bal > peakBal
+    peakBal := bal
+    peakTime := time
+ddNow   = bal - peakBal
+worstDD := math.min(worstDD, ddNow)
+daysUW  = ddNow < 0 ? int((time - peakTime) / 86400000) : 0
 eq  = strategy.equity - strategy.initial_capital   // balance including open P&L
 
 if newDay
@@ -160,7 +194,7 @@ if lastBar and not breached
         floorLvl := math.min(peak - mll, lockAt)
 
 // ---------------------------------------------------------------- panel
-var table tb = table.new(position.top_right, 2, 8, border_width = 1)
+var table tb = table.new(position.top_right, 2, 14, border_width = 1)
 if showTbl and barstate.islast
     status = breached ? "BREACHED" : passed ? "PASSED" : paused ? "paused today" : "running"
     stCol  = breached ? RED : passed ? GREEN : AMBER
@@ -180,6 +214,25 @@ if showTbl and barstate.islast
     table.cell(tb, 1, 6, str.tostring(qty) + " micro", text_color = #d1d4dc)
     table.cell(tb, 0, 7, "sessions to pass", text_color = #d1d4dc)
     table.cell(tb, 1, 7, passed ? str.tostring(tdays) : "-", text_color = #d1d4dc)
+
+    streakTxt = lossStreak == 0 ? (winStreak > 0 ? str.tostring(winStreak) + " wins in a row" : "-") : str.tostring(lossStreak) + " losses in a row"
+    normal    = lossStreak <= 5
+    histTxt   = lossStreak <= 1 ? "normal" : lossStreak == 2 ? "happened " + str.tostring(HIST_2) + "x before" : lossStreak == 3 ? "happened " + str.tostring(HIST_3) + "x before" : lossStreak == 4 ? "happened " + str.tostring(HIST_4) + "x before" : lossStreak == 5 ? "happened " + str.tostring(HIST_5) + "x - the worst ever" : "LONGER than 11 years of history"
+    ddTxt     = ddNow >= 0 ? "at a new high" : "$" + str.tostring(-ddNow, "#") + " of the $" + str.tostring(HIST_DD, "#") + " worst"
+    verdict   = not normal ? "CHECK THE BOT, not the rule" : ddNow < -HIST_DD ? "deeper than anything tested" : "inside normal - do nothing"
+    vCol      = normal and ddNow > -HIST_DD ? GREEN : AMBER
+    table.cell(tb, 0, 8,  "- reality check -", bgcolor = #1a1f2b, text_color = #8a8f9c)
+    table.cell(tb, 1, 8,  "", bgcolor = #1a1f2b)
+    table.cell(tb, 0, 9,  "run", text_color = #d1d4dc)
+    table.cell(tb, 1, 9,  streakTxt, text_color = lossStreak > 0 ? RED : GREEN)
+    table.cell(tb, 0, 10, "is that normal?", text_color = #d1d4dc)
+    table.cell(tb, 1, 10, histTxt, text_color = normal ? #d1d4dc : AMBER)
+    table.cell(tb, 0, 11, "below your high by", text_color = #d1d4dc)
+    table.cell(tb, 1, 11, ddTxt, text_color = #d1d4dc)
+    table.cell(tb, 0, 12, "days below it", text_color = #d1d4dc)
+    table.cell(tb, 1, 12, daysUW == 0 ? "-" : str.tostring(daysUW) + " of " + str.tostring(HIST_UW), text_color = #d1d4dc)
+    table.cell(tb, 0, 13, "what to do", text_color = #d1d4dc)
+    table.cell(tb, 1, 13, verdict, bgcolor = vCol, text_color = #101010)
 
 bgcolor(breached ? color.new(RED, 93) : strategy.position_size > 0 ? color.new(GREEN, 93) : na)
 plot(strategy.position_size > 0 ? stp : na, "Stop", RED, 1, plot.style_linebr)
