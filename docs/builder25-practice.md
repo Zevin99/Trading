@@ -94,3 +94,29 @@ the buffer is "$1,100" in the table but "MLL + $100" in the text.
 **What survives.** Only this: a portfolio raises trades/session ~4x, and two-stage sizing passes evaluations in a median of
 7-9 sessions at a 98-100% rate, out-of-sample and on a second market. Passing fast is real. Converting to a payout is not
 demonstrated, and nothing here beats a coin flip.
+
+## "Make it learn from its mistakes" (backtest/adaptive_test.py, daybot/postmortem.py)
+
+Seven policies that react to the previous trade, run over Candidate A's real 590-trade sequence. None of them peeks.
+
+| policy | 2016-2023 | 2024+ | vs the plain rule |
+|---|---|---|---|
+| the plain rule (no learning) | $11,939 | $5,509 | - |
+| skip the trade after any loss | -$31 | $0 | **-$17,479** |
+| half size after a loss | $8,182 | $3,278 | -$5,988 |
+| sit out 4 trades after 2 losses | -$61 | $0 | **-$17,509** |
+| stop 10 trades when 3 of the last 5 lost | $6,577 | $1,618 | -$9,254 |
+| double while on a 2+ win streak | $12,315 | $6,232 | +$1,098 |
+| double after a loss (martingale) | $19,454 | $9,971 | +$11,978 |
+
+Every policy that pulls back after a loss destroys the edge, because **the correlation between one trade's result and the
+next is -0.09**. A loss carries no information about the next trade, so reacting to it only removes good trades.
+
+The martingale "wins" and is the dangerous row. Started at each of the 590 trades it passes in a median of 28 trades
+against the plain rule's 49 - but it blows the account **6%** of the time, and the longest losing run in 11 years is 5,
+which would put $4,032 on the last trade against a $1,000 floor. It is buying speed with ruin.
+
+**What can legitimately be learned** is in `daybot/postmortem.py`: rule breaks (late entry, wrong size, a widened stop, a
+missed exit, a skipped signal, a trade with no signal), cost drift (fills worse than the modelled 0.25 pt), and edge decay
+(a z-test on the running total, which needs ~148 trades before it means anything). Those are mistakes with right answers.
+A losing trade is not one.
