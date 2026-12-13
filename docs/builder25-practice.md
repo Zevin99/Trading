@@ -179,3 +179,33 @@ different problems.
 **The sample caveat that matters most.** 2024+ holds 739 sessions and a two-year account consumes 504, so there are
 only ~1.5 non-overlapping windows. The 2024+ column is close to a single observation and its start dates overlap
 heavily. 2016-2023 agrees in direction (100% passed, 99% paid), which helps, but this is not 25 independent trials.
+
+## Can it carry 10-20 micros? No - tight stops pass faster and then destroy the account (backtest/tight_stops.py)
+
+The plan allows 20 micros, but at a 125-point stop that is a $5,000 loss against a $1,000 floor. Carrying 10-20 micros
+needs a stop near 20-25 points, so the question is whether the edge survives one. Stops swept 125 -> 10 points.
+
+Raw edge per trade falls as the stop tightens, mostly through the win rate: **54% at 125 points, 48% at 50, 33% at 20.**
+
+Full Builder simulation (1.3 cushion eval, 0.20 funded, size also capped by the $600 soft daily pause):
+
+| stop | 2024+ passed | med sessions to pass | evaluations bought | fees | paid you | NET |
+|---|---|---|---|---|---|---|
+| 125 pt (~7 micros) | 98% | 20 | 2.4 | $358 | $775 | **+$417** |
+| 75 pt | 98% | 20 | 2.4 | $356 | $780 | **+$423** |
+| 50 pt | 98% | 17 | 3.4 | $514 | $720 | +$206 |
+| 40 pt | 98% | 15 | 5.2 | $777 | $638 | -$139 |
+| 30 pt | 98% | 12 | 9.9 | $1,490 | $697 | -$793 |
+| 25 pt (~15 micros) | 98% | 14 | 22.6 | $3,392 | $232 | -$3,159 |
+| 20 pt (~19 micros) | 97% | 13 | 34.3 | $5,141 | $411 | **-$4,731** |
+
+Tighter stops do pass faster per attempt - median 20 sessions down to 13. They also buy **34 evaluations instead of
+2.4**, because a 33% win rate against a trailing floor produces losing runs the account cannot survive. In-sample the
+tight stops still look fine (+$625 at 20 points over 2016-2023); out-of-sample they lose five thousand dollars. That
+gap is the overfitting signature.
+
+**The $600 soft daily pause also binds harder than expected**: it caps one loss at $600, which is 2 micros at a
+125-point stop. Including it moves the median pass from 14 sessions to 20 - about four weeks, not three.
+
+**Conclusion: 125 points at ~7 micros stays the configuration.** 75 points is statistically indistinguishable (+$423).
+Everything below 50 points is worse out-of-sample, and below 40 it is catastrophic.
