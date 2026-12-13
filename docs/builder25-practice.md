@@ -120,3 +120,37 @@ which would put $4,032 on the last trade against a $1,000 floor. It is buying sp
 missed exit, a skipped signal, a trade with no signal), cost drift (fills worse than the modelled 0.25 pt), and edge decay
 (a z-test on the running total, which needs ~148 trades before it means anything). Those are mistakes with right answers.
 A losing trade is not one.
+
+## The speed limit (backtest/speed_limit.py, multimarket.py) — read 2026-12-13
+
+Target: pass in 1-2 weeks, payout within six weeks. Three levers tested.
+
+**Lever 1 - a different MFFU plan.** No Builder size has a friendlier target-to-drawdown ratio than the 25K's 1.5.
+50K Default ties at 1.5; 50K Add-On, 100K and 150K are all 2.0, i.e. harder. The 25K is also the best size for a FAST
+payout: lowest minimum payout ($250 vs $500/$1,000/$1,500), lowest buffer ($1,100), and 2 sim accounts per user
+instead of 1. The user is already on the right plan. Prices are published only for the 50K ($153 Default / $125 Add-On);
+the 25K price is not stated anywhere on the help centre.
+
+**Lever 2 - a second market.** Candidate A on NQ and ES x4 together: frequency 0.21 -> 0.27 trades/session (they
+overlap on 16% of sessions), and the results correlate **+0.79** on the days both fire. Risk-adjusted return moves
+0.041 -> 0.044 per session. It is the same bet twice, not diversification.
+
+**Lever 3 - the arithmetic itself.** The evaluation is a biased random walk: reach +$1,500 before a floor trailing
+$1,000 under the peak. Only the per-session Sharpe decides it; size is a free dial, so each row below takes the best
+size for that horizon.
+
+| per-session Sharpe | 10 sessions | 21 sessions | 63 sessions |
+|---|---|---|---|
+| 0.041 Candidate A | 40% | 41% | 41% |
+| 0.13 world-class fund (2.0/yr) | 47% | 48% | 58% |
+| 0.25 four times world-class | 57% | 64% | 81% |
+| 0.75 fantasy | 92% | 99% | 100% |
+
+To pass inside 10 sessions at 75% confidence needs a per-session Sharpe of 0.45 — **7 annualised**. At 90%, 0.71 —
+**11 annualised**. The best funds in history run about 2.
+
+**The conclusion that matters.** At short horizons the pass rate is ~40% for Candidate A and ~40% for a zero-edge
+trader, because 1000/2500 is the gambler's-ruin number and noise swamps an 0.041 drift over two weeks. **Passing fast
+is not a strategy problem - it is a coin flip you buy for the price of an evaluation.** The strategy's edge does not
+help you pass; it helps the funded account survive afterwards. The two goals need different things, and only the
+first one is reachable quickly.
