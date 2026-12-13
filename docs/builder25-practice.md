@@ -66,3 +66,31 @@ frac/kmax). An evaluation only risks $150, so size it aggressively; the funded a
 Pass rate went from 24% to 88-95% and the median pass from 53 sessions to 13. **The evaluation is no longer the bottleneck.**
 The funded stage is: a first payout needs $1,350 of profit plus a 2-day cycle with the best day <= 50%, and at a survivable
 size Candidate A makes ~$13/session, so it takes ~100 sessions. Net stays negative because 2-3 evaluations are burned at $150.
+
+## Portfolio + two-stage sizing: a positive result that did NOT survive its control
+
+Chasing frequency (the only lever the equation leaves), 19 family-picked components were run as ONE Builder account
+(backtest/portfolio_speed.py, portfolio_validate.py). Frequency rose from 0.21 to 0.80 trades/session.
+
+With a tight same-day risk cap ($150) and gentle two-stage sizing (eval 0.35 cushion, funded 0.20):
+
+| market | passed | paid in 63 sessions | median sessions to pass | net $/attempt |
+|---|---|---|---|---|
+| NQ 2016-2023 (components chosen here) | 100% | 66% | 7 | +$408 |
+| NQ 2024+ | 98% | 66% | 8 | +$278 |
+| ES x4 2024+ (never used to choose anything) | 99% | 56% | 9 | +$260 |
+
+**It fails its control.** The identical pipeline with coin-flip trade directions scores BETTER: 98% passed, 70% paid,
+**+$473** on 2024+. The strategies subtract value. ES also nets +$260 while its raw edge is NEGATIVE (-$3.86/session).
+So the money is not an edge; it is an artifact of how the plan is modelled: risk $150 against a near-driftless climb to the
+payout buffer, with the floor locking at +$100.
+
+**The load-bearing assumption is unverified.** The MFFU Builder page (read 2026-12-13) does NOT state what happens to the
+balance or to the trailing MLL after an approved payout. This simulation assumes the floor stays locked at +$100 while the
+balance drops to the buffer, which hands back a full $1,000 cushion for every subsequent payout cycle. That assumption is
+what generates the positive number, and it is exactly the assumption the rules do not cover. Also unreconciled on that page:
+the buffer is "$1,100" in the table but "MLL + $100" in the text.
+
+**What survives.** Only this: a portfolio raises trades/session ~4x, and two-stage sizing passes evaluations in a median of
+7-9 sessions at a 98-100% rate, out-of-sample and on a second market. Passing fast is real. Converting to a payout is not
+demonstrated, and nothing here beats a coin flip.

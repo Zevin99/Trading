@@ -91,6 +91,11 @@ def main():
           % (len(c1), len(c3), len(st_in), len(st_ho), POL.tolist()), flush=True)
     res = {}; ntr = {}
     for tag, cfg in (("real", 1), ("ctrl", 0)):
+        # the kernels only consult sg when the config's seed field is non-zero (miner100k index 14, miner_v3 index 15).
+        # Leaving it at 0 silently disables the control, so set it here.
+        c1 = c1.copy(); c3 = c3.copy()
+        c1[:, 14] = 0.0 if cfg else 1.0
+        c3[:, 15] = 0.0 if cfg else 1.0
         sg1 = np.ones((len(c1), S)) if cfg else rng.choice(np.array([-1.0, 1.0]), size=(len(c1), S))
         sg3 = np.ones((len(c3), S)) if cfg else rng.choice(np.array([-1.0, 1.0]), size=(len(c3), S))
         r1 = np.zeros((len(c1), POL.shape[0], 8)); n1 = np.zeros(len(c1), np.int64)
