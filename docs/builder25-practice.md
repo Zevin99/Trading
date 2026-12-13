@@ -246,3 +246,29 @@ the project, and roughly double the +$435 from 1.3-cushion sizing at 125 points.
 **It still misses the stated targets.** Median 84-99 sessions to pass against a 10-session target, and 1-2% paid
 inside 32 sessions against a 6-week target. The configuration that makes the most money is the slowest one, and
 every configuration that passes in ~13 sessions loses money. That trade-off has now survived every test applied to it.
+
+## Funded sizing swept: protecting the account wins, and the 6-week payout tops out near 6%
+
+Hypothesis: a funded account only costs ~$300 to replace (re-pass the evaluation), so maybe it should be pushed hard
+for a fast payout rather than protected. Tested on the 2-micro / 25-point leader, eval size held constant:
+
+| funded size | 2024+ got paid | med sessions to 1st payout | paid <=32 sessions | NET |
+|---|---|---|---|---|
+| **2 micro (protect)** | **79%** | 212 | 1% | **+$1,020** |
+| 4 micro | 79% | 212 | 1% | +$1,074 |
+| 7 micro | 20% | 121 | 0% | -$613 |
+| 12 micro | 21% | 122 | 0% | -$603 |
+| 20 micro (max push) | 18% | 126 | 0% | -$653 |
+
+Pushing does shorten the wait for the few that survive (346 -> 121 sessions) but only a fifth of them survive, and the
+net turns negative. **Protect the funded account.** 2-4 micros is the answer; they are indistinguishable.
+
+**The 6-week payout, settled.** Across every configuration tested in this project - eval sizing 0.35 to 2.0 cushion,
+fixed sizes from 2 micros to 1 mini + 5 micros, stops from 10 to 125 points, funded sizing 2 to 20 micros, a 19-strategy
+portfolio and a second market - the highest share of accounts paid inside 32 sessions is **about 6%**, and every
+configuration reaching it loses money. At the profitable settings it is **1-2%**.
+
+The structure is why: a first payout needs the funded account to climb from $0 to $1,350 (the $1,100 buffer plus $250),
+and the 32-session clock also has to contain passing the evaluation. Running the 25K's two permitted accounts does not
+help - both trade the same signals on the same days, so they are perfectly correlated and behave as one account at
+double size, which the table above shows is worse.
