@@ -55,3 +55,31 @@ Findings:
 
 Caveats: every fee is assumed at $150 (MFFU's pages give none), post-payout drawdown rules are unstated on most pages, and
 several snippet figures conflict. Re-run `backtest/plan_compare.py` with real vectors once a firm's page is read in full.
+
+## Vest Markets / Vest Capital instant account (user request, 2026-12-13)
+
+**Every term here is from review and affiliate pages; no official Vest page was read.** The same pages disagree on key points.
+Reported: Instant account with no evaluation and no target; price equal to the maximum drawdown ($10-$2,000); static drawdown of
+about 6% that never trails; 95% split on instant accounts; on-demand claims, ~$1 minimum, no stated cap, paid in USDC within
+~24h. Trades are on Vest's **perpetual** NQ/ES (not CME contracts): taker fee 0.25 bp of notional a side plus hourly funding.
+Open questions: the docs reportedly say "real Vest capital" while the terms say all accounts including Instant are
+simulated; the terms let Vest "modify, suspend, or terminate any aspect of the Program at any time in its sole discretion";
+Trustpilot shows zero reviews; US eligibility is unclear.
+
+Simulation (`backtest/vest_sim.py`): Candidate A, 25-point stop, claim all profit when the balance reaches W, re-buy after a breach, one-year horizon,
+funding NOT modelled, extra perp fee ~$0.34 per micro-equivalent per trade.
+
+| | 2016-23 | 2024+ |
+|---|---|---|
+| positive NET in every one of 27 settings (3 sizes x 3 claim levels x 3 sizing fractions) | yes | yes |
+| $25K account, claim at $250, size fraction 0.6: NET per year | +$1,392 | +$9,441 |
+| same, share of runs with a first claim inside 32 sessions | 69% | 71% |
+| same, median sessions to the first claim | 9 | 8 |
+
+**The coin-flip control also makes money.** 20 random-direction seeds on the same account average +$303 (2016-23) and +$464
+(2024+) for the $25K / $250 / 0.6 setting; at size fraction 1.0 the real rule beats only 65-75% of seeds and the $10K and $5K
+accounts beat 50%. The structure (pay a fixed price, losses capped at the price, profit claimable at 95% with no cap) is
+generous enough that a random trader profits too. The real rule's edge is clear only at the smaller size fraction
+(0.6: beats 100% of seeds in both eras), so the headline numbers are mostly the account structure, not the strategy.
+
+Cost of the volume: at size fraction 1.0 the simulation buys ~20 accounts a year (the 2024+ era); at 0.6, about 5.
