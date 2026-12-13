@@ -12,11 +12,11 @@ RED = color.new(#ef5350, 0)
 BLUE = color.new(#5b9cf6, 0)
 
 mn      = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
-newDay  = ta.change(time("D", "0000-2400", "America/New_York")) != 0
 inRth   = mn >= 570 and mn < 960
+newDay  = inRth and not inRth[1]          // first cash-session bar of the day (09:30)
 dATR    = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
-pClose  = request.security(syminfo.tickerid, "D", close[1], lookahead = barmerge.lookahead_on)
 
+var float rthClose = na                   // close of the last cash-session bar (the 15:55 bar), used for the gap
 var float orH = na
 var float orL = na
 var float gap = na
@@ -36,9 +36,12 @@ if newDay
     stp := na
     traded := false
     inPos := false
-    gap := open / pClose - 1
-    eligible := gap > gapMin
+    gap := na(rthClose) ? na : open / rthClose - 1
+    eligible := not na(rthClose) and gap > gapMin
     orBox := na
+
+if inRth
+    rthClose := close
 
 if inRth and mn < 570 + orMins
     orH := na(orH) ? high : math.max(orH, high)

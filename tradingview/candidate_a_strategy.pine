@@ -1,0 +1,99 @@
+//@version=6
+strategy("Candidate A strategy: gap-up opening-range long (MNQ)", overlay = true, initial_capital = 25000, default_qty_type = strategy.fixed, default_qty_value = 1,
+     commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1, process_orders_on_close = true,
+     calc_on_every_tick = false, margin_long = 0, margin_short = 0, max_boxes_count = 100, max_lines_count = 200, max_labels_count = 200)
+// THE RULE (daybot/RULES.md, paper only). Run on MNQ1! or NQ1!, 5-minute chart. New York time.
+//  1. Gap: today's 9:30 open is more than 0.15% above the previous day's close, else no trade today.
+//  2. Range: high of the first 45 minutes (9:30 to 10:15).
+//  3. Entry: a 5-minute bar CLOSES above that high, close time between 10:20 and 14:00. Long only. One trade a day.
+//  4. Stop: 0.25 x daily ATR(14), at most 125 points below the entry. No target.
+//  5. Exit: the stop, or flat at the close of the 15:55 bar.
+// Entry is drawn green, stop and exit red. This is a rule readout and a backtest, not advice, and it has no proven edge on new data.
+gapMin   = input.float(0.15, "Min gap up, %", step = 0.01, group = "Rule") / 100
+orMins   = input.int(45, "Opening range, minutes", minval = 5, group = "Rule")
+firstEnt = input.int(10 * 60 + 20, "Earliest entry (bar close), minutes after midnight", group = "Rule")
+lastEnt  = input.int(14 * 60, "Latest entry (bar close), minutes after midnight", group = "Rule")
+flatAt   = input.int(15 * 60 + 55, "Flat at (bar start), minutes after midnight", group = "Rule")
+atrMult  = input.float(0.25, "Stop = x daily ATR(14)", step = 0.05, group = "Stop")
+stopCap  = input.float(125, "Stop cap, points", group = "Stop")
+qtyFixed = input.int(1, "Contracts (used when risk $ is 0)", minval = 1, group = "Size")
+riskUsd  = input.float(0, "Risk per trade, $ (0 = use fixed contracts)", minval = 0, group = "Size")
+maxQty   = input.int(20, "Max contracts", minval = 1, group = "Size")
+showDraw = input.bool(true, "Draw range, entry, stop, exit", group = "Display")
+GREEN = color.new(#26a69a, 0)
+RED   = color.new(#ef5350, 0)
+BLUE  = color.new(#5b9cf6, 0)
+
+mn     = hour(time, "America/New_York") * 60 + minute(time, "America/New_York")
+inRth  = mn >= 570 and mn < 960
+newDay = inRth and not inRth[1]          // first cash-session bar of the day (09:30)
+barMin = timeframe.in_seconds() / 60
+dATR   = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+
+var float rthClose = na                   // close of the last cash-session bar (the 15:55 bar), used for the gap
+var float orH = na
+var float orL = na
+var float entry = na
+var float stp = na
+var bool traded = false
+var bool eligible = false
+var box orBox = na
+var line stpLine = na
+var line entLine = na
+
+if newDay
+    orH := na
+    orL := na
+    entry := na
+    stp := na
+    traded := false
+    eligible := not na(rthClose) and (open / rthClose - 1) > gapMin
+    orBox := na
+
+if inRth
+    rthClose := close
+
+if inRth and mn < 570 + orMins
+    orH := na(orH) ? high : math.max(orH, high)
+    orL := na(orL) ? low : math.min(orL, low)
+    if eligible and showDraw
+        if na(orBox)
+            orBox := box.new(bar_index, orH, bar_index, orL, bgcolor = color.new(BLUE, 88), border_color = BLUE)
+        else
+            box.set_right(orBox, bar_index)
+            box.set_top(orBox, orH)
+            box.set_bottom(orBox, orL)
+
+barEnd  = mn + barMin
+canEnter = eligible and not traded and strategy.position_size == 0 and mn >= 570 + orMins and barEnd >= firstEnt and barEnd <= lastEnt and close > orH
+
+if canEnter
+    stopPts = math.min(atrMult * dATR, stopCap)
+    qty = riskUsd > 0 ? math.min(maxQty, math.max(1, math.floor(riskUsd / (stopPts * syminfo.pointvalue)))) : qtyFixed
+    traded := true
+    entry := close
+    stp := close - stopPts
+    strategy.entry("Long", strategy.long, qty = qty, comment = "BUY")
+    if showDraw
+        label.new(bar_index, low, "BUY " + str.tostring(entry, "#.00"), style = label.style_label_up, color = GREEN, textcolor = color.white)
+        entLine := line.new(bar_index, entry, bar_index + 1, entry, color = GREEN, width = 2)
+        stpLine := line.new(bar_index, stp, bar_index + 1, stp, color = RED, width = 2, style = line.style_dashed)
+        label.new(bar_index, stp, "STOP " + str.tostring(stp, "#.00"), style = label.style_label_up, color = RED, textcolor = color.white)
+
+if strategy.position_size > 0
+    strategy.exit("Stop", "Long", stop = stp)
+    if showDraw and not na(entLine)
+        line.set_x2(entLine, bar_index)
+        line.set_x2(stpLine, bar_index)
+    if mn >= flatAt
+        strategy.close("Long", comment = "15:55")
+        if showDraw
+            label.new(bar_index, close, "EXIT 15:55 " + str.tostring(close, "#.00"), style = label.style_label_down, color = RED, textcolor = color.white)
+
+if strategy.position_size[1] > 0 and strategy.position_size == 0 and mn < flatAt and showDraw
+    label.new(bar_index, stp, "EXIT (stop) " + str.tostring(stp, "#.00"), style = label.style_label_down, color = RED, textcolor = color.white)
+
+bgcolor(strategy.position_size > 0 ? color.new(GREEN, 92) : na)
+plot(strategy.position_size > 0 ? stp : na, "Stop", RED, 1, plot.style_linebr)
+plot(strategy.position_size > 0 ? entry : na, "Entry", GREEN, 1, plot.style_linebr)
+// For alerts: add an alert on this strategy and choose "order fills" (alertcondition does not work inside strategies).
