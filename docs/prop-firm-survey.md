@@ -102,3 +102,20 @@ Fee assumed $375. Funding on the perpetual NOT modelled.
 Control (20 coin-flip seeds): the real rule beats the control in 85-100% of seeds on the 5% rows. The control's mean NET is
 negative in 2024+ (-$185 to -$3,365), unlike the Instant account where the control profited, so the Evaluation structure
 rewards the strategy more than the Instant one. Pass within 10 sessions: real 25-45% vs control 18-28%.
+
+### 2026 only (`backtest/year2026.py`): accounts started in 2026, followed to the last data day (2026-11-26)
+
+231 starting days. The rule at 1 micro with the 25-point stop made +$2,780 across 52 trades in 2026, about 1.75x its 11-year average
+(~$1,586), so a 2026-only read flatters every row. Late-year starts are cut off before they can finish (censoring).
+
+| account | passed | got paid | paid <=32 sessions | accounts bought | NET per account |
+|---|---|---|---|---|---|
+| MFFU Builder 25K, 4 micro | 94% | 36% | 6% | 3.5 | -$139 |
+| MFFU Rapid 25K, 4 micro | 40% | 34% | 8% | 5.0 | -$112 |
+| Vest 1-Step 5%, size 0.3 | 55% | 50% | 39% | 1.2 | +$1,734 |
+| Vest 1-Step 5%, size 0.6 | 81% | 55% | 46% | 8.3 | +$1,332 |
+| Vest Instant $25K, size 0.3 | n/a | 68% | 65% | 1.2 | +$2,016 |
+| Vest Instant $25K, size 0.6 | n/a | 82% | 77% | 8.3 | +$13,835 |
+
+Account bought 2026-01-02: MFFU Builder passed 2026-03-04, first payout 2026-04-30, received $1,600 for $150 in fees. Vest 1-Step 5%
+size 0.3 passed 2026-03-04, first claim 2026-03-31, 7 claims, received $6,822 for $375.
