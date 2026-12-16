@@ -65,16 +65,16 @@ align-items:center;justify-content:center;height:100vh"><div style="text-align:c
 
 class Api:
     """Called from the dashboard page (window.pywebview.api) to drive the docked browser."""
-    def __init__(self): self.win = None
+    def __init__(self): self._win = None          # MUST stay private: pywebview walks every public attribute of js_api and hangs on a window object
 
     def open_site(self, name):
         url = SITES.get(name)
-        if url and self.win: self.win.load_url(url); self.win.show(); return True
+        if url and self._win: self._win.load_url(url); self._win.show(); return True
         return False
 
     def nav(self, cmd):
         js = {"back": "history.back()", "forward": "history.forward()", "reload": "location.reload()"}.get(cmd)
-        if js and self.win: self.win.evaluate_js(js); return True
+        if js and self._win: self._win.evaluate_js(js); return True
         return False
 
 
@@ -102,9 +102,9 @@ def gui():
                                  x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=api)
     mode = os.environ.get("TD_BROWSER", "url")             # diagnostics: url | blank | none
     if mode == "url":
-        api.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
+        api._win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
     elif mode == "blank":
-        api.win = webview.create_window("Trade Desk browser", html=LOADING % "Pick a site from the dashboard's top bar.", x=left, y=0, width=sw - left, height=sh - 60)
+        api._win = webview.create_window("Trade Desk browser", html=LOADING % "Pick a site from the dashboard's top bar.", x=left, y=0, width=sw - left, height=sh - 60)
 
     def watch():
         t0 = time.time()
