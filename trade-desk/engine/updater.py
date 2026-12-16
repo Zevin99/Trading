@@ -40,25 +40,21 @@ def latest(token):
 
 
 def install(token, here, log=print):
-    """Download the newest build, unpack next to the app, and hand over to a small script that swaps the files after
-    the app closes. Your paper records, learned rules, browser logins and data are kept."""
+    """Download the newest installer and run it silently into this same folder. It replaces the program files only:
+    your paper records, learned rules, browser logins and data stay. The installer restarts the app when done."""
     lt = latest(token)
     if not lt: raise RuntimeError("no successful build found")
     arts = _get("%s/repos/%s/actions/runs/%d/artifacts" % (API, REPO, lt["id"]), token)["artifacts"]
-    art = next((a for a in arts if a["name"] == "TradeDesk-windows" and not a.get("expired")), None)
+    art = next((a for a in arts if a["name"] == "TradeDesk-Setup" and not a.get("expired")), None)
     if not art: raise RuntimeError("that build's download has expired; run a new build")
     log("downloading build #%d (%.0f MB)..." % (lt["run"], art["size_in_bytes"] / 1e6))
     data = _get(art["archive_download_url"], token, raw=True)
     stage = os.path.join(here, "_update")
+    os.makedirs(stage, exist_ok=True)
     zipfile.ZipFile(io.BytesIO(data)).extractall(stage)
+    setup = os.path.join(stage, "TradeDesk-Setup.exe")
     bat = os.path.join(here, "apply_update.bat")
-    open(bat, "w").write("""@echo off
-timeout /t 6 /nobreak >nul
-robocopy "%~dp0_update" "%~dp0" /E /XD desk_state browser_profile /NFL /NDL /NJH /NJS /NP
-rmdir /s /q "%~dp0_update"
-rmdir /s /q "%~dp0.numba_cache"
-start "" "%~dp0TradeDesk.exe"
-""")
-    log("update ready; restarting")
+    open(bat, "w").write('@echo off\ntimeout /t 4 /nobreak >nul\nrmdir /s /q "%%~dp0.numba_cache"\n"%s" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS "/DIR=%s"\n' % (setup, here))
+    log("update ready; the app will close, install and reopen")
     subprocess.Popen(["cmd", "/c", bat], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return lt

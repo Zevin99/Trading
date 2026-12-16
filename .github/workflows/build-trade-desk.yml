@@ -7,41 +7,54 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: trade-desk
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install -r trade-desk/requirements.txt pyinstaller
+      - run: pip install -r requirements.txt pyinstaller
       - name: Build exe
-        working-directory: trade-desk
-        run: pyinstaller --noconfirm --noconsole --name TradeDesk --collect-all webview --hidden-import clr --collect-all numba --collect-all llvmlite --add-data "engine;engine" --add-data "ui;ui" --add-data "seed_strategies.json;." --add-data "assets;assets" --icon assets/icon.ico app.py
-      - name: Smoke test (exe must start and answer)
-        working-directory: trade-desk
+        run: >
+          pyinstaller --noconfirm --noconsole --name TradeDesk --icon assets/icon.ico --splash assets/splash.png
+          --collect-all webview --hidden-import clr --collect-all numba --collect-all llvmlite
+          --exclude-module numba.tests --exclude-module llvmlite.tests --exclude-module pandas.tests --exclude-module numpy.tests
+          --add-data "engine;engine" --add-data "ui;ui" --add-data "seed_strategies.json;." --add-data "assets;assets" app.py
+      - name: Version file
+        shell: bash
+        run: echo "{\"run\": ${{ github.run_number }}, \"sha\": \"${GITHUB_SHA::7}\"}" > version.json
+      - name: Build installer
         shell: pwsh
         run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc /Qp "/DAppVer=${{ github.run_number }}" installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Install it silently and check the installed app starts
+        shell: pwsh
+        run: |
+          Start-Process installer_out/TradeDesk-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\tdtest' -Wait
+          if (-not (Test-Path C:\tdtest\TradeDesk.exe)) { Write-Host "::error::installer did not install TradeDesk.exe"; exit 1 }
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:NO_BROWSER="1"; $env:PORT="8801"
-          $p = Start-Process dist/TradeDesk/TradeDesk.exe -PassThru
-          Start-Sleep 25
-          (Invoke-WebRequest http://127.0.0.1:8801/api/state).StatusCode
-          Stop-Process $p -Force
+          $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
+          $ok = $false
+          for ($i=0; $i -lt 40; $i++) { Start-Sleep 3; try { Invoke-WebRequest http://127.0.0.1:8801/api/state -UseBasicParsing | Out-Null; $ok = $true; break } catch {} }
+          Stop-Process $p -Force -ErrorAction SilentlyContinue
+          if (Test-Path C:\tdtest\trade-desk-error.log) { $t = (Get-Content C:\tdtest\trade-desk-error.log -Raw) -replace "`r?`n"," | "; Write-Host "::error::START FAILED: $t" }
+          if (-not $ok) { Write-Host "::error::installed app did not answer"; exit 1 }
+          Write-Host "installed app answered"
       - name: Window test (the real GUI must open, not fall back to a browser)
         continue-on-error: true
-        working-directory: trade-desk
         shell: pwsh
         run: |
-          Copy-Item data dist/TradeDesk/data -Recurse -ErrorAction SilentlyContinue
-          $env:PORT="8802"; Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue
-          $p = Start-Process dist/TradeDesk/TradeDesk.exe -PassThru
+          Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue; $env:PORT="8802"
+          $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
           Start-Sleep 45
-          $log = "dist/TradeDesk/trade-desk-error.log"
+          $log = "C:\tdtest\trade-desk-error.log"
           if (Test-Path $log) { $t = (Get-Content $log -Raw) -replace "`r?`n"," | "; Write-Host "::error::GUI FAILED: $t"; Stop-Process $p -Force; exit 1 }
           Write-Host "window opened with no error log, process alive: $(-not $p.HasExited)"
-          Stop-Process $p -Force
-      - run: |
-          mkdir -p out/TradeDesk/data
-          cp -r trade-desk/dist/TradeDesk/* out/TradeDesk/ && cp trade-desk/data/* out/TradeDesk/data/
-          echo "{\"run\": ${{ github.run_number }}, \"sha\": \"${GITHUB_SHA::7}\"}" > out/TradeDesk/version.json
-          echo "Double-click TradeDesk.exe. If Windows warns, More info then Run anyway." > out/TradeDesk/README.txt
-        shell: bash
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
-        with: {name: TradeDesk-windows, path: out/TradeDesk}
+        with: {name: TradeDesk-Setup, path: trade-desk/installer_out/TradeDesk-Setup.exe, compression-level: 0}
