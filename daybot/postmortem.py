@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Learn from the mistakes that ARE mistakes.
 
-A losing trade is not a mistake: Candidate A wins 55% of the time, so the 45% are the price of the edge, and the
-correlation between one trade's result and the next is -0.09 (backtest/adaptive_test.py). There is nothing in a single
-loss to learn from, and every policy that reacted to one made the strategy worse.
+A losing trade is not a mistake. A rule that wins N% of the time pays for those wins with the losses, and if one trade's
+result does not predict the next (it did not for the strategy tested before the 2026-12 reset: correlation -0.09), there is
+nothing in a single loss to learn from. Every policy tested that reacted to one loss made the strategy worse.
 
 These things ARE mistakes, with a right answer, and this file finds them:
   1. RULE BREAKS      - the trade differs from what the rule said: wrong time, wrong size, stop moved, exit missed,
@@ -28,7 +28,9 @@ A day you traded with no signal: set "planned": null."""
 SLIP_PTS = 0.25          # modelled slippage per side
 FEE_RT = 1.24            # modelled commission per round turn, 1 micro
 PT_USD = 2.0             # MNQ dollars per point
-BT_MEAN, BT_SD = 29.6, 180.0     # Candidate A per-trade $ at 1 MNQ: mean and standard deviation from 590 backtest trades
+# Set these from YOUR strategy's backtest before the edge-decay test means anything:
+# BT_MEAN = mean $ per trade, BT_SD = standard deviation of $ per trade, both at the size you will trade.
+BT_MEAN, BT_SD = None, None      # unset after the 2026-12 strategy reset
 
 
 def _mins(hhmm):
@@ -67,7 +69,7 @@ def rule_breaks(t):
 
 
 def cost_drift(trades):
-    """Compare actual entry fills with the modelled slippage. Needs direction: Candidate A is always long."""
+    """Compare actual entry fills with the modelled slippage. Assumes long entries (paying more than planned is worse)."""
     diffs = []
     for t in trades:
         p, a = t.get("planned"), t.get("actual")
@@ -82,6 +84,9 @@ def cost_drift(trades):
 
 
 def edge_decay(pnls, mean=BT_MEAN, sd=BT_SD):
+    if mean is None or sd is None:
+        return dict(n=len(pnls), total=sum(pnls), expected=float("nan"), z=float("nan"), trades_needed=-1,
+                    verdict="BT_MEAN/BT_SD are unset - fill them in from your strategy's backtest first")
     """Is the live run worse than the backtest can explain? A z-test on the running total, not on any one trade.
     Returns the z-score and how many trades it would take before a verdict means anything."""
     n = len(pnls)
@@ -132,8 +137,9 @@ def report(trades):
     else:
         print("   %d fills, average %.2f pts worse than planned (model assumes %.2f)" % (cd["n"], cd["mean_pts"], cd["modelled"]))
         if cd["worse"]:
-            print("   FIX costing an extra $%.2f per trade over the model. With a $%.0f edge that is %.0f%% of it gone."
-                  % (cd["excess_usd_per_trade"], BT_MEAN, 100 * cd["excess_usd_per_trade"] / BT_MEAN))
+            share = ("" if not BT_MEAN else "  With a $%.0f edge that is %.0f%% of it gone."
+                     % (BT_MEAN, 100 * cd["excess_usd_per_trade"] / BT_MEAN))
+            print("   FIX costing an extra $%.2f per trade over the model.%s" % (cd["excess_usd_per_trade"], share))
             print("       Use limit orders at the trigger price, or re-run the backtest with the slippage you actually get.")
         else:
             print("   within the modelled cost. Nothing to fix.")
@@ -144,11 +150,14 @@ def report(trades):
     if not ed:
         print("   no completed trades yet.")
     else:
-        print("   %d trades, total $%.0f, backtest expected $%.0f, z = %+.2f" % (ed["n"], ed["total"], ed["expected"], ed["z"]))
+        if ed["trades_needed"] == -1:
+            print("   %d trades, total $%.0f" % (ed["n"], ed["total"]))
+        else:
+            print("   %d trades, total $%.0f, backtest expected $%.0f, z = %+.2f" % (ed["n"], ed["total"], ed["expected"], ed["z"]))
         print("   %s" % ed["verdict"])
-    print("\nNOT ANALYSED: individual losing trades. The rule loses 45% of the time by design, and one trade's result")
-    print("carries no information about the next (correlation -0.09). Reacting to a single loss made every tested")
-    print("policy worse - see backtest/adaptive_test.py.")
+    print("\nNOT ANALYSED: individual losing trades. A rule with an edge still loses a large share of its trades by")
+    print("design. Unless you have shown that one trade's result predicts the next, there is nothing in a single loss")
+    print("to learn from, and reacting to one is how a working edge gets optimised away.")
 
 
 def selftest():
