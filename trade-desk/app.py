@@ -100,7 +100,11 @@ def gui():
     api = Api()
     main = webview.create_window("Trade Desk", html=LOADING % "Starting the engine... (the first launch can take up to a minute)",
                                  x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=api)
-    api.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
+    mode = os.environ.get("TD_BROWSER", "url")             # diagnostics: url | blank | none
+    if mode == "url":
+        api.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
+    elif mode == "blank":
+        api.win = webview.create_window("Trade Desk browser", html=LOADING % "Pick a site from the dashboard's top bar.", x=left, y=0, width=sw - left, height=sh - 60)
 
     def watch():
         t0 = time.time()
