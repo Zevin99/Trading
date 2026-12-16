@@ -62,3 +62,25 @@ bid/ask (`tbbo`) or book depth (`mbp-10`), not bars. Pricing from this session: 
 
 `research/nyopen_true_delta_test.py` against `data/orderflow_nyopen_5m_NQ_signed.csv` (not in git - the CSV was
 delivered to the user; re-pull with `tools/get_orderflow_window.py`).
+
+## Follow-up: the user's original window (09:45-10:00 as the TRADE window)
+
+The test above used 09:45-10:00 as the *signal* window. The original spec had it as the *trade* window, so it was
+re-run that way: signal = delta over 09:30-09:45, entry at the 09:45 open, exit at 10:00. (Delta over 09:45-10:00
+cannot be used to trade 09:45-10:00 - that is lookahead and would manufacture an edge.) Three more
+signal/outcome splits were run alongside it. `research/nyopen_delta_window_grid.py`, 816 sessions, 1.1 pt round turn.
+
+| signal -> trade | corr train / validate / holdout | follow: train / validate / holdout |
+|---|---|---|
+| 09:30-09:45 -> **09:45-10:00** | +0.032 / -0.003 / +0.126 | -1.3 / -1.6 / +1.9 pt |
+| 09:30-09:45 -> 09:45-10:30 | -0.015 / -0.004 / +0.030 | -2.8 / -7.2 / +0.8 pt |
+| 09:30-10:00 -> 10:00-10:30 | -0.012 / -0.001 / -0.078 | -2.5 / -4.4 / -9.6 pt |
+| 09:45-10:00 -> 10:00-10:30 | +0.020 / +0.007 / -0.045 | +1.8 / -1.2 / -11.2 pt |
+
+**Same verdict in every window.** No correlation exceeds 0.13, no abs(t) reaches 1.6, and nothing is positive in train
+and validate together. The one number that looks interesting - holdout +0.126 on the user's window - is in the era
+*not* used for selection while train and validate are flat, which is the signature of noise, not of an edge that was
+found and then confirmed. Its terciles invert accordingly (low tv +3.1 / ho -16.3, high tv +0.8 / ho +16.1).
+
+Moving the window does not rescue the signal, because what fails is upstream of entry and exit: aggregate delta does
+not carry directional information about the next 15-45 minutes on NQ.
