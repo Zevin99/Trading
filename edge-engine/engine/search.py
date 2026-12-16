@@ -28,6 +28,13 @@ GRID = dict(
     maxtd=[1, 2, 3, 99],
     flm=[0, 1],
     tstop=[0, 6, 12, 24],
+    setup=[0, 0, 0, 1, 2],            # 0 = FVG retest, 1 = opening-range breakout, 2 = liquidity sweep reversal
+    orn=[3, 6, 12],                   # opening-range length in bars (setup 1)
+    look=[6, 12, 24],                 # sweep lookback in bars (setup 2)
+    volm=[0, 0, 1, 2],                # 0 any day, 1 only after a wide-range day, 2 only after a narrow one
+    gapx=[0.0, 0.0, 0.5, 1.0],        # FVG must be this many times the recent average bar range
+    be=[0.0, 0.0, 1.0],               # move stop to entry after this many R in favour
+    trail=[0.0, 0.0, 1.0, 2.0],       # trail the stop this many R behind the best price, after that many R
 )
 GENES = list(GRID)
 MIN_TRAIN_TRADES = 300
@@ -41,19 +48,27 @@ def key(g):
 
 def to_params(g, max_risk):
     return [g["min_gap"], g["min_risk"], g["rr"], g["pad"], g["ef"], g["maxwait"], g["s0"], g["s1"],
-            g["dirm"], g["trm"], g["maxtd"], g["flm"], g["tstop"], max_risk]
+            g["dirm"], g["trm"], g["maxtd"], g["flm"], g["tstop"], max_risk, sim.THROUGH, sim.FEE, sim.SLIP,
+            g["setup"], g["orn"], g["look"], g["volm"], g["gapx"], g["be"], g["trail"]]
 
 
 def describe(g):
     d = {0: "both sides", 1: "long only", 2: "short only"}[g["dirm"]]
-    t = {0: "", 1: ", with the daily trend", 2: ", against the daily trend"}[g["trm"]]
+    tr = {0: "", 1: ", with the daily trend", 2: ", against the daily trend"}[g["trm"]]
     f = ", needs real order-flow agreement" if g["flm"] else ""
-    e = "gap midpoint" if g["ef"] else "gap edge"
     win = "bars %d-%d" % (g["s0"], g["s1"])
     ts = ", time stop %d bars" % g["tstop"] if g["tstop"] else ""
-    return ("FVG >= %gpt, enter at %s, stop %gpt past far edge, %gR target, risk %g-cap, %s%s%s, %s, "
-            "max %s/day, wait %d bars%s") % (g["min_gap"], e, g["pad"], g["rr"], g["min_risk"], d, t, f, win,
-                                           g["maxtd"], g["maxwait"], ts)
+    ex = "%gR target" % g["rr"] + (", break-even at %gR" % g["be"] if g["be"] else "") + (", trailing %gR" % g["trail"] if g["trail"] else "")
+    vol = {0: "", 1: ", after wide-range days", 2: ", after narrow-range days"}[g["volm"]]
+    if g["setup"] == 0:
+        e = "gap midpoint" if g["ef"] else "gap edge"
+        gx = ", gap >= %gx avg bar" % g["gapx"] if g["gapx"] else ""
+        what = "FVG >= %gpt%s, enter at %s, stop %gpt past far edge, wait %d bars" % (g["min_gap"], gx, e, g["pad"], g["maxwait"])
+    elif g["setup"] == 1:
+        what = "Opening-range breakout (%d bars), stop %gpt past the other side" % (g["orn"], g["pad"])
+    else:
+        what = "Liquidity sweep reversal (%d-bar lookback), stop %gpt past the sweep" % (g["look"], g["pad"])
+    return "%s, %s, risk >= %gpt, %s%s%s, %s, max %s/day%s%s" % (what, ex, g["min_risk"], d, tr, f, win, g["maxtd"], ts, vol)
 
 
 class Ledger:
@@ -62,7 +77,9 @@ class Ledger:
         if path and os.path.exists(path):
             for ln in open(path):
                 try:
-                    r = json.loads(ln); self.rows.append(r); self.seen[r["k"]] = r
+                    r = json.loads(ln)
+                    if not all(k in r["g"] for k in GENES): continue      # written by an older engine version
+                    self.rows.append(r); self.seen[r["k"]] = r
                 except Exception:
                     pass
 
@@ -221,6 +238,48 @@ class Engine:
                     contrast_t=diff / se if se > 0 else 0.0,
                     chance_sd=float(np.std(ctrl)), beats_chance_pct=float(100 * np.mean(np.array(ctrl) < diff)))
 
+    def walk_forward(self, top=150, lookback=500, step=63, min_t=1.0):
+        """Honest rolling test. Starting where the search's training data ends, every `step` sessions pick, from the
+        best strategies the engine found, the one with the best t-stat over the PRECEDING `lookback` sessions only,
+        trade it for the next `step` sessions, and stitch those out-of-sample slices together. Sits out when nothing
+        looks good (best t < min_t)."""
+        seen, cands = set(), []
+        for r in sorted(self.led.rows, key=lambda r: -r.get("t_tr", -9)):
+            if r["n_tr"] >= MIN_TRAIN_TRADES and r["k"] not in seen and not (r["g"]["flm"] and not self.has_flow):
+                seen.add(r["k"]); cands.append(r["g"])
+            if len(cands) >= top: break
+        if len(cands) < 5: return None
+        runs = []
+        for g in cands:
+            pnl, day, risk, mae = sim.run(self.d, to_params(g, self.max_risk))
+            b = self.bias(g)
+            runs.append((g, pnl - b, day, mae))
+        D = len(self.d["days"]); out_p, out_d, out_m, wins = [], [], [], []
+        for t0 in range(self.a, D, step):
+            lo, hi = max(0, t0 - lookback), min(D, t0 + step)
+            best, bt = None, min_t
+            for g, pnl, day, mae in runs:
+                m = (day >= lo) & (day < t0)
+                if m.sum() < 60: continue
+                x = pnl[m]; sd = x.std(ddof=1)
+                tt = x.mean() / (sd / np.sqrt(len(x))) if sd > 0 else 0
+                if tt > bt: best, bt = (g, pnl, day, mae), tt
+            if best is None:
+                wins.append(dict(start=str(self.d["days"][t0])[:10], desc="sat out (nothing looked good)", train_t=None, n=0, usd=0.0)); continue
+            g, pnl, day, mae = best
+            m = (day >= t0) & (day < hi)
+            out_p.append(pnl[m]); out_d.append(day[m]); out_m.append(mae[m])
+            wins.append(dict(start=str(self.d["days"][t0])[:10], desc=describe(g), train_t=float(bt), n=int(m.sum()),
+                             usd=float(pnl[m].sum() * self.rules["usd_per_pt"])))
+        if not out_p: return dict(windows=wins, n=0, mean_pt=0.0, t=0.0, eq=[], dates=[], prop=None)
+        P, Dd, M = np.concatenate(out_p), np.concatenate(out_d), np.concatenate(out_m)
+        sd = P.std(ddof=1) if len(P) > 2 else 0
+        st = max(1, len(P) // 300)
+        eq = np.cumsum(P) * self.rules["usd_per_pt"]
+        return dict(windows=wins, n=int(len(P)), mean_pt=float(P.mean()), t=float(P.mean() / (sd / np.sqrt(len(P)))) if sd > 0 else 0.0,
+                    eq=eq[::st].tolist(), dates=[str(self.d["days"][i])[:10] for i in Dd[::st]],
+                    prop=prop.summarize(prop.simulate_account(P, Dd, M, D, self.rules, start_stride=5), self.rules))
+
     # ------------------------------------------------------------ the gauntlet
     def gauntlet(self, k=10, alpha=0.05, alpha_val=0.10):
         self.state["phase"] = "validating"
@@ -261,5 +320,7 @@ class Engine:
                                          days=day[::max(1, len(day) // 400)].tolist(), **m))
         if rep["survivors"]:
             rep["verdict"] = "SURVIVORS FOUND"
+        self.state["phase"] = "walk-forward"
+        rep["walk_forward"] = self.walk_forward()
         self.state["phase"] = "done"
         return rep

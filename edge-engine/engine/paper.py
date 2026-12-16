@@ -101,8 +101,8 @@ class Paper:
         slot = ((df.index.hour * 60 + df.index.minute - OPEN_MIN) // SLOT_MIN).astype(int)
         O, H, L, C = (np.full((1, SLOTS), np.nan) for _ in range(4))
         O[0, slot], H[0, slot], L[0, slot], C[0, slot] = df.open.values, df.high.values, df.low.values, df.close.values
-        trend = self.trend(date)
-        data = dict(O=O, H=H, L=L, C=C, FL=np.full((1, SLOTS), np.nan), trend=np.array([trend]))
+        trend, vr = self.regime(date)
+        data = dict(O=O, H=H, L=L, C=C, FL=np.full((1, SLOTS), np.nan), trend=np.array([trend]), vr=np.array([vr]))
         pnl, day, risk, mae, side, conf, xx = sim.run(data, to_params(self.row["g"], self.max_risk), full="detail")
         session_over = replay or now.strftime("%H%M") >= "1600" or date != today
         have = {(t["date"], t["slot"]) for t in self.trades}
@@ -130,9 +130,11 @@ class Paper:
         self.s["session"] = date; self.s["last_bar"] = df.index[-1].strftime("%H:%M")
         self.s["status"] = ("session closed, waiting for the next open" if session_over else "watching %s session (trend %s)" % (date, {1: "up", -1: "down", 0: "flat"}[trend]))
 
-    def trend(self, date):
+    def regime(self, date):
         d = fetch("1d", "3mo")
         d = d[d.index.strftime("%Y-%m-%d") < date]
-        if len(d) < 21: return 0
+        if len(d) < 21: return 0, 0.0
         sma = d.close.iloc[-20:].mean()
-        return int(np.sign(d.close.iloc[-1] - sma))
+        rng = (d.high - d.low).values
+        vr = 1.0 if rng[-1] > np.median(rng[-21:-1]) else -1.0
+        return int(np.sign(d.close.iloc[-1] - sma)), vr

@@ -68,7 +68,11 @@ def finish(O, H, L, C, FL, days):
     tr = np.zeros(len(days))
     tr[1:] = np.sign(close[:-1] - sma[:-1])          # prior session only
     tr[np.isnan(tr)] = 0
-    return dict(O=O, H=H, L=L, C=C, FL=FL, days=days, trend=tr)
+    rng = np.nanmax(H, axis=1) - np.nanmin(L, axis=1)               # prior-session range vs its own 20-day median
+    vr = np.zeros(len(days))
+    for i in range(21, len(days)):
+        vr[i] = 1.0 if rng[i - 1] > np.median(rng[i - 21:i - 1]) else -1.0
+    return dict(O=O, H=H, L=L, C=C, FL=FL, days=days, trend=tr, vr=vr)
 
 
 def split_bounds(n_days, frac=(0.6, 0.2, 0.2)):

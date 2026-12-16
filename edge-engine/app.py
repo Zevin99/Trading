@@ -7,7 +7,7 @@ RES = getattr(sys, "_MEIPASS", HERE)   # bundled read-only files (ui, engine sou
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import data as D, search, prop, nulltests, paper
+from engine import data as D, search, prop, nulltests, paper, sim
 
 S = dict(prog=[], curves=[], state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
 PAPER = {}
@@ -24,9 +24,12 @@ def clean(o):
     if isinstance(o, np.ndarray): return clean(o.tolist())
     return o
 
+def ledger_path():
+    return os.path.join(HERE, "ledger_v2_fee%g_slip%g.jsonl" % (sim.FEE, sim.SLIP))
+
 def get_paper():
     if "p" not in PAPER:
-        led = search.Ledger(os.path.join(HERE, "ledger.jsonl"))
+        led = search.Ledger(ledger_path())
         PAPER["p"] = paper.Paper(led.rows, os.path.join(HERE, "paper_state.json"), risk_dollars=250)
     return PAPER["p"]
 
@@ -48,11 +51,12 @@ def load(path=None):
                           flow_sessions=int(np.isfinite(d["FL"]).any(axis=1).sum()))
     return d
 
-def work(mode, gens, pop, seed, risk):
+def work(mode, gens, pop, seed, risk, fee_usd, slip_ticks):
     try:
+        sim.FEE = fee_usd / prop.RULES['usd_per_pt']; sim.SLIP = slip_ticks * 0.25; PAPER.pop('p', None)
         S.update(state="running", prog=[], error=None, report=None, started=time.time(), gens=gens, gen=0)
         d = DATA.get("d") or load()
-        led = os.path.join(HERE, "ledger.jsonl")
+        led = ledger_path()
         if mode == "calibrate":
             log("Calibrating: planted edge must be found, shuffled data must show nothing")
             res = []
@@ -76,13 +80,14 @@ def work(mode, gens, pop, seed, risk):
                 S["prog"].append(max(ts) if ts else 0.0)
             log("Running the gauntlet (validation, sealed holdout, prop-account simulation)...")
             r = e.gauntlet(); r["risk_dollars"] = risk
-            r["chance_bar_series"] = [float(__import__("engine.stats", fromlist=["x"]).expected_max_t(max(2, S["trials"])))]
+            r["costs"] = dict(fee_usd=fee_usd, slip_ticks=slip_ticks)
             curves = []
             for f in (r["survivors"] + r["finalists"])[:3]:
                 pnl, day, _, _ = search.sim.run(e.d, search.to_params(f["g"], e.max_risk))
                 eq = np.cumsum((pnl - e.bias(f["g"])) * prop.RULES["usd_per_pt"])
                 step = max(1, len(eq) // 300)
-                curves.append(dict(desc=f["desc"], eq=eq[::step], b1=int((day < e.a).sum() // step), b2=int((day < e.b).sum() // step)))
+                curves.append(dict(desc=f["desc"], eq=eq[::step], dates=[str(e.d["days"][i])[:10] for i in day[::step]],
+                                   b1=int((day < e.a).sum() // step), b2=int((day < e.b).sum() // step)))
             S["curves"] = clean(curves)
             with LOCK: S["report"] = clean(r)
             log("VERDICT:", r["verdict"], "| trials", r["trials"])
@@ -98,7 +103,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             S["last_poll"] = time.time()
-            pp = get_paper() if os.path.exists(os.path.join(HERE, "ledger.jsonl")) or "p" in PAPER else None
+            pp = get_paper() if os.path.exists(ledger_path()) or "p" in PAPER else None
             if pp is None: pps = dict(running=False, status="Run a search first: paper trading needs a strategy.", strategy=None, acct=paper.account([]))
             else: pps = pp.s
             with LOCK: self.send(json.dumps(clean(dict(S, paper=pps, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
@@ -109,7 +114,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/start":
             if S["state"] == "running": return self.send(json.dumps(dict(ok=False, msg="already running")))
             STOP.clear(); S["log"] = []
-            threading.Thread(target=work, daemon=True, args=(q.get("mode", "search"), int(q.get("gens", 40)), int(q.get("pop", 120)), int(q.get("seed", 7)), float(q.get("risk", 250)))).start()
+            threading.Thread(target=work, daemon=True, args=(q.get("mode", "search"), int(q.get("gens", 40)), int(q.get("pop", 120)), int(q.get("seed", 7)), float(q.get("risk", 250)), float(q.get("fee", 1.80)), float(q.get("slip", 2)))).start()
             self.send(json.dumps(dict(ok=True)))
         elif self.path in ("/api/paper/start", "/api/paper/stop", "/api/paper/reset", "/api/paper/replay"):
             pp = get_paper(); PAPER.pop("p", None) if (self.path.endswith("start") and not pp.s["running"]) else None
