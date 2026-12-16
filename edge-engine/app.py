@@ -7,9 +7,10 @@ RES = getattr(sys, "_MEIPASS", HERE)   # bundled read-only files (ui, engine sou
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import data as D, search, prop, nulltests
+from engine import data as D, search, prop, nulltests, paper
 
 S = dict(prog=[], curves=[], state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
+PAPER = {}
 LOCK = threading.Lock(); STOP = threading.Event(); DATA = {}
 
 def log(*a):
@@ -22,6 +23,12 @@ def clean(o):
     if isinstance(o, np.integer): return int(o)
     if isinstance(o, np.ndarray): return clean(o.tolist())
     return o
+
+def get_paper():
+    if "p" not in PAPER:
+        led = search.Ledger(os.path.join(HERE, "ledger.jsonl"))
+        PAPER["p"] = paper.Paper(led.rows, os.path.join(HERE, "paper_state.json"), risk_dollars=250)
+    return PAPER["p"]
 
 def find_data():
     for p in (os.path.join(HERE, "data", "NQ_1m.parquet"), os.path.join(HERE, "data", "NQ_1m.csv")):
@@ -90,7 +97,10 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         if self.path == "/api/status":
-            with LOCK: self.send(json.dumps(clean(dict(S, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
+            pp = get_paper() if os.path.exists(os.path.join(HERE, "ledger.jsonl")) or "p" in PAPER else None
+            if pp is None: pps = dict(running=False, status="Run a search first: paper trading needs a strategy.", strategy=None, acct=paper.account([]))
+            else: pps = pp.s
+            with LOCK: self.send(json.dumps(clean(dict(S, paper=pps, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
         elif self.path == "/": self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
         else: self.send("{}", code=404)
     def do_POST(self):
@@ -100,6 +110,9 @@ class H(BaseHTTPRequestHandler):
             STOP.clear(); S["log"] = []
             threading.Thread(target=work, daemon=True, args=(q.get("mode", "search"), int(q.get("gens", 40)), int(q.get("pop", 120)), int(q.get("seed", 7)), float(q.get("risk", 250)))).start()
             self.send(json.dumps(dict(ok=True)))
+        elif self.path in ("/api/paper/start", "/api/paper/stop", "/api/paper/reset"):
+            pp = get_paper(); PAPER.pop("p", None) if (self.path.endswith("start") and not pp.s["running"]) else None
+            pp = get_paper(); getattr(pp, self.path.split("/")[-1])(); self.send(json.dumps(dict(ok=True)))
         elif self.path == "/api/stop": STOP.set(); self.send(json.dumps(dict(ok=True)))
         elif self.path == "/api/load":
             try: load(q.get("path") or None); self.send(json.dumps(dict(ok=True)))

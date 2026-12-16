@@ -21,7 +21,7 @@ THROUGH = 0.25        # a resting limit fills only if price trades THROUGH it by
 
 
 @njit(cache=True)
-def simulate(O, H, L, C, FL, TR, p, cost, out_pnl, out_day, out_risk, out_mae, out_side, out_conf):
+def simulate(O, H, L, C, FL, TR, p, cost, out_pnl, out_day, out_risk, out_mae, out_side, out_conf, out_x):
     D, S = O.shape
     min_gap, min_risk, rr, pad, ef = p[0], p[1], p[2], p[3], p[4]
     maxwait, s0, s1 = int(p[5]), int(p[6]), int(p[7])
@@ -100,6 +100,7 @@ def simulate(O, H, L, C, FL, TR, p, cost, out_pnl, out_day, out_risk, out_mae, o
             tgt = fillp + side * rr * risk
             exitp = np.nan
             kx = S - 1
+            how = 0
             mae = 0.0
             for k in range(j, S):
                 o = O[d, k]; h = H[d, k]; l = L[d, k]
@@ -110,21 +111,21 @@ def simulate(O, H, L, C, FL, TR, p, cost, out_pnl, out_day, out_risk, out_mae, o
                     mae = adv
                 if side == 1:
                     if l <= stop or o <= stop:
-                        exitp = o if o < stop else stop; kx = k; break
+                        exitp = o if o < stop else stop; kx = k; how = 0; break
                     if k > j and h >= tgt:
-                        exitp = tgt; kx = k; break
+                        exitp = tgt; kx = k; how = 1; break
                 else:
                     if h >= stop or o >= stop:
-                        exitp = o if o > stop else stop; kx = k; break
+                        exitp = o if o > stop else stop; kx = k; how = 0; break
                     if k > j and l <= tgt:
-                        exitp = tgt; kx = k; break
+                        exitp = tgt; kx = k; how = 1; break
                 if tstop > 0 and k - j >= tstop:
-                    exitp = C[d, k]; kx = k; break
+                    exitp = C[d, k]; kx = k; how = 2; break
             if exitp != exitp:
                 kk = S - 1
                 while kk > j and C[d, kk] != C[d, kk]:
                     kk -= 1
-                exitp = C[d, kk]; kx = kk
+                exitp = C[d, kk]; kx = kk; how = 3
             gross = side * (exitp - fillp)
             if gross < mae:
                 mae = gross
@@ -133,6 +134,7 @@ def simulate(O, H, L, C, FL, TR, p, cost, out_pnl, out_day, out_risk, out_mae, o
             out_day[n] = d
             out_side[n] = side
             out_conf[n] = c
+            out_x[n, 0] = j; out_x[n, 1] = kx; out_x[n, 2] = how; out_x[n, 3] = fillp; out_x[n, 4] = exitp; out_x[n, 5] = stop
             out_risk[n] = risk
             n += 1
             tcount += 1
@@ -144,9 +146,11 @@ def run(data, p, cost=COST, full=False):
     D = data["O"].shape[0]
     cap = D * 12
     pnl = np.empty(cap); day = np.empty(cap, dtype=np.int64); risk = np.empty(cap); mae = np.empty(cap)
-    side = np.empty(cap, dtype=np.int64); conf = np.empty(cap, dtype=np.int64)
+    side = np.empty(cap, dtype=np.int64); conf = np.empty(cap, dtype=np.int64); xx = np.zeros((cap, 6))
     n = simulate(data["O"], data["H"], data["L"], data["C"], data["FL"], data["trend"],
-                 np.asarray(list(p)[:14] + [THROUGH if len(p) < 15 else p[14]], dtype=np.float64), cost, pnl, day, risk, mae, side, conf)
+                 np.asarray(list(p)[:14] + [THROUGH if len(p) < 15 else p[14]], dtype=np.float64), cost, pnl, day, risk, mae, side, conf, xx)
+    if full == 'detail':
+        return pnl[:n].copy(), day[:n].copy(), risk[:n].copy(), mae[:n].copy(), side[:n].copy(), conf[:n].copy(), xx[:n].copy()
     if full:
         return pnl[:n].copy(), day[:n].copy(), risk[:n].copy(), mae[:n].copy(), side[:n].copy(), conf[:n].copy()
     return pnl[:n].copy(), day[:n].copy(), risk[:n].copy(), mae[:n].copy()

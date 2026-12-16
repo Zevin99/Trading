@@ -23,6 +23,9 @@ pre{background:#0b0f14;border-radius:8px;padding:10px;max-height:260px;overflow:
 <div style="margin-top:12px" class="bar"><i id="prog"></i></div><div id="st" class="mute" style="margin-top:6px"></div></div>
 <div class="card"><h2>Search progress <span class="mute" style="text-transform:none">(best train t-stat per generation; the dashed line is what luck alone reaches)</span></h2><div id="chProg"></div></div>
 <div class="card" id="res" style="display:none"><h2>Result</h2><div id="out"></div></div>
+<div class="card"><h2>Live paper trading <span class="mute" style="text-transform:none">(simulated MFFU Builder 25K account, delayed free quotes, no real orders)</span></h2>
+<div class="row"><button onclick="post('/api/paper/start')">Start paper trading</button><button class="sec" onclick="post('/api/paper/stop')">Pause</button><button class="sec" onclick="if(confirm('Erase paper trades and start a fresh account?'))post('/api/paper/reset')">Reset account</button></div>
+<div id="pp" style="margin-top:10px"></div></div>
 <div class="card" id="eqc" style="display:none"><h2>Equity curves <span class="mute" style="text-transform:none">($ on 1 MNQ, after costs and bias control; green = unseen validation, red = sealed holdout)</span></h2><div id="chEq"></div></div>
 <div class="card"><h2>Log</h2><pre id="log"></pre></div>
 <div class="card mute" style="font-size:12px"><b>Read this.</b> Each extra trial raises the best result you'd see by luck alone, so the engine demands a higher bar the more it tries, validates on unseen data, and keeps the last 20% sealed until the end. Passing is evidence, never a promise. Edge is net of costs and net of a simulator-bias control. Eval fee and contract limit are assumptions. Not financial advice; no live trading is in this app.</div>
@@ -36,6 +39,11 @@ sv+=`<line x1="${p}" x2="${W-8}" y1="${y(0)}" y2="${y(0)}" stroke="#262f3b"/>`;
 if(o.ref!=null)sv+=`<line x1="${p}" x2="${W-8}" y1="${y(o.ref)}" y2="${y(o.ref)}" stroke="#e0a93b" stroke-dasharray="5 4"/>`;
 sv+=`<polyline fill="none" stroke="#4da3ff" stroke-width="2" points="${ys.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
 sv+=`<text x="2" y="${y(mx)+4}" fill="#8b97a6" font-size="11">${f(mx,o.d??1)}</text><text x="2" y="${y(mn)}" fill="#8b97a6" font-size="11">${f(mn,o.d??1)}</text></svg>`;return sv}
+function ppRender(p){const a=p.acct||{},o=p.open_pos;let h=`<div class="mute">${p.strategy?'Trading the engine\'s current best: '+p.strategy:''}</div><div class="mute">Status: ${p.status||'idle'}${p.price?' | NQ '+f(p.price):''}${p.last_bar?' | last closed bar '+p.last_bar+' ET':''}${p.error?' | <span class="warn">'+p.error+'</span>':''}</div><div class="tiles" style="margin:8px 0">`+
+[['Balance','$'+f(a.balance,0)],['Floor (trailing)','$'+f(a.floor,0)],['To $1,500 target','$'+f(a.to_target,0)],['Account',a.status||'ok'],['Open trade',o?o.side+' @ '+f(o.entry)+' ('+(o.unreal_usd>=0?'+':'')+'$'+f(o.unreal_usd,0)+')':'none']].map(t=>`<div class="tile"><span class="mute">${t[0]}</span><b style="font-size:15px">${t[1]}</b></div>`).join('')+'</div>';
+if((a.equity||[]).length>1)h+=line(a.equity,{d:0});
+if((a.trades||[]).length)h+='<table><tr><th>Date</th><th>Time</th><th>Side</th><th>Entry</th><th>Exit</th><th>Why</th><th>$</th></tr>'+a.trades.slice().reverse().slice(0,30).map(t=>`<tr><td>${t.date}</td><td>${t.time}</td><td>${t.side}</td><td>${f(t.entry)}</td><td>${f(t.exit)}</td><td>${t.skipped?'skipped (daily pause)':t.why}</td><td class="${t.usd>=0?'good':'bad'}">${f(t.usd,0)}</td></tr>`).join('')+'</table>';
+return h}
 function render(r){if(!r)return'';if(r.calibration)return'<table><tr><th>Test</th><th>Verdict</th><th>Survivors</th><th>Expected</th></tr>'+r.calibration.map(c=>`<tr><td>${c.name}</td><td>${c.verdict}</td><td>${c.survivors}</td><td>${c.name.startsWith('planted')?'must find it':'must find none'}</td></tr>`).join('')+'</table>';
 let h=`<div class="verdict ${r.survivors.length?'good':'bad'}">${r.verdict}</div><div class="mute">${r.trials.toLocaleString()} strategies tried. Luck alone typically reaches t≈${f(r.chance_bar,1)}. Validation bar t≥${f(r.val_bar)}.</div>`;
 h+='<h2 style="margin-top:14px">Top candidates</h2><table><tr><th></th><th>Train t</th><th>Edge pt</th><th>Validate t</th><th>Strategy</th></tr>'+r.finalists.map(x=>`<tr><td class="${x.validated?'good':'bad'}">${x.validated?'PASS':'fail'}</td><td>${f(x.t_tr)}</td><td>${f(x.m_tr)}</td><td>${f(x.t_va)}</td><td>${x.desc}</td></tr>`).join('')+'</table>';
@@ -47,6 +55,7 @@ const d=s.data_info;$('data').innerHTML=d?`${d.sessions} sessions ${d.first} to 
 const run=s.state==='running';$('go').disabled=$('cal').disabled=$('auto').disabled=run||!d;$('prog').style.width=(s.gens&&s.gens<1e6?100*s.gen/s.gens:0)+'%';
 $('st').textContent=run?`running: generation ${s.gen}${s.gens>1e6?'':'/'+s.gens}, ${s.trials.toLocaleString()} trials, ${Math.round(s.elapsed)}s`:s.state==='error'?'error: '+s.error:s.state==='done'?'finished':'idle';
 $('log').textContent=s.log.join('\n');$('log').scrollTop=1e9;
+if(s.paper)$('pp').innerHTML=ppRender(s.paper);
 $('chProg').innerHTML=line(s.prog||[],{ref:s.report&&s.report.chance_bar||null});
 if(s.curves&&s.curves.length){$('eqc').style.display='';$('chEq').innerHTML=s.curves.map(c=>`<div class="mute" style="margin-top:8px">${c.desc}</div>`+line(c.eq,{b1:c.b1,b2:c.b2,d:0})).join('')}
 if(s.report){$('res').style.display='';$('out').innerHTML=render(s.report)}}
