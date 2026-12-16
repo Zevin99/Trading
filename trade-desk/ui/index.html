@@ -28,8 +28,13 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
 <div class="card" style="margin-top:14px" id="liveCard"></div>
+<div class="card" style="margin-top:14px"><div class="row"><h2>Clap control</h2><span id="clapState" class="pill">off</span><span style="flex:1"></span><label><input type="checkbox" id="clapOn" onchange="clapToggle(this.checked)"> Listen for claps (microphone)</label></div>
+<p class="mute">2 claps: start / pause paper trading. 3 claps: replay the session. Nothing that touches live trading can be triggered by sound. Audio is analysed on this computer only and never recorded.</p>
+<div class="row"><span class="mute">Level</span><div style="flex:1;max-width:320px;height:8px;background:#0a0e13;border-radius:4px;overflow:hidden"><i id="clapLvl" style="display:block;height:100%;width:0;background:var(--acc)"></i></div>
+<span class="mute">Sensitivity</span><input id="clapSens" type="range" min="1" max="10" value="5" oninput="localStorage.clapSens=this.value"><span id="clapLast" class="mute"></span></div></div>
 <div class="card" style="margin-top:14px" id="selfCard"></div>
 <div class="card" style="margin-top:14px" id="updCard"></div>
+<div class="card" style="margin-top:14px" id="bugCard"></div>
 <div class="card" style="margin-top:14px"><h2>Log</h2><pre id="log" style="margin-top:8px"></pre></div>
 </main>
 <script>
@@ -78,17 +83,41 @@ return `<div class="row"><h2>Live trading</h2><span class="pill ${ready&&!L.kill
 <p class="mute">Vest Markets is a crypto perpetuals venue: these NQ strategies cannot trade there. It is in the browser for your account, not for this bot.</p>`}
 function selfCard(s){return `<div class="row"><h2>Self-improvement</h2></div><div class="row" style="margin-top:8px"><label><input type="checkbox" ${s.settings.auto_improve?'checked':''} onchange="post('/api/settings',{auto_improve:this.checked})"> Improve every book automatically after each close (4:15 pm ET, weekdays)</label></div>
 <p class="mute">Two loops run. <b>From each paper trade:</b> the learner blocks conditions that keep losing (see "What it learned" in each book). <b>After each close:</b> each book's strategy is re-searched on 9 years of history, and a new one is switched in only if it is clearly better on data the search never saw (validation t &ge; 2 and 0.5 above the current one). A switched book starts a fresh paper record, so the Live gate is always earned by the strategy that will trade.${s.settings.last_auto?' Last run: '+s.settings.last_auto+'.':''}</p>`}
+function needKey(){const d=document.querySelector('#updCard details');if(d)d.open=true;const t=$('tok');if(t){t.focus();t.scrollIntoView({block:'center'})}}
 function updCard(s){const u=s.update,c=u.current,l=u.latest,newer=l&&l.run>c.run;
 return `<div class="row"><h2>Updates</h2><span class="pill">This version: build #${c.run} (${c.sha})</span>${l?`<span class="pill ${newer?'on':''}">${newer?'New: build #'+l.run+' ('+l.sha+')':'Up to date'}</span>`:''}<span style="flex:1"></span>
-<button class="sec" ${u.checking||!u.has_token?'disabled':''} onclick="post('/api/update/check')">Check now</button><button ${newer&&!u.installing?'':'disabled'} onclick="if(confirm('Download build #${l?l.run:''} and restart? Your paper records, learned rules, browser logins and data are kept.'))post('/api/update/install')">${u.installing?'Updating...':'Update'}</button></div>
+<button class="sec" ${u.checking?'disabled':''} onclick="${u.has_token?"post('/api/update/check')":"needKey()"}">Check now</button><button ${u.installing?'disabled':''} onclick="${!u.has_token?'needKey()':newer?`if(confirm('Download build #${l.run} and restart? Your paper records, learned rules, browser logins and data are kept.'))post('/api/update/install')`:"post('/api/update/check');alert('You already have the newest build.')"}">${u.installing?'Updating...':'Update'}</button></div>
+${!u.has_token?'<div class="warn" style="margin-top:6px">Updates need a one-time GitHub key. Follow the steps below.</div>':''}
 ${l&&newer?`<div class="mute" style="margin-top:6px">${l.msg} &middot; ${l.when.slice(0,10)}</div>`:''}${u.error?`<div class="warn" style="margin-top:6px">${u.error}</div>`:''}
-<details ${u.has_token?'':'open'}><summary>${u.has_token?'GitHub token saved on this computer':'Set up updates (one time)'}</summary><p class="mute">Your builds live in your private GitHub repo, so the app needs a read-only key to fetch them. On github.com: Settings &rarr; Developer settings &rarr; Fine-grained tokens &rarr; Generate. Repository access: only Zevin99/Trading. Permissions: Actions = Read-only. Paste it here; it is saved only on this computer (update_token.txt next to the app).</p>
+<details ${u.has_token?'':'open'}><summary>${u.has_token?'GitHub token saved on this computer':'Set up updates (one time)'}</summary><p class="mute">Your builds live in your private GitHub repo, so the app needs a read-only key to fetch them. On github.com: Settings &rarr; Developer settings &rarr; Fine-grained tokens &rarr; Generate. Repository access: only Zevin99/Trading. Permissions: Actions = Read-only, and Issues = Read and write (so bug reports reach the fixer agent). Paste it here; it is saved only on this computer (update_token.txt next to the app).</p>
 <div class="row"><input id="tok" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="sec" onclick="post('/api/update/token',{token:$('tok').value}).then(()=>post('/api/update/check'))">Save</button>${u.has_token?`<button class="ghost" onclick="post('/api/update/token',{token:''})">Remove</button>`:''}</div></details>`}
+function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report a bug</h2><span style="flex:1"></span><label class="mute"><input type="checkbox" ${s.settings.auto_report?'checked':''} onchange="post('/api/settings',{auto_report:this.checked})"> Send crash reports automatically</label></div>
+<p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update. Reports include the app's error log and recent activity, never your token or logins.</p>
+<input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
+<textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
+<div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the GitHub token (Updates panel).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
 setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">${n}</button>`).join(' '));
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
-setHTML($('liveCard'),liveCard(s));if(!document.activeElement||document.activeElement.id!=='tok'){setHTML($('selfCard'),selfCard(s));setHTML($('updCard'),updCard(s))}$('log').textContent=s.log.join('\n')}
+setHTML($('liveCard'),liveCard(s));if(!document.activeElement||!['tok','bugT','bugN'].includes(document.activeElement.id)){setHTML($('bugCard'),bugCard(s));setHTML($('selfCard'),selfCard(s));setHTML($('updCard'),updCard(s))}$('log').textContent=s.log.join('\n')}
 setInterval(tick,2000);tick();
+// ---- clap control: sharp loud transients from the microphone, grouped into 2- or 3-clap commands
+let CL=null;
+async function clapToggle(on){localStorage.clapOn=on?'1':'';if(!on){if(CL){CL.stream.getTracks().forEach(t=>t.stop());CL.ctx.close();CL=null}$('clapState').textContent='off';$('clapState').className='pill';return}
+try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+const ctx=new AudioContext(),src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
+CL={stream,ctx,an,buf:new Float32Array(an.fftSize),avg:0.01,last:0,claps:[]};$('clapState').textContent='listening';$('clapState').className='pill on';requestAnimationFrame(clapLoop)}
+catch(e){$('clapOn').checked=false;localStorage.clapOn='';$('clapState').textContent='no microphone access';$('clapState').className='pill off'}}
+function clapLoop(){if(!CL)return;CL.an.getFloatTimeDomainData(CL.buf);let pk=0,s=0;for(const v of CL.buf){const a=Math.abs(v);if(a>pk)pk=a;s+=v*v}const rms=Math.sqrt(s/CL.buf.length),now=performance.now();
+$('clapLvl').style.width=Math.min(100,rms*400)+'%';const sens=+($('clapSens').value||5),thr=0.55-sens*0.045;
+if(pk>thr&&rms>CL.avg*5&&now-CL.last>140){CL.last=now;CL.claps.push(now)}
+CL.avg=CL.avg*0.97+rms*0.03;
+if(CL.claps.length&&now-CL.claps[CL.claps.length-1]>800){const n=CL.claps.length;CL.claps=[];clapAction(n)}
+requestAnimationFrame(clapLoop)}
+async function clapAction(n){let what='';if(n===2){const s=await (await fetch('/api/state')).json();await post(s.running?'/api/desk/stop':'/api/desk/start');what=s.running?'paused paper trading':'started paper trading'}
+else if(n===3){await post('/api/desk/replay');what='replaying the session'}else what='ignored';$('clapLast').textContent=n+' clap'+(n>1?'s':'')+': '+what+' ('+new Date().toLocaleTimeString()+')'}
+if(localStorage.clapSens)$('clapSens').value=localStorage.clapSens;if(localStorage.clapOn){$('clapOn').checked=true;clapToggle(true)}
+
 </script></body></html>

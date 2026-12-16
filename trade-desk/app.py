@@ -163,17 +163,18 @@ def gui():
         else:
             main.load_html(LOADING % "The engine stopped (code %s). Close and reopen Trade Desk; if it repeats, send Claude trade-desk-error.log." % code)
 
-    def selftest():                                        # CI: close the browser, then click sites again
+    def selftest():                                        # CI: close the browser like the X button, then click sites again
         out = []
+        def step(name, fn):
+            try: out.append("%s: %s" % (name, fn()))
+            except Exception as ex: out.append("%s: ERROR %r" % (name, ex))
+            open(os.path.join(HERE, "selftest.txt"), "w").write("\n".join(out))
         time.sleep(5)
         w0 = api._win
-        api._win.destroy(); time.sleep(4)
-        out.append("after destroy: window gone=%s" % (api._win is None))
-        api.open_site("Topstep"); time.sleep(6)
-        out.append("after click 1: window back=%s" % (api._win is not None and api._win is not w0))
-        api.open_site("MyFundedFutures"); time.sleep(4)
-        out.append("after click 2: same window reused=%s" % (api._win is not None))
-        open(os.path.join(HERE, "selftest.txt"), "w").write("\n".join(out))
+        step("close browser", lambda: (w0.destroy(), time.sleep(4), "window object kept=%s" % (api._win is w0))[2])
+        step("click Topstep", lambda: (api.open_site("Topstep"), time.sleep(6), "have window=%s new=%s" % (api._win is not None, api._win is not w0))[2])
+        step("click MFFU", lambda: (api.open_site("MyFundedFutures"), time.sleep(4), "have window=%s url=%s" % (api._win is not None, api._win.get_current_url() if api._win else None))[2])
+        step("windows open", lambda: len(webview.windows))
 
     close_splash()
     ico = os.path.join(RES, "assets", "icon.ico")

@@ -25,7 +25,7 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-SETTINGS = dict(auto_improve=False, last_auto="")
+SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False)
 TOKEN_PATH = os.path.join(HERE, "update_token.txt")
@@ -35,8 +35,13 @@ def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
 
 
 def log(*a):
+    line = time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)
     with LOCK:
-        LOG.append(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)); del LOG[:-300]
+        LOG.append(line); del LOG[:-300]
+    if "Traceback" in line:                                # errors also go to the file the bug reporter sends
+        try:
+            with open(os.path.join(HERE, "trade-desk-error.log"), "a") as f: f.write(time.strftime("%Y-%m-%d ") + line + "\n")
+        except Exception: pass
 
 
 def clean(o):
@@ -149,7 +154,7 @@ def state():
         s["trades"] = b.trades[-200:]
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
-    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH))
+    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
     return clean(dict(books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
@@ -188,7 +193,12 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
         elif p == "/api/live/unkill": LIVE["killed"] = False
         elif p == "/api/settings":
-            SETTINGS["auto_improve"] = bool(q.get("auto_improve")); save_settings()
+            for k in ("auto_improve", "auto_report"):
+                if k in q: SETTINGS[k] = bool(q[k])
+            save_settings()
+        elif p == "/api/bug":
+            if BUG["sending"]: ok = False
+            else: threading.Thread(target=send_bug, args=((q.get("title") or "Bug report").strip(), q.get("note", "")), daemon=True).start()
         elif p == "/api/update/token":
             t = (q.get("token") or "").strip()
             if t: open(TOKEN_PATH, "w").write(t)
@@ -204,6 +214,42 @@ STAMP = {}
 
 def token():
     return open(TOKEN_PATH).read().strip() if os.path.exists(TOKEN_PATH) else None
+
+
+BUG = dict(sending=False, last=None, error=None)
+ERRLOG = os.path.join(HERE, "trade-desk-error.log")
+
+
+def bug_body(note):
+    v = updater.current(HERE)
+    tail = ""
+    if os.path.exists(ERRLOG):
+        tail = open(ERRLOG, errors="replace").read()[-15000:]
+    return ("**Version:** build #%s (%s)\n**Windows:** %s\n\n**What happened (from the user):**\n%s\n\n**Error log (last part):**\n```\n%s\n```\n\n**App log:**\n```\n%s\n```\n"
+            % (v.get("run"), v.get("sha"), sys.getwindowsversion().major if hasattr(sys, "getwindowsversion") else "n/a",
+               note or "(automatic crash report)", tail or "(empty)", "\n".join(LOG[-60:])))
+
+
+def send_bug(title, note):
+    BUG.update(sending=True, error=None)
+    try:
+        if not token(): raise RuntimeError("add a GitHub token first (Updates panel)")
+        BUG["last"] = updater.report_bug(token(), title, bug_body(note))
+        log("bug report filed:", BUG["last"])
+    except Exception as ex: BUG["error"] = str(ex)
+    BUG["sending"] = False
+
+
+def auto_crash_report():
+    """At start: if the error log grew since the last report, file it automatically (when allowed)."""
+    try:
+        if not (SETTINGS.get("auto_report") and token() and os.path.exists(ERRLOG)): return
+        size = os.path.getsize(ERRLOG)
+        if size <= SETTINGS.get("reported_upto", 0): return
+        send_bug("Crash report (automatic)", "")
+        if not BUG["error"]:
+            SETTINGS["reported_upto"] = size; save_settings()
+    except Exception: pass
 
 
 def check_update():
@@ -235,6 +281,7 @@ def serve(port=None):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
     if token(): threading.Thread(target=check_update, daemon=True).start()
+    threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
     log("engine ready")

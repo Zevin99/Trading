@@ -58,3 +58,17 @@ def install(token, here, log=print):
     log("update ready; the app will close, install and reopen")
     subprocess.Popen(["cmd", "/c", bat], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return lt
+
+
+def report_bug(token, title, body):
+    """Files a GitHub issue labelled trade-desk-bug. The scheduled fixer agent reads these."""
+    data = json.dumps(dict(title=title[:200], body=body[:60000], labels=["trade-desk-bug"])).encode()
+    req = urllib.request.Request("%s/repos/%s/issues" % (API, REPO), data=data, method="POST",
+                                 headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                                          "User-Agent": "trade-desk-updater", "Content-Type": "application/json"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=30).read())["html_url"]
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 404):
+            raise RuntimeError("GitHub refused (%d). The token also needs Issues: Read and write on %s." % (e.code, REPO))
+        raise
