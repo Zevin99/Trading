@@ -59,8 +59,9 @@ while True:
             r.to_csv(CSV, mode="a", header=not CSV.exists(), index=False)
         led["spent"] = round(led["spent"] + usd, 4); led["days"][d] = round(usd, 4)
         n += 1
+        LEDGER.write_text(json.dumps(led))  # every day, so a kill can never leave a paid day unrecorded
         if n % 20 == 0:
-            LEDGER.write_text(json.dumps(led)); print(f"{d} days={n} spent=${led['spent']:.2f}", flush=True)
+            print(f"{d} days={n} spent=${led['spent']:.2f}", flush=True)
     day -= pd.Timedelta(days=1)
 LEDGER.write_text(json.dumps(led))
 print(f"DONE days={n} spent=${led['spent']:.2f} csv={CSV}")
