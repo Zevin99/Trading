@@ -19,14 +19,23 @@ pre{background:#0b0f14;border-radius:8px;padding:10px;max-height:260px;overflow:
 <div class="card"><h2>Run</h2><div class="row">
 <label>Generations<input id="gens" type="number" value="40"></label><label>Population<input id="pop" type="number" value="120"></label>
 <label>Seed<input id="seed" type="number" value="7"></label><label>Max $ risk per trade<input id="risk" type="number" value="250"></label>
-<button id="go" onclick="start('search')">Search for an edge</button><button class="sec" id="cal" onclick="start('calibrate')">Calibrate (self-test)</button><button class="sec" onclick="post('/api/stop')">Stop</button></div>
+<button id="go" onclick="start('search')">Search for an edge</button><button id="auto" onclick="start('search',1e9)" title="Keeps searching, building on everything it has learned, until you press Stop. Then it judges the result once.">Auto-improve (until Stop)</button><button class="sec" id="cal" onclick="start('calibrate')">Calibrate (self-test)</button><button class="sec" onclick="post('/api/stop')">Stop</button></div>
 <div style="margin-top:12px" class="bar"><i id="prog"></i></div><div id="st" class="mute" style="margin-top:6px"></div></div>
+<div class="card"><h2>Search progress <span class="mute" style="text-transform:none">(best train t-stat per generation; the dashed line is what luck alone reaches)</span></h2><div id="chProg"></div></div>
 <div class="card" id="res" style="display:none"><h2>Result</h2><div id="out"></div></div>
+<div class="card" id="eqc" style="display:none"><h2>Equity curves <span class="mute" style="text-transform:none">($ on 1 MNQ, after costs and bias control; green = unseen validation, red = sealed holdout)</span></h2><div id="chEq"></div></div>
 <div class="card"><h2>Log</h2><pre id="log"></pre></div>
 <div class="card mute" style="font-size:12px"><b>Read this.</b> Each extra trial raises the best result you'd see by luck alone, so the engine demands a higher bar the more it tries, validates on unseen data, and keeps the last 20% sealed until the end. Passing is evidence, never a promise. Edge is net of costs and net of a simulator-bias control. Eval fee and contract limit are assumptions. Not financial advice; no live trading is in this app.</div>
 </main><script>
 const $=id=>document.getElementById(id),f=(x,d=2)=>x==null?'-':(+x).toFixed(d),post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json());
-function start(mode){post('/api/start',{mode,gens:+$('gens').value,pop:+$('pop').value,seed:+$('seed').value,risk:+$('risk').value})}
+function start(mode,g){post('/api/start',{mode,gens:g||+$('gens').value,pop:+$('pop').value,seed:+$('seed').value,risk:+$('risk').value})}
+function line(ys,o={}){const W=900,H=200,p=34;if(!ys.length)return'<div class="mute">nothing yet</div>';let all=ys.concat(o.ref!=null?[o.ref]:[]),mn=Math.min(...all,0),mx=Math.max(...all),rg=(mx-mn)||1,n=ys.length,x=i=>p+(W-p-8)*(n>1?i/(n-1):.5),y=v=>H-18-(H-30)*(v-mn)/rg;
+let sv=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;
+if(o.b1!=null){sv+=`<rect x="${x(o.b1)}" y="6" width="${x(o.b2)-x(o.b1)}" height="${H-24}" fill="#3fb27f" opacity=".12"/><rect x="${x(o.b2)}" y="6" width="${x(n-1)-x(o.b2)}" height="${H-24}" fill="#e5645b" opacity=".12"/>`}
+sv+=`<line x1="${p}" x2="${W-8}" y1="${y(0)}" y2="${y(0)}" stroke="#262f3b"/>`;
+if(o.ref!=null)sv+=`<line x1="${p}" x2="${W-8}" y1="${y(o.ref)}" y2="${y(o.ref)}" stroke="#e0a93b" stroke-dasharray="5 4"/>`;
+sv+=`<polyline fill="none" stroke="#4da3ff" stroke-width="2" points="${ys.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>`;
+sv+=`<text x="2" y="${y(mx)+4}" fill="#8b97a6" font-size="11">${f(mx,o.d??1)}</text><text x="2" y="${y(mn)}" fill="#8b97a6" font-size="11">${f(mn,o.d??1)}</text></svg>`;return sv}
 function render(r){if(!r)return'';if(r.calibration)return'<table><tr><th>Test</th><th>Verdict</th><th>Survivors</th><th>Expected</th></tr>'+r.calibration.map(c=>`<tr><td>${c.name}</td><td>${c.verdict}</td><td>${c.survivors}</td><td>${c.name.startsWith('planted')?'must find it':'must find none'}</td></tr>`).join('')+'</table>';
 let h=`<div class="verdict ${r.survivors.length?'good':'bad'}">${r.verdict}</div><div class="mute">${r.trials.toLocaleString()} strategies tried. Luck alone typically reaches t≈${f(r.chance_bar,1)}. Validation bar t≥${f(r.val_bar)}.</div>`;
 h+='<h2 style="margin-top:14px">Top candidates</h2><table><tr><th></th><th>Train t</th><th>Edge pt</th><th>Validate t</th><th>Strategy</th></tr>'+r.finalists.map(x=>`<tr><td class="${x.validated?'good':'bad'}">${x.validated?'PASS':'fail'}</td><td>${f(x.t_tr)}</td><td>${f(x.m_tr)}</td><td>${f(x.t_va)}</td><td>${x.desc}</td></tr>`).join('')+'</table>';
@@ -35,9 +44,11 @@ r.survivors.forEach(s=>{const p=s.prop_all||{};h+=`<h2 style="margin-top:14px">S
 if(s.flow)h+=`<div class="mute">Order flow: trades agreeing with delta ${f(s.flow.mean_agree)} pt vs disagreeing ${f(s.flow.mean_disagree)} pt (beats chance ${f(s.flow.beats_chance_pct,0)}%)</div>`});return h}
 async function tick(){const s=await (await fetch('/api/status')).json();
 const d=s.data_info;$('data').innerHTML=d?`${d.sessions} sessions ${d.first} to ${d.last} (${d.path}). Train to ${d.train_end}, validate to ${d.validate_end}, rest sealed holdout. Real order-flow tape on ${d.flow_sessions} sessions.`:`<span class="bad">${s.error||'no data'}</span> - put NQ 1-minute data in <code>data/NQ_1m.parquet</code> and restart.`;
-const run=s.state==='running';$('go').disabled=$('cal').disabled=run||!d;$('prog').style.width=(s.gens?100*s.gen/s.gens:0)+'%';
-$('st').textContent=run?`running: generation ${s.gen}/${s.gens}, ${s.trials.toLocaleString()} trials, ${Math.round(s.elapsed)}s`:s.state==='error'?'error: '+s.error:s.state==='done'?'finished':'idle';
+const run=s.state==='running';$('go').disabled=$('cal').disabled=$('auto').disabled=run||!d;$('prog').style.width=(s.gens&&s.gens<1e6?100*s.gen/s.gens:0)+'%';
+$('st').textContent=run?`running: generation ${s.gen}${s.gens>1e6?'':'/'+s.gens}, ${s.trials.toLocaleString()} trials, ${Math.round(s.elapsed)}s`:s.state==='error'?'error: '+s.error:s.state==='done'?'finished':'idle';
 $('log').textContent=s.log.join('\n');$('log').scrollTop=1e9;
+$('chProg').innerHTML=line(s.prog||[],{ref:s.report&&s.report.chance_bar||null});
+if(s.curves&&s.curves.length){$('eqc').style.display='';$('chEq').innerHTML=s.curves.map(c=>`<div class="mute" style="margin-top:8px">${c.desc}</div>`+line(c.eq,{b1:c.b1,b2:c.b2,d:0})).join('')}
 if(s.report){$('res').style.display='';$('out').innerHTML=render(s.report)}}
 setInterval(tick,1500);tick();
 </script></body></html>

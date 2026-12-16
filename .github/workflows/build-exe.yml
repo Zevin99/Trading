@@ -14,7 +14,7 @@ jobs:
       - run: pip install -r edge-engine/requirements.txt pyinstaller
       - name: Build exe
         working-directory: edge-engine
-        run: pyinstaller --noconfirm --name EdgeEngine --collect-all numba --collect-all llvmlite --add-data "engine;engine" --add-data "ui;ui" app.py
+        run: pyinstaller --noconfirm --noconsole --name EdgeEngine --collect-all webview --hidden-import clr --collect-all numba --collect-all llvmlite --add-data "engine;engine" --add-data "ui;ui" app.py
       - name: Smoke test (exe must start and answer)
         working-directory: edge-engine
         shell: pwsh

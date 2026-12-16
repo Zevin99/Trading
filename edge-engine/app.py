@@ -9,7 +9,7 @@ sys.path.insert(0, RES)
 import numpy as np
 from engine import data as D, search, prop, nulltests
 
-S = dict(state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
+S = dict(prog=[], curves=[], state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
 LOCK = threading.Lock(); STOP = threading.Event(); DATA = {}
 
 def log(*a):
@@ -43,7 +43,7 @@ def load(path=None):
 
 def work(mode, gens, pop, seed, risk):
     try:
-        S.update(state="running", error=None, report=None, started=time.time(), gens=gens, gen=0)
+        S.update(state="running", prog=[], error=None, report=None, started=time.time(), gens=gens, gen=0)
         d = DATA.get("d") or load()
         led = os.path.join(HERE, "ledger.jsonl")
         if mode == "calibrate":
@@ -65,8 +65,18 @@ def work(mode, gens, pop, seed, risk):
             for g in range(gens):
                 if STOP.is_set(): log("stopped by user"); break
                 e.search(generations=1, pop=pop); S["gen"] = g + 1; S["trials"] = e.led.trials
+                ts = [r["t_tr"] for r in e.led.rows if r.get("n_tr", 0) >= search.MIN_TRAIN_TRADES]
+                S["prog"].append(max(ts) if ts else 0.0)
             log("Running the gauntlet (validation, sealed holdout, prop-account simulation)...")
             r = e.gauntlet(); r["risk_dollars"] = risk
+            r["chance_bar_series"] = [float(__import__("engine.stats", fromlist=["x"]).expected_max_t(max(2, S["trials"])))]
+            curves = []
+            for f in (r["survivors"] + r["finalists"])[:3]:
+                pnl, day, _, _ = search.sim.run(e.d, search.to_params(f["g"], e.max_risk))
+                eq = np.cumsum((pnl - e.bias(f["g"])) * prop.RULES["usd_per_pt"])
+                step = max(1, len(eq) // 300)
+                curves.append(dict(desc=f["desc"], eq=eq[::step], b1=int((day < e.a).sum() // step), b2=int((day < e.b).sum() // step)))
+            S["curves"] = clean(curves)
             with LOCK: S["report"] = clean(r)
             log("VERDICT:", r["verdict"], "| trials", r["trials"])
         S["state"] = "done"
@@ -99,9 +109,17 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8765))
     try: load()
-    except Exception as ex: S["error"] = str(ex); print(ex)
+    except Exception as ex: S["error"] = str(ex)
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
-    print("Edge Engine running at http://127.0.0.1:%d  (Ctrl+C to quit)" % port)
-    if not os.environ.get("NO_BROWSER"): threading.Timer(1, lambda: webbrowser.open("http://127.0.0.1:%d" % port)).start()
-    try: srv.serve_forever()
-    except KeyboardInterrupt: pass
+    url = "http://127.0.0.1:%d" % port
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if os.environ.get("NO_BROWSER"):
+        while True: time.sleep(3600)
+    try:
+        import webview
+        webview.create_window("Edge Engine", url, width=1280, height=880, min_size=(900, 600))
+        webview.start()                                   # blocks until the window is closed
+    except Exception as ex:
+        with open(os.path.join(HERE, "edge-engine-error.log"), "a") as f: f.write(traceback.format_exc())
+        webbrowser.open(url)
+        while True: time.sleep(3600)
