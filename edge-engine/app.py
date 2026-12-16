@@ -97,6 +97,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         if self.path == "/api/status":
+            S["last_poll"] = time.time()
             pp = get_paper() if os.path.exists(os.path.join(HERE, "ledger.jsonl")) or "p" in PAPER else None
             if pp is None: pps = dict(running=False, status="Run a search first: paper trading needs a strategy.", strategy=None, acct=paper.account([]))
             else: pps = pp.s
@@ -134,5 +135,13 @@ if __name__ == "__main__":
         webview.start()                                   # blocks until the window is closed
     except Exception as ex:
         with open(os.path.join(HERE, "edge-engine-error.log"), "a") as f: f.write(traceback.format_exc())
-        webbrowser.open(url)
-        while True: time.sleep(3600)
+        opened = False
+        for exe in ("msedge", "chrome", "brave"):                 # app-style window: no tabs, no address bar
+            try:
+                import subprocess
+                subprocess.Popen('start "" %s --app=%s' % (exe, url), shell=True); opened = True; break
+            except Exception: pass
+        if not opened: webbrowser.open(url)
+        while True:                                               # quit when the window is closed (page stops polling)
+            time.sleep(5)
+            if S.get("last_poll") and time.time() - S["last_poll"] > 30: os._exit(0)
