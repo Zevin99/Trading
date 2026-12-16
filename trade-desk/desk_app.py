@@ -195,8 +195,6 @@ class H(BaseHTTPRequestHandler):
             elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
         elif p == "/api/update/check": threading.Thread(target=check_update, daemon=True).start()
         elif p == "/api/update/install": threading.Thread(target=install_update, daemon=True).start()
-        elif p == "/api/site": ok = API.open_site(q.get("name", ""))
-        elif p == "/api/nav": ok = API.nav(q.get("cmd", ""))
         else: return self.send("{}", code=404)
         self.send(json.dumps(dict(ok=bool(ok))))
 
@@ -221,66 +219,29 @@ def install_update():
     UPD.update(installing=True, error=None)
     try:
         if not FROZEN: raise RuntimeError("updates install into the .exe build, not when running from source")
-        updater.install(token(), HERE, log); time.sleep(1); os._exit(0)
+        updater.install(token(), HERE, log); time.sleep(1); os._exit(3)   # 3 tells the window to close too
     except Exception as ex: UPD["error"] = str(ex)
     UPD["installing"] = False
 
 
-class Api:
-    """Drives the docked browser window. Exposed to the dashboard both as window.pywebview.api and over HTTP."""
-    def __init__(self): self.win = None
-
-    def open_site(self, name):
-        url = SITES.get(name)
-        if not url: return False
-        if self.win is None:
-            webbrowser.open(url); return True
-        self.win.load_url(url); self.win.show(); return True
-
-    def nav(self, cmd):
-        if self.win is None: return False
-        js = {"back": "history.back()", "forward": "history.forward()", "reload": "location.reload()"}.get(cmd)
-        if js: self.win.evaluate_js(js)
-        return bool(js)
 
 
-API = Api()
 
-
-def main(on_ready=lambda: None):
-    port = int(os.environ.get("PORT", 8766))
+def serve(port=None):
+    """The engine: HTTP API + paper trading + learning + auto-improve. Runs in its own process so the windows never
+    freeze while it computes. Exits by itself when the dashboard stops asking for updates."""
+    port = port or int(os.environ.get("PORT", 8766))
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
-    url = "http://127.0.0.1:%d" % port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
     if token(): threading.Thread(target=check_update, daemon=True).start()
-    threading.Thread(target=lambda: sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0),
-                     C=np.full((1, 78), 1.0), FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100]),
-                     daemon=True).start()
-    if os.environ.get("NO_BROWSER"):
-        on_ready()
-        while True: time.sleep(3600)
-    try:
-        import webview
-        sw, sh = 1920, 1080
-        try:
-            sc = webview.screens[0]; sw, sh = int(sc.width), int(sc.height)
-        except Exception: pass
-        left = int(sw * 0.58)
-        webview.create_window("Trade Desk", url, x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=API)
-        API.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
-        on_ready()
-        ico = os.path.join(RES, "assets", "icon.ico")
-        webview.start(private_mode=False, storage_path=os.path.join(HERE, "browser_profile"), icon=ico if os.path.exists(ico) else None)   # keeps you logged in
-        os._exit(0)
-    except Exception:
-        with open(os.path.join(HERE, "trade-desk-error.log"), "a") as f: f.write(traceback.format_exc())
-        on_ready()
-        import subprocess
-        try: subprocess.Popen('start "" msedge --app=%s' % url, shell=True)
-        except Exception: webbrowser.open(url)
-        while True:
-            time.sleep(5)
-            if STAMP.get("t") and time.time() - STAMP["t"] > 30: os._exit(0)
-
-
+    sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
+                 FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
+    log("engine ready")
+    t0 = time.time()
+    while True:
+        time.sleep(5)
+        last = STAMP.get("t")
+        if os.environ.get("NO_BROWSER"): continue
+        if (last and time.time() - last > 90) or (not last and time.time() - t0 > 600):
+            os._exit(0)                                  # the dashboard is gone

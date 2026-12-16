@@ -22,7 +22,7 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 <header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Trade Desk</h1>
 <button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
 <span id="run" class="pill">paused</span><span class="sep"></span>
-<span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="post('/api/nav',{cmd:'back'})">&larr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'forward'})">&rarr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'reload'})">&#x21bb;</button>
+<span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
 </header>
 <main>
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
@@ -34,6 +34,7 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 </main>
 <script>
 const $=id=>document.getElementById(id),f=(x,d=2)=>x==null?'-':(+x).toFixed(d),money=x=>x==null?'-':(x<0?'-$':'$')+Math.abs(+x).toFixed(0);
+const site=n=>{if(window.pywebview&&pywebview.api)pywebview.api.open_site(n);else alert('The browser panel is part of the desktop app.')},nav=c=>{if(window.pywebview&&pywebview.api)pywebview.api.nav(c)};
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json()).then(()=>tick());
 const CH={},CACHE={};function setHTML(el,h){if(el&&CACHE[el.id]!==h){CACHE[el.id]=h;el.innerHTML=h}}
 function nice(mn,mx,n=4){const r=(mx-mn)||1,st=Math.pow(10,Math.floor(Math.log10(r/n))),m=[1,2,2.5,5,10].find(k=>r/(k*st)<=n)*st,lo=Math.floor(mn/m)*m,t=[];for(let v=lo;v<=mx+m*.5;v+=m)t.push(+v.toFixed(6));return t}
@@ -85,7 +86,7 @@ ${l&&newer?`<div class="mute" style="margin-top:6px">${l.msg} &middot; ${l.when.
 <div class="row"><input id="tok" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="sec" onclick="post('/api/update/token',{token:$('tok').value}).then(()=>post('/api/update/check'))">Save</button>${u.has_token?`<button class="ghost" onclick="post('/api/update/token',{token:''})">Remove</button>`:''}</div></details>`}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
-setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="post('/api/site',{name:'${n}'})">${n}</button>`).join(' '));
+setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">${n}</button>`).join(' '));
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
 setHTML($('liveCard'),liveCard(s));if(!document.activeElement||document.activeElement.id!=='tok'){setHTML($('selfCard'),selfCard(s));setHTML($('updCard'),updCard(s))}$('log').textContent=s.log.join('\n')}

@@ -49,8 +49,8 @@ jobs:
           if (Test-Path C:\tdtest\trade-desk-error.log) { $t = (Get-Content C:\tdtest\trade-desk-error.log -Raw) -replace "`r?`n"," | "; Write-Host "::error::START FAILED: $t" }
           if (-not $ok) { Write-Host "::error::installed app did not answer"; exit 1 }
           Write-Host "installed app answered"
-      - name: Window test (the real GUI must open, not fall back to a browser)
-        continue-on-error: true
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Window test (GUI opens, stays responsive, engine answers)
         shell: pwsh
         run: |
           Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue; $env:PORT="8802"
@@ -58,7 +58,11 @@ jobs:
           Start-Sleep 45
           $log = "C:\tdtest\trade-desk-error.log"
           if (Test-Path $log) { $t = (Get-Content $log -Raw) -replace "`r?`n"," | "; Write-Host "::error::GUI FAILED: $t"; Stop-Process $p -Force; exit 1 }
-          Write-Host "window opened with no error log, process alive: $(-not $p.HasExited)"
+          $p.Refresh()
+          if ($p.HasExited) { Write-Host "::error::GUI process exited"; exit 1 }
+          if (-not $p.Responding) { Write-Host "::error::GUI window is NOT RESPONDING"; exit 1 }
+          try { Invoke-WebRequest http://127.0.0.1:8802/api/state -UseBasicParsing | Out-Null; Write-Host "engine answered" } catch { Write-Host "::error::engine did not answer"; exit 1 }
+          Write-Host "window responding, engine up"
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with: {name: TradeDesk-Setup, path: trade-desk/installer_out/TradeDesk-Setup.exe, compression-level: 0}
