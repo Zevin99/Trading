@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Trade Desk</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Prop Pimpin'</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--bg:#0d1116;--card:#151b23;--card2:#10151c;--ink:#e7ecf2;--mute:#8b97a6;--line:#232c38;--acc:#4da3ff;--good:#3fb27f;--bad:#e5645b;--warn:#e0a93b}
@@ -19,7 +19,7 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 .tip{position:absolute;background:#0a0e13;border:1px solid #2b3644;border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style></head><body>
-<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Trade Desk</h1>
+<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1>
 <button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
 <span id="run" class="pill">paused</span><span class="sep"></span>
 <span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
@@ -92,7 +92,7 @@ ${l&&newer?`<div class="mute" style="margin-top:6px">${l.msg} &middot; ${l.when.
 <details ${u.has_token?'':'open'}><summary>${u.has_token?'GitHub token saved on this computer':'Set up updates (one time)'}</summary><p class="mute">Your builds live in your private GitHub repo, so the app needs a read-only key to fetch them. On github.com: Settings &rarr; Developer settings &rarr; Fine-grained tokens &rarr; Generate. Repository access: only Zevin99/Trading. Permissions: Actions = Read-only, and Issues = Read and write (so bug reports reach the fixer agent). Paste it here; it is saved only on this computer (update_token.txt next to the app).</p>
 <div class="row"><input id="tok" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="sec" onclick="post('/api/update/token',{token:$('tok').value}).then(()=>post('/api/update/check'))">Save</button>${u.has_token?`<button class="ghost" onclick="post('/api/update/token',{token:''})">Remove</button>`:''}</div></details>`}
 function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report a bug</h2><span style="flex:1"></span><label class="mute"><input type="checkbox" ${s.settings.auto_report?'checked':''} onchange="post('/api/settings',{auto_report:this.checked})"> Send crash reports automatically</label></div>
-<p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update. Reports include the app's error log and recent activity, never your token or logins.</p>
+<p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update in Prop Pimpin'. Reports include the app's error log and recent activity, never your token or logins.</p>
 <input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
 <textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
 <div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the GitHub token (Updates panel).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}

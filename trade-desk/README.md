@@ -1,4 +1,4 @@
-# Trade Desk
+# Prop Pimpin' (built as TradeDesk.exe)
 Paper-trades four NQ strategy books on live (delayed) quotes against simulated MyFundedFutures Builder 25K accounts:
 FVG 5m, FVG 1m, Supertrend 5m, Order Block 5m. Fees ($1.80 round turn) and slippage (2 ticks on market legs) included.
 

@@ -25,7 +25,7 @@ def close_splash():
         pass
 
 
-def message(text, title="Trade Desk"):
+def message(text, title="Prop Pimpin'"):
     close_splash()
     try:
         import ctypes
@@ -59,7 +59,7 @@ def run_engine():
 
 
 LOADING = """<html><body style="margin:0;background:#0d1116;color:#e7ecf2;font:15px system-ui,Segoe UI,sans-serif;display:flex;
-align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><div style="font-size:24px;font-weight:700">Trade Desk</div>
+align-items:center;justify-content:center;height:100vh"><div style="text-align:center"><div style="font-size:24px;font-weight:700">Prop Pimpin'</div>
 <div id="m" style="color:#8b97a6;margin-top:10px">%s</div></div></body></html>"""
 
 
@@ -72,7 +72,7 @@ class Api:
 
     def _make(self, url=None, html=None):
         x, y, w, h = self._geom
-        win = self._wv.create_window("Trade Desk browser", url=url, html=html, x=x, y=y, width=w, height=h)
+        win = self._wv.create_window("Prop Pimpin' browser", url=url, html=html, x=x, y=y, width=w, height=h)
 
         def closing():                                   # closing the browser only hides it, so a site click can bring it back
             if self._quitting:
@@ -109,7 +109,7 @@ class Api:
 
 def gui():
     if engine_up():
-        message("Trade Desk is already open. Look for its window (or its icon on the taskbar).")
+        message("Prop Pimpin' is already open. Look for its window (or its icon on the taskbar).")
         return
     args = [sys.executable, "--server"] if FROZEN else [sys.executable, os.path.abspath(__file__), "--server"]
     eng = subprocess.Popen(args, cwd=HERE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -127,7 +127,7 @@ def gui():
         pass
     left = int(sw * 0.58)
     api = Api(webview, (left, 0, sw - left, sh - 60))
-    main = webview.create_window("Trade Desk", html=LOADING % "Starting the engine... (the first launch can take up to a minute)",
+    main = webview.create_window("Prop Pimpin'", html=LOADING % "Starting the engine... (the first launch can take up to a minute)",
                                  x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=api)
     mode = os.environ.get("TD_BROWSER", "url")             # diagnostics: url | blank | none
     if mode == "url":
@@ -161,7 +161,7 @@ def gui():
         if code == 3:                                          # it is installing an update: close the windows
             for w in list(webview.windows): w.destroy()
         else:
-            main.load_html(LOADING % "The engine stopped (code %s). Close and reopen Trade Desk; if it repeats, send Claude trade-desk-error.log." % code)
+            main.load_html(LOADING % "The engine stopped (code %s). Close and reopen Prop Pimpin'; if it repeats, send Claude trade-desk-error.log." % code)
 
     def selftest():                                        # CI: close the browser like the X button, then click sites again
         out = []
@@ -194,5 +194,5 @@ if __name__ == "__main__":
         gui()
     except BaseException:
         err = traceback.format_exc(); save_error(err)
-        message("Trade Desk could not start.\n\n%s\n\nThis was saved to trade-desk-error.log in the app folder. Send it to Claude." % err[-1500:])
+        message("Prop Pimpin' could not start.\n\n%s\n\nThis was saved to trade-desk-error.log in the app folder. Send it to Claude." % err[-1500:])
         sys.exit(1)

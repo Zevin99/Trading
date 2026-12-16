@@ -2,9 +2,10 @@
   #define AppVer "0"
 #endif
 [Setup]
-AppName=Trade Desk
+AppId=Trade Desk
+AppName=Prop Pimpin'
 AppVersion={#AppVer}
-AppPublisher=Trade Desk
+AppPublisher=Prop Pimpin'
 DefaultDirName={localappdata}\Programs\TradeDesk
 PrivilegesRequired=lowest
 DisableProgramGroupPage=yes
@@ -22,8 +23,12 @@ Source: "data\*"; DestDir: "{app}\data"; Flags: ignoreversion
 Source: "version.json"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userdesktop}\Trade Desk"; Filename: "{app}\TradeDesk.exe"
-Name: "{userprograms}\Trade Desk"; Filename: "{app}\TradeDesk.exe"
+Name: "{userdesktop}\Prop Pimpin'"; Filename: "{app}\TradeDesk.exe"
+Name: "{userprograms}\Prop Pimpin'"; Filename: "{app}\TradeDesk.exe"
+
+[InstallDelete]
+Type: files; Name: "{userdesktop}\Trade Desk.lnk"
+Type: files; Name: "{userprograms}\Trade Desk.lnk"
 
 [Run]
-Filename: "{app}\TradeDesk.exe"; Description: "Start Trade Desk now"; Flags: nowait postinstall
+Filename: "{app}\TradeDesk.exe"; Description: "Start Prop Pimpin' now"; Flags: nowait postinstall
