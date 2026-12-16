@@ -25,13 +25,66 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0)
+SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures")
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False)
 TOKEN_PATH = os.path.join(HERE, "update_token.txt")
 
 
 def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
+
+
+def apply_costs():
+    sim.FEE = float(SETTINGS["fee_usd"]) / prop.RULES["usd_per_pt"]
+    sim.SLIP = float(SETTINGS["slip_ticks"]) * 0.25
+
+
+BACKUP_DIR = os.path.join(HERE, "backups")
+
+
+def backups():
+    if not os.path.isdir(BACKUP_DIR): return []
+    return sorted([f for f in os.listdir(BACKUP_DIR) if f.endswith(".zip")], reverse=True)
+
+
+def make_backup():
+    import zipfile
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    name = time.strftime("backup_%Y-%m-%d_%H%M%S.zip")
+    with zipfile.ZipFile(os.path.join(BACKUP_DIR, name), "w", zipfile.ZIP_DEFLATED) as z:
+        for f in os.listdir(STATE_DIR):
+            p = os.path.join(STATE_DIR, f)
+            if os.path.isfile(p): z.write(p, f)
+    log("backup saved:", name)
+    return name
+
+
+def restore_backup(name):
+    import zipfile
+    p = os.path.join(BACKUP_DIR, os.path.basename(name))
+    if not os.path.exists(p): return False
+    make_backup()                                            # safety copy of the current state first
+    DESK.stop()
+    with zipfile.ZipFile(p) as z:
+        for m in z.namelist():
+            if "/" in m or "\\" in m or m.startswith("."): continue
+            z.extract(m, STATE_DIR)
+    SETTINGS.update(json.load(open(SET_PATH))) if os.path.exists(SET_PATH) else None
+    for n in list(BOOKS):
+        BOOKS[n] = desk.Book(n, BOOKS[n].g, STATE_DIR)
+    DESK.books = BOOKS
+    apply_costs()
+    log("restored", name, "(the current state was backed up first)")
+    return True
+
+
+def connections():
+    errs = [b.s.get("error") for b in BOOKS.values() if b.s.get("error")]
+    last = max([t for t, _ in desk._CACHE.values()], default=0)
+    feed = ("error" if errs else "ok" if last and time.time() - last < 300 else "idle")
+    gh = "missing" if not os.path.exists(TOKEN_PATH) else ("error" if UPD.get("error") else "ok")
+    return dict(engine="ok", feed=feed, feed_detail=(errs[0] if errs else ("last quote %ds ago" % (time.time() - last) if last else "not polling (paper trading paused)")),
+                github=gh, github_detail={"missing": "no key saved", "error": UPD.get("error") or "", "ok": "key saved"}[gh])
 
 
 def log(*a):
@@ -155,7 +208,7 @@ def state():
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
     upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
-    return clean(dict(books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, log=LOG[-150:], sites=list(SITES),
+    return clean(dict(books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 
@@ -193,9 +246,18 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
         elif p == "/api/live/unkill": LIVE["killed"] = False
         elif p == "/api/settings":
-            for k in ("auto_improve", "auto_report"):
+            for k in ("auto_improve", "auto_report", "auto_start"):
                 if k in q: SETTINGS[k] = bool(q[k])
-            save_settings()
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20)):
+                if k in q:
+                    try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
+                    except Exception: pass
+            if q.get("home_site") in SITES: SETTINGS["home_site"] = q["home_site"]
+            save_settings(); apply_costs()
+        elif p == "/api/stop_all":
+            DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
+        elif p == "/api/backup/create": make_backup()
+        elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))
         elif p == "/api/bug":
             if BUG["sending"]: ok = False
             else: threading.Thread(target=send_bug, args=((q.get("title") or "Bug report").strip(), q.get("note", "")), daemon=True).start()
@@ -287,6 +349,8 @@ def serve(port=None):
     threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
+    apply_costs()
+    if SETTINGS.get("auto_start"): DESK.start(); log("paper trading started automatically (Settings)")
     log("engine ready")
     t0 = time.time()
     while True:

@@ -1,0 +1,46 @@
+# Prop Pimpin' guide
+
+## What it is
+Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFundedFutures Builder 25K accounts, learns from every trade, improves its strategies, and only unlocks a Live section once a book has proven itself on paper. **It never sends real orders.**
+
+## Quick start
+1. Open Prop Pimpin' (Desktop icon). The first launch can say "Starting the engine" for up to a minute.
+2. Press **Start paper trading**. The books watch NQ from 9:30 to 16:00 ET on free, delayed quotes.
+3. Leave it running on market days. Trades, balances and equity curves fill in as setups trigger.
+4. Press **Replay session** any time to run today's (or the last) session through every book without counting it. Good for checking that everything works.
+
+## The four books
+| Book | Strategy |
+|---|---|
+| FVG 5m | Fair value gap retest on 5-minute bars |
+| FVG 1m | Fair value gap retest on 1-minute bars |
+| Supertrend 5m | Supertrend flip, stop rides the band |
+| Order Block 5m | Last opposite candle before a displacement move, retest entry |
+
+Each book has its own simulated account: **Balance**, **Trailing floor** ($1,000 end-of-day trailing drawdown, locks at +$100), **To $1,500 target**, trades, open trade, and an equity curve. Fees and slippage are included (change them in Settings).
+
+## Learning from every trade
+Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. **What it learned** (inside each book) shows the stats. A condition is blocked only after 20+ trades there **and** losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.
+
+## Improving the strategies
+- **Improve strategy** (each book): searches 9 years of NQ history for that strategy family and shows the best version next to the current one, including how it did on data the search never saw. **Adopt** switches to it (its paper record starts fresh).
+- **After each close** (Settings): at 4:15 pm ET on weekdays it improves every book and switches only when the new version is clearly better on unseen data.
+
+## Live trading
+Locked until a book passes every check on paper: 30+ trades over 10+ days, net profit after costs, profit factor >= 1.3, worst drawdown under $600, account never blown. Connecting a broker (Tradovate for MyFundedFutures/Topstep) is a later step that needs your broker login and a demo test first. **STOP All** pauses all paper trading and turns the Live kill switch on.
+
+## Top bar
+- **Connections**: green dot when the engine and price feed are working. Click for details on the engine, the price feed, GitHub and the broker.
+- **Backups**: save your paper records, learned rules, adopted strategies and settings; restore any backup (your current state is backed up first).
+- **Guide**: this guide.
+- **Themes**: Dark, Midnight, Carbon, Light.
+- **Settings** (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, GitHub key, version.
+- **Check for Updates**: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. The very first time it asks for a GitHub key (once, ever).
+- **STOP All**: pauses everything and turns the Live kill switch on.
+- **Browser**: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
+
+## Bugs
+Use **Report a bug** at the bottom of the dashboard. Reports (and automatic crash reports) go to your GitHub repo. A scheduled Claude agent reads them every evening (7:41 pm ET / 4:41 pm Pacific), fixes the code, checks it on a Windows test machine and replies. Then press **Check for Updates**.
+
+## Where things are kept
+In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, rules, settings), `backups`, `browser_profile` (logins), `trade-desk-error.log` (errors), `update_token.txt` (GitHub key).

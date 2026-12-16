@@ -131,7 +131,12 @@ def gui():
                                  x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=api)
     mode = os.environ.get("TD_BROWSER", "url")             # diagnostics: url | blank | none
     if mode == "url":
-        api._make(url=SITES["MyFundedFutures"])
+        home = "MyFundedFutures"
+        try:
+            import json as _j
+            home = _j.load(open(os.path.join(HERE, "desk_state", "settings.json"))).get("home_site", home)
+        except Exception: pass
+        api._make(url=SITES.get(home, SITES["MyFundedFutures"]))
     elif mode == "blank":
         api._make(html=LOADING % "Pick a site from the dashboard's top bar.")
 

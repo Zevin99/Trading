@@ -18,23 +18,56 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 .chk{display:flex;gap:8px;align-items:center;padding:3px 0}.dot{width:9px;height:9px;border-radius:50%}
 .tip{position:absolute;background:#0a0e13;border:1px solid #2b3644;border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button.top{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px}button.top:hover{border-color:var(--acc)}
+button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall:hover{background:#ff9b95}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.set:last-child{border:0}
+.set input[type=number],.set select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:110px}
+.guide h3{color:var(--acc)}.guide p,.guide li{color:var(--ink)}
 </style></head><body>
-<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1>
-<button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
-<span id="run" class="pill">paused</span><button class="ghost" id="verBtn" onclick="openVer()">Version</button><span class="sep"></span>
-<span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
+<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1><span class="sep"></span><button class="top" onclick="openM('conn')"><span id="connDot" class="dot" style="display:inline-block;background:#3a4452;margin-right:6px"></span>Connections</button><button class="top" onclick="openM('backups')">Backups</button><button class="top" onclick="openM('guide')">Guide</button><button class="top" onclick="openM('themes')">Themes</button><button class="top" onclick="openM('settings')" title="Settings" style="font-size:15px;padding:5px 11px">&#9881;</button><button class="top" id="verBtn" onclick="openVer()">Check for Updates</button><button class="stopall" onclick="if(confirm('STOP ALL: pause all paper trading and turn the Live kill switch on?'))post('/api/stop_all')">STOP All</button>
+<div style="flex-basis:100%;height:0"></div><button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
+<span id="run" class="pill">paused</span><span class="sep"></span><span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
 </header>
-<div id="verModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeVer()"><div class="card" style="width:min(560px,92vw)" id="verBox"></div></div>
+<div id="modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeM()"><div class="card" style="width:min(720px,94vw);max-height:86vh;overflow:auto" id="modalBox"></div></div>
+<div id="guideSrc" class="guide" style="display:none"><h3>What it is
+Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFundedFutures Builder 25K accounts, learns from every trade, improves its strategies, and only unlocks a Live section once a book has proven itself on paper. <b>It never sends real orders.</b></h3>
+<h3>Quick start
+1. Open Prop Pimpin' (Desktop icon). The first launch can say "Starting the engine" for up to a minute.
+2. Press <b>Start paper trading</b>. The books watch NQ from 9:30 to 16:00 ET on free, delayed quotes.
+3. Leave it running on market days. Trades, balances and equity curves fill in as setups trigger.
+4. Press <b>Replay session</b> any time to run today's (or the last) session through every book without counting it. Good for checking that everything works.</h3>
+<h3>The four books
+| Book | Strategy |
+|---|---|
+| FVG 5m | Fair value gap retest on 5-minute bars |
+| FVG 1m | Fair value gap retest on 1-minute bars |
+| Supertrend 5m | Supertrend flip, stop rides the band |
+| Order Block 5m | Last opposite candle before a displacement move, retest entry |</h3>
+<p>Each book has its own simulated account: <b>Balance</b>, <b>Trailing floor</b> ($1,000 end-of-day trailing drawdown, locks at +$100), <b>To $1,500 target</b>, trades, open trade, and an equity curve. Fees and slippage are included (change them in Settings).</p>
+<h3>Learning from every trade
+Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. <b>What it learned</b> (inside each book) shows the stats. A condition is blocked only after 20+ trades there <b>and</b> losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.</h3>
+<h3>Improving the strategies
+- <b>Improve strategy</b> (each book): searches 9 years of NQ history for that strategy family and shows the best version next to the current one, including how it did on data the search never saw. <b>Adopt</b> switches to it (its paper record starts fresh).
+- <b>After each close</b> (Settings): at 4:15 pm ET on weekdays it improves every book and switches only when the new version is clearly better on unseen data.</h3>
+<h3>Live trading
+Locked until a book passes every check on paper: 30+ trades over 10+ days, net profit after costs, profit factor >= 1.3, worst drawdown under $600, account never blown. Connecting a broker (Tradovate for MyFundedFutures/Topstep) is a later step that needs your broker login and a demo test first. <b>STOP All</b> pauses all paper trading and turns the Live kill switch on.</h3>
+<h3>Top bar
+- <b>Connections</b>: green dot when the engine and price feed are working. Click for details on the engine, the price feed, GitHub and the broker.
+- <b>Backups</b>: save your paper records, learned rules, adopted strategies and settings; restore any backup (your current state is backed up first).
+- <b>Guide</b>: this guide.
+- <b>Themes</b>: Dark, Midnight, Carbon, Light.
+- <b>Settings</b> (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, GitHub key, version.
+- <b>Check for Updates</b>: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. The very first time it asks for a GitHub key (once, ever).
+- <b>STOP All</b>: pauses everything and turns the Live kill switch on.
+- <b>Browser</b>: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)</h3>
+<h3>Bugs
+Use <b>Report a bug</b> at the bottom of the dashboard. Reports (and automatic crash reports) go to your GitHub repo. A scheduled Claude agent reads them every evening (7:41 pm ET / 4:41 pm Pacific), fixes the code, checks it on a Windows test machine and replies. Then press <b>Check for Updates</b>.</h3>
+<h3>Where things are kept
+In the app folder (<code>%LOCALAPPDATA%\Programs\TradeDesk</code>): <code>desk_state</code> (records, rules, settings), <code>backups</code>, <code>browser_profile</code> (logins), <code>trade-desk-error.log</code> (errors), <code>update_token.txt</code> (GitHub key).</h3></div>
 <main>
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
 <div class="card" style="margin-top:14px" id="liveCard"></div>
-<div class="card" style="margin-top:14px"><div class="row"><h2>Clap control</h2><span id="clapState" class="pill">off</span><span style="flex:1"></span><label><input type="checkbox" id="clapOn" onchange="clapToggle(this.checked)"> Listen for claps (microphone)</label></div>
-<p class="mute">2 claps: start / pause paper trading. 3 claps: replay the session. Nothing that touches live trading can be triggered by sound. Audio is analysed on this computer only and never recorded.</p>
-<div class="row"><span class="mute">Level</span><div style="flex:1;max-width:320px;height:8px;background:#0a0e13;border-radius:4px;overflow:hidden"><i id="clapLvl" style="display:block;height:100%;width:0;background:var(--acc)"></i></div>
-<span class="mute">Sensitivity</span><input id="clapSens" type="range" min="1" max="10" value="5" oninput="localStorage.clapSens=this.value"><span id="clapLast" class="mute"></span></div></div>
-<div class="card" style="margin-top:14px" id="selfCard"></div>
-<div class="card" style="margin-top:14px" id="updCard"></div>
 <div class="card" style="margin-top:14px" id="bugCard"></div>
 <div class="card" style="margin-top:14px"><h2>Log</h2><pre id="log" style="margin-top:8px"></pre></div>
 </main>
@@ -82,57 +115,55 @@ return `<div class="row"><h2>Live trading</h2><span class="pill ${ready&&!L.kill
 <p class="mute">Live unlocks for a book only after its paper record passes every check: ${L.gate_rules.min_trades}+ trades over ${L.gate_rules.min_days}+ days, net profit after costs, profit factor &ge; ${L.gate_rules.min_profit_factor}, worst drawdown under $${L.gate_rules.max_drawdown}, account never blown.</p>
 <p>${ready?'<b>A book has passed.</b> Connecting a broker (Tradovate for MyFundedFutures / Topstep) is the next build step: it needs your broker API credentials, entered on your computer only, and a test on a demo account first. No order is sent until then.':'<span class="mute">No book has passed yet. Keep paper trading.</span>'}</p>
 <p class="mute">Vest Markets is a crypto perpetuals venue: these NQ strategies cannot trade there. It is in the browser for your account, not for this bot.</p>`}
-function selfCard(s){return `<div class="row"><h2>Self-improvement</h2></div><div class="row" style="margin-top:8px"><label><input type="checkbox" ${s.settings.auto_improve?'checked':''} onchange="post('/api/settings',{auto_improve:this.checked})"> Improve every book automatically after each close (4:15 pm ET, weekdays)</label></div>
-<p class="mute">Two loops run. <b>From each paper trade:</b> the learner blocks conditions that keep losing (see "What it learned" in each book). <b>After each close:</b> each book's strategy is re-searched on 9 years of history, and a new one is switched in only if it is clearly better on data the search never saw (validation t &ge; 2 and 0.5 above the current one). A switched book starts a fresh paper record, so the Live gate is always earned by the strategy that will trade.${s.settings.last_auto?' Last run: '+s.settings.last_auto+'.':''}</p>`}
-function needKey(){const d=document.querySelector('#updCard details');if(d)d.open=true;const t=$('tok');if(t){t.focus();t.scrollIntoView({block:'center'})}}
-function updCard(s){const u=s.update,c=u.current,l=u.latest,newer=l&&l.run>c.run;
-return `<div class="row"><h2>Updates</h2><span class="pill">This version: build #${c.run} (${c.sha})</span>${l?`<span class="pill ${newer?'on':''}">${newer?'New: build #'+l.run+' ('+l.sha+')':'Up to date'}</span>`:''}<span style="flex:1"></span>
-<button class="sec" ${u.checking?'disabled':''} onclick="${u.has_token?"post('/api/update/check')":"needKey()"}">Check now</button><button ${u.installing?'disabled':''} onclick="${!u.has_token?'needKey()':newer?`if(confirm('Download build #${l.run} and restart? Your paper records, learned rules, browser logins and data are kept.'))post('/api/update/install')`:"post('/api/update/check');alert('You already have the newest build.')"}">${u.installing?'Updating...':'Update'}</button></div>
-${!u.has_token?'<div class="warn" style="margin-top:6px">Updates need a one-time GitHub key. Follow the steps below.</div>':''}
-${l&&newer?`<div class="mute" style="margin-top:6px">${l.msg} &middot; ${l.when.slice(0,10)}</div>`:''}${u.error?`<div class="warn" style="margin-top:6px">${u.error}</div>`:''}
-<details ${u.has_token?'':'open'}><summary>${u.has_token?'GitHub token saved on this computer':'Set up updates (one time)'}</summary><p class="mute">Your builds live in your private GitHub repo, so the app needs a read-only key to fetch them. On github.com: Settings &rarr; Developer settings &rarr; Fine-grained tokens &rarr; Generate. Repository access: only Zevin99/Trading. Permissions: Actions = Read-only, and Issues = Read and write (so bug reports reach the fixer agent). Paste it here; it is saved only on this computer (update_token.txt next to the app).</p>
-<div class="row"><input id="tok" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="sec" onclick="post('/api/update/token',{token:$('tok').value}).then(()=>post('/api/update/check'))">Save</button>${u.has_token?`<button class="ghost" onclick="post('/api/update/token',{token:''})">Remove</button>`:''}</div></details>`}
-function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report a bug</h2><span style="flex:1"></span><label class="mute"><input type="checkbox" ${s.settings.auto_report?'checked':''} onchange="post('/api/settings',{auto_report:this.checked})"> Send crash reports automatically</label></div>
+function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report a bug</h2></div>
 <p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update in Prop Pimpin'. Reports include the app's error log and recent activity, never your token or logins.</p>
 <input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
 <textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
-<div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the GitHub token (Updates panel).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
-let VER_OPEN=false;
-function openVer(){VER_OPEN=true;$('verModal').style.display='flex';CACHE.verBox=null;fetch('/api/state').then(r=>r.json()).then(s=>{if(s.update.has_token)post('/api/update/check');else tick()})}
-function closeVer(){VER_OPEN=false;$('verModal').style.display='none'}
-function verBox(s){const u=s.update,c=u.current,l=u.latest,newer=l&&l.run>c.run;let h=`<div class="row"><h2>Prop Pimpin' version</h2><span style="flex:1"></span><button class="ghost" onclick="closeVer()">Close</button></div><div style="font-size:22px;font-weight:700;margin:10px 0">Build #${c.run}</div>`;
-if(!u.has_token){return h+`<p>To check for and download updates, the app needs a key to your private GitHub repo. One time only:</p>
-<ol class="mute" style="padding-left:18px"><li>Click <b>Open GitHub</b> below and log in.</li><li>Under <b>Repository access</b> choose <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check that <b>Actions</b> is Read-only and <b>Issues</b> is Read and write (set them under Permissions if they are not).</li><li>Click <b>Generate token</b>, copy it, paste it here and press Save.</li></ol>
-<div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>post('/api/update/check'))">Save</button></div>`}
-if(u.checking)return h+'<p class="mute">Checking for a newer build...</p>';
-if(u.error)return h+`<p class="warn">${u.error}</p><button class="sec" onclick="post('/api/update/check')">Try again</button>`;
-if(!l)return h+'<p class="mute">Checking...</p>';
-if(newer)return h+`<p class="good" style="font-size:16px">A new version is available: build #${l.run}</p><p class="mute">${l.msg} &middot; ${l.when.slice(0,10)}</p><button ${u.installing?'disabled':''} onclick="post('/api/update/install')">${u.installing?'Updating... the app will close and reopen':'Update to build #'+l.run}</button><p class="mute">Your paper records, learned rules, browser logins and data are kept.</p>`;
-return h+`<p class="good">You're up to date.</p><p class="mute">Checked at ${u.checked_at||''}.</p><button class="sec" onclick="post('/api/update/check')">Check again</button>`}
+<div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the one-time GitHub key (Check for Updates).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
+let MODAL=null;
+function openM(k){MODAL=k;$('modal').style.display='flex';CACHE.modalBox=null;tick()}
+function closeM(){MODAL=null;$('modal').style.display='none'}
+const mhead=t=>`<div class="row" style="margin-bottom:8px"><h2 style="font-size:16px">${t}</h2><span style="flex:1"></span><button class="ghost" onclick="closeM()">Close</button></div>`;
+async function openVer(){let s=await (await fetch('/api/state')).json();
+if(!s.update.has_token){openM('key');return}
+$('verBtn').disabled=true;$('verBtn').textContent='Checking...';
+await fetch('/api/update/check',{method:'POST',body:'{}'});
+for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,700));s=await (await fetch('/api/state')).json();if(!s.update.checking)break}
+$('verBtn').disabled=false;$('verBtn').textContent='Check for Updates';const u=s.update,l=u.latest;tick();
+if(u.error){alert('Could not check for updates:\n'+u.error);return}
+if(l&&l.run>u.current.run){if(confirm('A new version is available: build #'+l.run+' (you have build #'+u.current.run+').\n\nUpdate now? The app will close, update and reopen. Your paper records, learned rules and logins are kept.')){await post('/api/update/install');alert("Updating... Prop Pimpin' will close and reopen by itself in a minute.")}}
+else alert("You're up to date (build #"+u.current.run+").")}
+function keyBox(s){return mhead('Set up updates (one time)')+`<p>Your builds live in your private GitHub repo, so the app needs a key to download them. You do this <b>once</b>; the key is saved on this computer and kept through every update.</p>
+<ol style="padding-left:18px"><li>Click <b>Open GitHub</b> and log in.</li><li><b>Repository access</b> &rarr; <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check <b>Actions</b> = Read-only and <b>Issues</b> = Read and write.</li><li><b>Generate token</b>, copy it, paste it below, press <b>Save</b>.</li></ol>
+<div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>{closeM();openVer()})">Save</button></div>`}
+function setBox(s){const st=s.settings,u=s.update;const chk=(k,lab,sub)=>`<div class="set"><div>${lab}${sub?`<div class="mute" style="font-size:12px">${sub}</div>`:''}</div><input type="checkbox" ${st[k]?'checked':''} onchange="post('/api/settings',{${k}:this.checked})"></div>`;
+return mhead('&#9881; Settings')+`<h3>Paper trading</h3>${chk('auto_start','Start paper trading when the app opens')}
+<div class="set"><div>Fees per round turn ($)<div class="mute" style="font-size:12px">Commission + exchange fees on 1 MNQ</div></div><input type="number" step="0.1" min="0" value="${st.fee_usd}" onchange="post('/api/settings',{fee_usd:this.value})"></div>
+<div class="set"><div>Slippage (ticks)<div class="mute" style="font-size:12px">On stops, time stops, session close and market entries</div></div><input type="number" step="0.5" min="0" value="${st.slip_ticks}" onchange="post('/api/settings',{slip_ticks:this.value})"></div>
+<h3>Learning and self-improvement</h3>${chk('auto_improve','Improve every book after each close','4:15 pm ET weekdays; switches only when clearly better on unseen data')}
+${s.books.map(b=>`<div class="set"><div>Apply learned rules: ${b.name}</div><input type="checkbox" ${b.learn.auto?'checked':''} onchange="post('/api/book/autolearn',{name:'${b.name}',on:this.checked})"></div>`).join('')}
+<h3>Browser</h3><div class="set"><div>Site the browser opens first<div class="mute" style="font-size:12px">Takes effect next time the app opens</div></div><select onchange="post('/api/settings',{home_site:this.value})">${s.sites.map(n=>`<option ${n===st.home_site?'selected':''}>${n}</option>`).join('')}</select></div>
+<h3>Bug reports</h3>${chk('auto_report','Send crash reports automatically','Goes to your GitHub repo for the bug-fixer agent')}
+<h3>Updates</h3><div class="set"><div>GitHub key<div class="mute" style="font-size:12px">${u.has_token?'Saved on this computer':'Not set (needed for updates and bug reports)'}</div></div><div class="row">${u.has_token?`<button class="ghost" onclick="if(confirm('Remove the saved GitHub key?'))post('/api/update/token',{token:''})">Remove</button>`:''}<button class="sec" onclick="openM('key')">${u.has_token?'Replace':'Set up'}</button></div></div>
+<div class="set"><div>Version</div><div>build #${u.current.run} (${u.current.sha})</div></div>`}
+function connBox(s){const c=s.conn,row=(n,st,d)=>`<div class="set"><div><span class="dot" style="display:inline-block;margin-right:8px;background:${st==='ok'?'var(--good)':st==='error'||st==='missing'?'var(--bad)':'#3a4452'}"></span>${n}</div><div class="mute">${d}</div></div>`;
+return mhead('Connections')+row('Engine','ok','running on this computer')+row('Price feed (Yahoo, delayed)',c.feed,c.feed_detail)+row('GitHub (updates and bug reports)',c.github,c.github_detail)+row('Broker','idle','not connected: paper only (Live is locked)')}
+function backBox(s){return mhead('Backups')+`<p class="mute">A backup saves every book's paper trades, learned rules, adopted strategies and your settings. Restoring first backs up what you have now, so nothing is lost.</p><div class="row"><button onclick="post('/api/backup/create')">Create backup now</button></div>`+
+(s.backups.length?'<table style="margin-top:10px"><tr><th>Backup</th><th></th></tr>'+s.backups.map(n=>`<tr><td>${n.replace('backup_','').replace('.zip','').replace('_',' ')}</td><td style="text-align:right"><button class="ghost" onclick="if(confirm('Restore ${n}? Paper trading will pause; your current state is backed up first.'))post('/api/backup/restore',{name:'${n}'})">Restore</button></td></tr>`).join('')+'</table>':'<p class="mute" style="margin-top:10px">No backups yet.</p>')}
+const THEMES={Dark:{bg:'#0d1116',card:'#151b23',card2:'#10151c',ink:'#e7ecf2',mute:'#8b97a6',line:'#232c38',acc:'#4da3ff'},Midnight:{bg:'#0a0f1f',card:'#111a33',card2:'#0c1428',ink:'#e6ecff',mute:'#8d9ac0',line:'#1e2a4d',acc:'#6c8cff'},Carbon:{bg:'#111111',card:'#1a1a1a',card2:'#141414',ink:'#eeeeee',mute:'#9a9a9a',line:'#2a2a2a',acc:'#3fb27f'},Light:{bg:'#f4f6f9',card:'#ffffff',card2:'#eef1f5',ink:'#18202a',mute:'#5d6b7a',line:'#dde3ea',acc:'#1f6fe0'}};
+function applyTheme(n){const t=THEMES[n]||THEMES.Dark;for(const k in t)document.documentElement.style.setProperty('--'+k,t[k]);document.querySelector('header').style.background=t.bg+'ee';localStorage.theme=n}
+function themeBox(){return mhead('Themes')+'<div class="row">'+Object.entries(THEMES).map(([n,t])=>`<button class="top" style="padding:10px 14px;${(localStorage.theme||'Dark')===n?'border-color:var(--acc)':''}" onclick="applyTheme('${n}');CACHE.modalBox=null;tick()"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${t.bg};border:2px solid ${t.acc};vertical-align:-2px;margin-right:6px"></span>${n}</button>`).join('')+'</div>'}
+function guideBox(){return mhead("Prop Pimpin' guide")+$('guideSrc').innerHTML}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
-{const u=s.update,newer=u.latest&&u.latest.run>u.current.run;$('verBtn').innerHTML='Build #'+u.current.run+(newer?' &middot; <span class=good>update available</span>':'')}
-if(VER_OPEN&&(!document.activeElement||document.activeElement.id!=='tok2'))setHTML($('verBox'),verBox(s));
+{const u=s.update;if(u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled)$('verBtn').innerHTML='Update available';}
+if(MODAL&&!(document.activeElement&&['tok2'].includes(document.activeElement.id))&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#modalBox')&&document.activeElement.tagName==='INPUT'&&document.activeElement.type==='number'))setHTML($('modalBox'),{key:keyBox,settings:setBox,conn:connBox,backups:backBox,themes:themeBox,guide:guideBox}[MODAL](s));
+{const c=s.conn;$('connDot').style.background=(c.feed==='error'||c.github==='error')?'var(--bad)':(c.feed==='ok'?'var(--good)':'var(--warn)')}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
 setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">${n}</button>`).join(' '));
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
-setHTML($('liveCard'),liveCard(s));if(!document.activeElement||!['tok','bugT','bugN'].includes(document.activeElement.id)){setHTML($('bugCard'),bugCard(s));setHTML($('selfCard'),selfCard(s));setHTML($('updCard'),updCard(s))}$('log').textContent=s.log.join('\n')}
-setInterval(tick,2000);tick();
-// ---- clap control: sharp loud transients from the microphone, grouped into 2- or 3-clap commands
-let CL=null;
-async function clapToggle(on){localStorage.clapOn=on?'1':'';if(!on){if(CL){CL.stream.getTracks().forEach(t=>t.stop());CL.ctx.close();CL=null}$('clapState').textContent='off';$('clapState').className='pill';return}
-try{const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-const ctx=new AudioContext(),src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);
-CL={stream,ctx,an,buf:new Float32Array(an.fftSize),avg:0.01,last:0,claps:[]};$('clapState').textContent='listening';$('clapState').className='pill on';requestAnimationFrame(clapLoop)}
-catch(e){$('clapOn').checked=false;localStorage.clapOn='';$('clapState').textContent='no microphone access';$('clapState').className='pill off'}}
-function clapLoop(){if(!CL)return;CL.an.getFloatTimeDomainData(CL.buf);let pk=0,s=0;for(const v of CL.buf){const a=Math.abs(v);if(a>pk)pk=a;s+=v*v}const rms=Math.sqrt(s/CL.buf.length),now=performance.now();
-$('clapLvl').style.width=Math.min(100,rms*400)+'%';const sens=+($('clapSens').value||5),thr=0.55-sens*0.045;
-if(pk>thr&&rms>CL.avg*5&&now-CL.last>140){CL.last=now;CL.claps.push(now)}
-CL.avg=CL.avg*0.97+rms*0.03;
-if(CL.claps.length&&now-CL.claps[CL.claps.length-1]>800){const n=CL.claps.length;CL.claps=[];clapAction(n)}
-requestAnimationFrame(clapLoop)}
-async function clapAction(n){let what='';if(n===2){const s=await (await fetch('/api/state')).json();await post(s.running?'/api/desk/stop':'/api/desk/start');what=s.running?'paused paper trading':'started paper trading'}
-else if(n===3){await post('/api/desk/replay');what='replaying the session'}else what='ignored';$('clapLast').textContent=n+' clap'+(n>1?'s':'')+': '+what+' ('+new Date().toLocaleTimeString()+')'}
-if(localStorage.clapSens)$('clapSens').value=localStorage.clapSens;if(localStorage.clapOn){$('clapOn').checked=true;clapToggle(true)}
+setHTML($('liveCard'),liveCard(s));if(!document.activeElement||!['tok','bugT','bugN'].includes(document.activeElement.id)){setHTML($('bugCard'),bugCard(s));}$('log').textContent=s.log.join('\n')}
+if(localStorage.theme)applyTheme(localStorage.theme);setInterval(tick,2000);tick();
+
 
 </script></body></html>
