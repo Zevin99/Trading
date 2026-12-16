@@ -1,8 +1,11 @@
 """Edge Engine: local app. Run `python app.py`, then open http://127.0.0.1:8765 (opens itself)."""
 import json, os, sys, threading, time, webbrowser, traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+FROZEN = getattr(sys, "frozen", False)
+HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
+RES = getattr(sys, "_MEIPASS", HERE)   # bundled read-only files (ui, engine source)
+os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
+sys.path.insert(0, RES)
 import numpy as np
 from engine import data as D, search, prop, nulltests
 
@@ -78,7 +81,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/status":
             with LOCK: self.send(json.dumps(clean(dict(S, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
-        elif self.path == "/": self.send(open(os.path.join(HERE, "ui", "index.html"), "rb").read(), "text/html")
+        elif self.path == "/": self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
         else: self.send("{}", code=404)
     def do_POST(self):
         n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")

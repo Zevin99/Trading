@@ -1,0 +1,33 @@
+name: build-windows-exe
+on:
+  push:
+    branches: [claude/awesome-dirac-0m54a2]
+    paths: ['edge-engine/**', '.github/workflows/build-exe.yml']
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r edge-engine/requirements.txt pyinstaller
+      - name: Build exe
+        working-directory: edge-engine
+        run: pyinstaller --noconfirm --name EdgeEngine --collect-all numba --collect-all llvmlite --add-data "engine;engine" --add-data "ui;ui" app.py
+      - name: Smoke test (exe must start and answer)
+        working-directory: edge-engine
+        shell: pwsh
+        run: |
+          $env:NO_BROWSER="1"; $env:PORT="8801"
+          $p = Start-Process dist/EdgeEngine/EdgeEngine.exe -PassThru
+          Start-Sleep 25
+          (Invoke-WebRequest http://127.0.0.1:8801/api/status).StatusCode
+          Stop-Process $p -Force
+      - run: |
+          mkdir -p out/EdgeEngine/data
+          cp -r edge-engine/dist/EdgeEngine/* out/EdgeEngine/
+          echo "Put NQ_1m.parquet (and orderflow_nyopen_5m_NQ_signed.csv) in the data folder, then double-click EdgeEngine.exe" > out/EdgeEngine/README.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with: {name: EdgeEngine-windows, path: out/EdgeEngine}
