@@ -23,7 +23,7 @@ DEFAULTS = [0, 6, 12, 0.0, 0.0, 0.0]   # setup, orn, look, volm, gapx, be; trail
 THROUGH = 0.25        # a resting limit fills only if price trades THROUGH it by this much (1 NQ tick), not on a touch
 
 
-@njit(cache=True)
+@njit(cache=True, nogil=True)
 def simulate(O, H, L, C, FL, TR, VR, p, cost, out_pnl, out_day, out_risk, out_mae, out_side, out_conf, out_x):
     D, S = O.shape
     min_gap, min_risk, rr, pad, ef = p[0], p[1], p[2], p[3], p[4]

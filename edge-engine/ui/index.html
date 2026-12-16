@@ -63,7 +63,7 @@ if(r.walk_forward){const w=r.walk_forward,p=w.prop||{};h+=`<h2 style="margin-top
 r.survivors.forEach(s=>{const p=s.prop_all||{};h+=`<h2 style="margin-top:14px">Survivor</h2><div>${s.desc}</div><div class="mute">Holdout t=${f(s.t_ho)}, edge ${f(s.m_ho)} pt, n=${s.n_ho}</div><div class="tiles" style="margin-top:8px">`+
 [['Eval pass rate',p.pass_rate!=null?f(p.pass_rate*100,0)+'%':'-'],['Median days to pass',f(p.median_days_to_pass,0)],['Funded blown',p.funded_blown!=null?f(p.funded_blown*100,0)+'%':'-'],['≥1 payout',p.funded_ge_1_payout!=null?f(p.funded_ge_1_payout*100,0)+'%':'-'],['Avg kept / funded','$'+f(p.avg_kept_per_funded,0)],['Net / attempt','$'+f(p.expected_net_per_attempt,0)]].map(t=>`<div class="tile"><span class="mute">${t[0]}</span><b>${t[1]}</b></div>`).join('')+'</div>';
 if(s.flow)h+=`<div class="mute">Order flow: trades agreeing with delta ${f(s.flow.mean_agree)} pt vs disagreeing ${f(s.flow.mean_disagree)} pt (beats chance ${f(s.flow.beats_chance_pct,0)}%)</div>`});return h}
-async function tick(){const s=await (await fetch('/api/status')).json();
+async function tick(){const s=await (await fetch('/api/status?v='+(window.VER??''))).json();window.VER=s.ver;if(s.heavy)window.HEAVY={report:s.report,curves:s.curves};s.report=HEAVY.report;s.curves=HEAVY.curves;
 const d=s.data_info;$('data').innerHTML=d?`${d.sessions} sessions ${d.first} to ${d.last} (${d.path}). Train to ${d.train_end}, validate to ${d.validate_end}, rest sealed holdout. Real order-flow tape on ${d.flow_sessions} sessions.`:`<span class="bad">${s.error||'no data'}</span> - put NQ 1-minute data in <code>data/NQ_1m.parquet</code> and restart.`;
 const run=s.state==='running';$('go').disabled=$('cal').disabled=$('auto').disabled=run||!d;$('prog').style.width=(s.gens&&s.gens<1e6?100*s.gen/s.gens:0)+'%';
 $('st').textContent=run?`running: generation ${s.gen}${s.gens>1e6?'':'/'+s.gens}, ${s.trials.toLocaleString()} trials, ${Math.round(s.elapsed)}s`:s.state==='error'?'error: '+s.error:s.state==='done'?'finished':'idle';
@@ -72,5 +72,5 @@ if(s.paper)setHTML($('pp'),ppRender(s.paper));
 setHTML($('chProg'),line(s.prog||[],{ref:s.report&&s.report.chance_bar||null,refLabel:'what luck alone reaches'}));
 if(s.curves&&s.curves.length){$('eqc').style.display='';setHTML($('chEq'),s.curves.map(c=>`<div class="mute" style="margin-top:10px">${c.desc}</div>`+line(c.eq,{b1:c.b1,b2:c.b2,d:0,u:'$',dates:c.dates})).join(''))}
 if(s.report){$('res').style.display='';setHTML($('out'),render(s.report))}}
-setInterval(tick,1500);tick();
+window.HEAVY={};setInterval(tick,2000);tick();
 </script></body></html>

@@ -9,7 +9,7 @@ sys.path.insert(0, RES)
 import numpy as np
 from engine import data as D, search, prop, nulltests, paper, sim
 
-S = dict(prog=[], curves=[], state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
+S = dict(ver=0, prog=[], curves=[], state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
 PAPER = {}
 LOCK = threading.Lock(); STOP = threading.Event(); DATA = {}
 
@@ -54,7 +54,7 @@ def load(path=None):
 def work(mode, gens, pop, seed, risk, fee_usd, slip_ticks):
     try:
         sim.FEE = fee_usd / prop.RULES['usd_per_pt']; sim.SLIP = slip_ticks * 0.25; PAPER.pop('p', None)
-        S.update(state="running", prog=[], error=None, report=None, started=time.time(), gens=gens, gen=0)
+        S["ver"] += 1; S.update(state="running", prog=[], error=None, report=None, curves=[], started=time.time(), gens=gens, gen=0)
         d = DATA.get("d") or load()
         led = ledger_path()
         if mode == "calibrate":
@@ -65,7 +65,7 @@ def work(mode, gens, pop, seed, risk, fee_usd, slip_ticks):
                 e.search(generations=20, pop=60); r = e.gauntlet()
                 res.append(dict(name=nm, verdict=r["verdict"], survivors=len(r["survivors"]), trials=r["trials"]))
                 log(nm, "->", r["verdict"], len(r["survivors"]), "survivors")
-            with LOCK: S["report"] = dict(calibration=res)
+            with LOCK: S["report"] = dict(calibration=res); S["ver"] += 1
         else:
             e = search.Engine(d, ledger_path=led, seed=seed, risk_dollars=risk, log=log)
             orig = e.log
@@ -88,8 +88,8 @@ def work(mode, gens, pop, seed, risk, fee_usd, slip_ticks):
                 step = max(1, len(eq) // 300)
                 curves.append(dict(desc=f["desc"], eq=eq[::step], dates=[str(e.d["days"][i])[:10] for i in day[::step]],
                                    b1=int((day < e.a).sum() // step), b2=int((day < e.b).sum() // step)))
-            S["curves"] = clean(curves)
-            with LOCK: S["report"] = clean(r)
+            S["curves"] = clean(curves); S["ver"] += 1
+            with LOCK: S["report"] = clean(r); S["ver"] += 1
             log("VERDICT:", r["verdict"], "| trials", r["trials"])
         S["state"] = "done"
     except Exception as ex:
@@ -101,12 +101,15 @@ class H(BaseHTTPRequestHandler):
         b = body if isinstance(body, bytes) else body.encode()
         self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
-        if self.path == "/api/status":
+        if self.path.startswith("/api/status"):
             S["last_poll"] = time.time()
+            cv = self.path.split("v=")[1] if "v=" in self.path else ""
             pp = get_paper() if os.path.exists(ledger_path()) or "p" in PAPER else None
             if pp is None: pps = dict(running=False, status="Run a search first: paper trading needs a strategy.", strategy=None, acct=paper.account([]))
             else: pps = pp.s
-            with LOCK: self.send(json.dumps(clean(dict(S, paper=pps, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
+            with LOCK:
+                heavy = str(S["ver"]) != cv
+                self.send(json.dumps(clean(dict({k: v for k, v in S.items() if heavy or k not in ("report", "curves")}, paper=pps, ver=S["ver"], heavy=heavy, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
         elif self.path == "/": self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
         else: self.send("{}", code=404)
     def do_POST(self):
@@ -129,6 +132,11 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8765))
     try: load()
     except Exception as ex: S["error"] = str(ex)
+    def warm():                                           # compile the simulator now so the first click is instant
+        try:
+            n = np.full((2, 78), 100.0); sim.run(dict(O=n, H=n + 1, L=n - 1, C=n, FL=np.full((2, 78), np.nan), trend=np.zeros(2)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
+        except Exception: pass
+    threading.Thread(target=warm, daemon=True).start()
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     url = "http://127.0.0.1:%d" % port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
