@@ -1,7 +1,10 @@
 ---
-tags: [trading, docs]
+title: "SESSION-HANDOFF"
+tags:
+  - trading
+  - docs
 source: docs/SESSION-HANDOFF.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # Prop Farm — Session Handoff (ported)

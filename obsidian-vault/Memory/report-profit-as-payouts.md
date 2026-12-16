@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "report-profit-as-payouts"
+tags:
+  - trading
+  - memory
 source: docs/memory/report-profit-as-payouts.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

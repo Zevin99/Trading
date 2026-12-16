@@ -1,7 +1,10 @@
 ---
-tags: [trading, root]
+title: "Root - README"
+tags:
+  - trading
+  - root
 source: README.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # Trading — Prop Farm

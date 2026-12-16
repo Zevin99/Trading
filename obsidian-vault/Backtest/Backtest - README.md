@@ -1,7 +1,10 @@
 ---
-tags: [trading, backtest]
+title: "Backtest - README"
+tags:
+  - trading
+  - backtest
 source: backtest/README.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # backtest/ — real-data backtester

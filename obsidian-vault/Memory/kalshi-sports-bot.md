@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "kalshi-sports-bot"
+tags:
+  - trading
+  - memory
 source: docs/memory/kalshi-sports-bot.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

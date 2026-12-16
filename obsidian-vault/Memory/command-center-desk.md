@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "command-center-desk"
+tags:
+  - trading
+  - memory
 source: docs/memory/command-center-desk.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

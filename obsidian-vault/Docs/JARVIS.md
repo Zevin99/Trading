@@ -1,7 +1,10 @@
 ---
-tags: [trading, docs]
+title: "JARVIS"
+tags:
+  - trading
+  - docs
 source: docs/JARVIS.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # JARVIS

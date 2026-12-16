@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "Memory - MEMORY"
+tags:
+  - trading
+  - memory
 source: docs/memory/MEMORY.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 - [Strategy research Nov 2026](strategy-research-2026-11.md) - 120k-strategy search results, data location, what failed and why

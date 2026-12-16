@@ -1,7 +1,10 @@
 ---
-tags: [trading, research]
+title: "Research - README"
+tags:
+  - trading
+  - research
 source: research/README.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # research/ — backtest + audit scripts (ported)

@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "mffu-25k-official-rules"
+tags:
+  - trading
+  - memory
 source: docs/memory/mffu-25k-official-rules.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

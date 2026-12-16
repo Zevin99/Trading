@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "tradovate-tradingview-bridge"
+tags:
+  - trading
+  - memory
 source: docs/memory/tradovate-tradingview-bridge.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

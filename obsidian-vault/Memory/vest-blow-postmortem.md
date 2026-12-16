@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "vest-blow-postmortem"
+tags:
+  - trading
+  - memory
 source: docs/memory/vest-blow-postmortem.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

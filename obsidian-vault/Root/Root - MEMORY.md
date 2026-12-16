@@ -1,7 +1,10 @@
 ---
-tags: [trading, root]
+title: "Root - MEMORY"
+tags:
+  - trading
+  - root
 source: MEMORY.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # Memory index

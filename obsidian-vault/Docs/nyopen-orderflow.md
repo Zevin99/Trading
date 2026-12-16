@@ -1,7 +1,10 @@
 ---
-tags: [trading, docs]
+title: "nyopen-orderflow"
+tags:
+  - trading
+  - docs
 source: docs/nyopen-orderflow.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 # New York open 09:45-10:00, 5-minute bars, order-flow proxy (2026-12-16)

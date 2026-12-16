@@ -65,15 +65,18 @@ def main():
         def bare(m):  # `foo.md` mentions -> [[wikilink]]
             n = resolve(m.group(1), here)
             return "[[%s]]" % n if n else m.group(0)
-        return re.sub(r"`([\w./-]+\.(?:md|txt))`", bare, text)
+        text = re.sub(r"`([\w./-]+\.(?:md|txt))`", bare, text)
+        # inside Markdown tables an alias pipe must be escaped (Obsidian spec)
+        return "\n".join(re.sub(r"(\[\[[^\]|]+)\|", r"\1\\|", ln) if ln.lstrip().startswith("|") else ln
+                         for ln in text.split("\n"))
 
     by_folder = {}
     for src, folder, tag, name in notes:
         body = src.read_text(encoding="utf-8", errors="replace")
         if src.suffix == ".txt":
             body = "```text\n%s\n```\n" % body
-        fm = "---\ntags: [trading, %s]\nsource: %s\nexported: %s\n---\n\n" % (
-            tag, src.relative_to(ROOT).as_posix(), datetime.date.today())
+        fm = "---\ntitle: %s\ntags:\n  - trading\n  - %s\nsource: %s\ndate: %s\n---\n\n" % (
+            json.dumps(name), tag, src.relative_to(ROOT).as_posix(), datetime.date.today())
         d = OUT / folder
         d.mkdir(parents=True, exist_ok=True)
         (d / (name + ".md")).write_text(fm + link(body, src), encoding="utf-8")

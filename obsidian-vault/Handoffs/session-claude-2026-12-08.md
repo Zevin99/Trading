@@ -1,7 +1,10 @@
 ---
-tags: [trading, handoff]
+title: "session-claude-2026-12-08"
+tags:
+  - trading
+  - handoff
 source: handoff/session-claude-2026-12-08.txt
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ```text

@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "crypto-perps-dock"
+tags:
+  - trading
+  - memory
 source: docs/memory/crypto-perps-dock.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---

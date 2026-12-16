@@ -1,7 +1,10 @@
 ---
-tags: [trading, memory]
+title: "vest-harvest-feed"
+tags:
+  - trading
+  - memory
 source: docs/memory/vest-harvest-feed.md
-exported: 2026-12-16
+date: 2026-12-16
 ---
 
 ---
