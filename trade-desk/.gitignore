@@ -1,0 +1,4 @@
+.numba_cache/
+desk_state/
+browser_profile/
+*.log
