@@ -1,0 +1,104 @@
+"""Edge Engine: local app. Run `python app.py`, then open http://127.0.0.1:8765 (opens itself)."""
+import json, os, sys, threading, time, webbrowser, traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import numpy as np
+from engine import data as D, search, prop, nulltests
+
+S = dict(state="idle", log=[], report=None, trials=0, gen=0, gens=0, started=0, error=None, data_info=None, cfg={})
+LOCK = threading.Lock(); STOP = threading.Event(); DATA = {}
+
+def log(*a):
+    with LOCK: S["log"].append(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)); S["log"] = S["log"][-400:]
+
+def clean(o):
+    if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [clean(v) for v in o]
+    if isinstance(o, (np.floating, float)): return None if not np.isfinite(o) else float(o)
+    if isinstance(o, np.integer): return int(o)
+    if isinstance(o, np.ndarray): return clean(o.tolist())
+    return o
+
+def find_data():
+    for p in (os.path.join(HERE, "data", "NQ_1m.parquet"), os.path.join(HERE, "data", "NQ_1m.csv")):
+        if os.path.exists(p): return p
+def find_flow():
+    p = os.path.join(HERE, "data", "orderflow_nyopen_5m_NQ_signed.csv")
+    return p if os.path.exists(p) else None
+
+def load(path=None):
+    path = path or find_data()
+    if not path: raise RuntimeError("No data. Put NQ 1-minute bars in edge-engine/data/NQ_1m.parquet (or .csv).")
+    d = D.load_sessions(path, find_flow(), log)
+    a, b = D.split_bounds(len(d["days"]))
+    DATA["d"] = d
+    S["data_info"] = dict(path=os.path.basename(path), sessions=len(d["days"]), first=str(d["days"][0])[:10], last=str(d["days"][-1])[:10],
+                          train_end=str(d["days"][a-1])[:10], validate_end=str(d["days"][b-1])[:10],
+                          flow_sessions=int(np.isfinite(d["FL"]).any(axis=1).sum()))
+    return d
+
+def work(mode, gens, pop, seed, risk):
+    try:
+        S.update(state="running", error=None, report=None, started=time.time(), gens=gens, gen=0)
+        d = DATA.get("d") or load()
+        led = os.path.join(HERE, "ledger.jsonl")
+        if mode == "calibrate":
+            log("Calibrating: planted edge must be found, shuffled data must show nothing")
+            res = []
+            for nm, dd in (("planted edge", nulltests.planted_data(seed=1)), ("shuffled real bars", nulltests.null_data(d, seed=seed))):
+                e = search.Engine(dd, ledger_path=None, seed=seed, risk_dollars=risk, log=lambda *_: None)
+                e.search(generations=20, pop=60); r = e.gauntlet()
+                res.append(dict(name=nm, verdict=r["verdict"], survivors=len(r["survivors"]), trials=r["trials"]))
+                log(nm, "->", r["verdict"], len(r["survivors"]), "survivors")
+            with LOCK: S["report"] = dict(calibration=res)
+        else:
+            e = search.Engine(d, ledger_path=led, seed=seed, risk_dollars=risk, log=log)
+            orig = e.log
+            def prog(*a):
+                orig(*a)
+                with LOCK: S["trials"] = e.led.trials
+            e.log = prog
+            for g in range(gens):
+                if STOP.is_set(): log("stopped by user"); break
+                e.search(generations=1, pop=pop); S["gen"] = g + 1; S["trials"] = e.led.trials
+            log("Running the gauntlet (validation, sealed holdout, prop-account simulation)...")
+            r = e.gauntlet(); r["risk_dollars"] = risk
+            with LOCK: S["report"] = clean(r)
+            log("VERDICT:", r["verdict"], "| trials", r["trials"])
+        S["state"] = "done"
+    except Exception as ex:
+        S["state"] = "error"; S["error"] = str(ex); log(traceback.format_exc())
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, body, ct="application/json", code=200):
+        b = body if isinstance(body, bytes) else body.encode()
+        self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if self.path == "/api/status":
+            with LOCK: self.send(json.dumps(clean(dict(S, rules=prop.RULES, elapsed=time.time()-S["started"] if S["started"] else 0))))
+        elif self.path == "/": self.send(open(os.path.join(HERE, "ui", "index.html"), "rb").read(), "text/html")
+        else: self.send("{}", code=404)
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")
+        if self.path == "/api/start":
+            if S["state"] == "running": return self.send(json.dumps(dict(ok=False, msg="already running")))
+            STOP.clear(); S["log"] = []
+            threading.Thread(target=work, daemon=True, args=(q.get("mode", "search"), int(q.get("gens", 40)), int(q.get("pop", 120)), int(q.get("seed", 7)), float(q.get("risk", 250)))).start()
+            self.send(json.dumps(dict(ok=True)))
+        elif self.path == "/api/stop": STOP.set(); self.send(json.dumps(dict(ok=True)))
+        elif self.path == "/api/load":
+            try: load(q.get("path") or None); self.send(json.dumps(dict(ok=True)))
+            except Exception as ex: self.send(json.dumps(dict(ok=False, msg=str(ex))))
+        else: self.send("{}", code=404)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8765))
+    try: load()
+    except Exception as ex: S["error"] = str(ex); print(ex)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    print("Edge Engine running at http://127.0.0.1:%d  (Ctrl+C to quit)" % port)
+    if not os.environ.get("NO_BROWSER"): threading.Timer(1, lambda: webbrowser.open("http://127.0.0.1:%d" % port)).start()
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass

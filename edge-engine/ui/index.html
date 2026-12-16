@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Edge Engine</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0f1318;--card:#171d25;--ink:#e7ecf2;--mute:#8b97a6;--line:#262f3b;--acc:#4da3ff;--good:#3fb27f;--bad:#e5645b;--warn:#e0a93b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,Segoe UI,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 60px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:0 0 10px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:14px 0}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:4px}
+input{background:#0f1318;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:110px}
+button{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer}button.sec{background:#26303d;color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+.verdict{font-size:20px;font-weight:700}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--mute);font-weight:500}
+pre{background:#0b0f14;border-radius:8px;padding:10px;max-height:260px;overflow:auto;font-size:12px;margin:0;white-space:pre-wrap}
+.bar{height:8px;background:#0b0f14;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.tile{background:#0f1318;border-radius:8px;padding:10px}.tile b{display:block;font-size:19px}
+</style></head><body><main>
+<h1>Edge Engine</h1><div class="mute">Self-improving FVG + order-flow strategy search, judged by MFFU Builder 25K rules. It reports "no edge" when there is none.</div>
+<div class="card"><h2>Data</h2><div id="data" class="mute">loading...</div></div>
+<div class="card"><h2>Run</h2><div class="row">
+<label>Generations<input id="gens" type="number" value="40"></label><label>Population<input id="pop" type="number" value="120"></label>
+<label>Seed<input id="seed" type="number" value="7"></label><label>Max $ risk per trade<input id="risk" type="number" value="250"></label>
+<button id="go" onclick="start('search')">Search for an edge</button><button class="sec" id="cal" onclick="start('calibrate')">Calibrate (self-test)</button><button class="sec" onclick="post('/api/stop')">Stop</button></div>
+<div style="margin-top:12px" class="bar"><i id="prog"></i></div><div id="st" class="mute" style="margin-top:6px"></div></div>
+<div class="card" id="res" style="display:none"><h2>Result</h2><div id="out"></div></div>
+<div class="card"><h2>Log</h2><pre id="log"></pre></div>
+<div class="card mute" style="font-size:12px"><b>Read this.</b> Each extra trial raises the best result you'd see by luck alone, so the engine demands a higher bar the more it tries, validates on unseen data, and keeps the last 20% sealed until the end. Passing is evidence, never a promise. Edge is net of costs and net of a simulator-bias control. Eval fee and contract limit are assumptions. Not financial advice; no live trading is in this app.</div>
+</main><script>
+const $=id=>document.getElementById(id),f=(x,d=2)=>x==null?'-':(+x).toFixed(d),post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json());
+function start(mode){post('/api/start',{mode,gens:+$('gens').value,pop:+$('pop').value,seed:+$('seed').value,risk:+$('risk').value})}
+function render(r){if(!r)return'';if(r.calibration)return'<table><tr><th>Test</th><th>Verdict</th><th>Survivors</th><th>Expected</th></tr>'+r.calibration.map(c=>`<tr><td>${c.name}</td><td>${c.verdict}</td><td>${c.survivors}</td><td>${c.name.startsWith('planted')?'must find it':'must find none'}</td></tr>`).join('')+'</table>';
+let h=`<div class="verdict ${r.survivors.length?'good':'bad'}">${r.verdict}</div><div class="mute">${r.trials.toLocaleString()} strategies tried. Luck alone typically reaches t≈${f(r.chance_bar,1)}. Validation bar t≥${f(r.val_bar)}.</div>`;
+h+='<h2 style="margin-top:14px">Top candidates</h2><table><tr><th></th><th>Train t</th><th>Edge pt</th><th>Validate t</th><th>Strategy</th></tr>'+r.finalists.map(x=>`<tr><td class="${x.validated?'good':'bad'}">${x.validated?'PASS':'fail'}</td><td>${f(x.t_tr)}</td><td>${f(x.m_tr)}</td><td>${f(x.t_va)}</td><td>${x.desc}</td></tr>`).join('')+'</table>';
+r.survivors.forEach(s=>{const p=s.prop_all||{};h+=`<h2 style="margin-top:14px">Survivor</h2><div>${s.desc}</div><div class="mute">Holdout t=${f(s.t_ho)}, edge ${f(s.m_ho)} pt, n=${s.n_ho}</div><div class="tiles" style="margin-top:8px">`+
+[['Eval pass rate',p.pass_rate!=null?f(p.pass_rate*100,0)+'%':'-'],['Median days to pass',f(p.median_days_to_pass,0)],['Funded blown',p.funded_blown!=null?f(p.funded_blown*100,0)+'%':'-'],['≥1 payout',p.funded_ge_1_payout!=null?f(p.funded_ge_1_payout*100,0)+'%':'-'],['Avg kept / funded','$'+f(p.avg_kept_per_funded,0)],['Net / attempt','$'+f(p.expected_net_per_attempt,0)]].map(t=>`<div class="tile"><span class="mute">${t[0]}</span><b>${t[1]}</b></div>`).join('')+'</div>';
+if(s.flow)h+=`<div class="mute">Order flow: trades agreeing with delta ${f(s.flow.mean_agree)} pt vs disagreeing ${f(s.flow.mean_disagree)} pt (beats chance ${f(s.flow.beats_chance_pct,0)}%)</div>`});return h}
+async function tick(){const s=await (await fetch('/api/status')).json();
+const d=s.data_info;$('data').innerHTML=d?`${d.sessions} sessions ${d.first} to ${d.last} (${d.path}). Train to ${d.train_end}, validate to ${d.validate_end}, rest sealed holdout. Real order-flow tape on ${d.flow_sessions} sessions.`:`<span class="bad">${s.error||'no data'}</span> - put NQ 1-minute data in <code>data/NQ_1m.parquet</code> and restart.`;
+const run=s.state==='running';$('go').disabled=$('cal').disabled=run||!d;$('prog').style.width=(s.gens?100*s.gen/s.gens:0)+'%';
+$('st').textContent=run?`running: generation ${s.gen}/${s.gens}, ${s.trials.toLocaleString()} trials, ${Math.round(s.elapsed)}s`:s.state==='error'?'error: '+s.error:s.state==='done'?'finished':'idle';
+$('log').textContent=s.log.join('\n');$('log').scrollTop=1e9;
+if(s.report){$('res').style.display='';$('out').innerHTML=render(s.report)}}
+setInterval(tick,1500);tick();
+</script></body></html>
