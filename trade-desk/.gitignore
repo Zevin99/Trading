@@ -2,3 +2,6 @@
 desk_state/
 browser_profile/
 *.log
+update_token.txt
+_update/
+apply_update.bat

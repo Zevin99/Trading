@@ -12,7 +12,7 @@ RES = getattr(sys, "_MEIPASS", HERE)
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import desk, search, prop, sim, data as D
+from engine import desk, search, prop, sim, updater, data as D
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -24,6 +24,14 @@ LOG = []
 IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
+SET_PATH = os.path.join(STATE_DIR, "settings.json")
+SETTINGS = dict(auto_improve=False, last_auto="")
+if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
+UPD = dict(checking=False, latest=None, error=None, installing=False)
+TOKEN_PATH = os.path.join(HERE, "update_token.txt")
+
+
+def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
 
 
 def log(*a):
@@ -90,6 +98,30 @@ def improve(name, gens):
         IMP["running"] = False
 
 
+def auto_improve_loop():
+    """After each close: improve every book, and switch only when the new strategy is clearly better on data the
+    search never saw (validation t >= 2 and at least 0.5 above the current one)."""
+    import pandas as pd
+    while True:
+        time.sleep(60)
+        try:
+            now = pd.Timestamp.now(tz=desk.NY)
+            if not SETTINGS["auto_improve"] or now.weekday() >= 5 or now.strftime("%H%M") < "1615": continue
+            day = now.strftime("%Y-%m-%d")
+            if SETTINGS["last_auto"] == day or IMP["running"]: continue
+            SETTINGS["last_auto"] = day; save_settings()
+            log("auto-improve: starting the after-close run")
+            for n in BOOK_SPEC:
+                improve(n, 15)
+                r = IMP.get("result")
+                if r and r["best"] and r["best"]["t_va"] >= 2.0 and r["best"]["t_va"] >= (r["current"]["t_va"] or -9) + 0.5:
+                    adopt(n)
+                else:
+                    log("auto-improve: kept the current %s strategy (nothing clearly better on unseen data)" % n)
+        except Exception:
+            log(traceback.format_exc())
+
+
 def adopt(name):
     res = IMP.get("result")
     if not res or res["book"] != name or not res["best"]: return False
@@ -117,7 +149,8 @@ def state():
         s["trades"] = b.trades[-200:]
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
-    return clean(dict(books=books, running=DESK.running, improve=IMP, log=LOG[-150:], sites=list(SITES),
+    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH))
+    return clean(dict(books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 
@@ -135,6 +168,8 @@ class H(BaseHTTPRequestHandler):
             return self.send(json.dumps(state()))
         if self.path == "/":
             return self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
+        if self.path == "/icon.png":
+            return self.send(open(os.path.join(RES, "assets", "icon.png"), "rb").read(), "image/png")
         self.send("{}", code=404)
 
     def do_POST(self):
@@ -152,6 +187,14 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/adopt": ok = adopt(q["name"])
         elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
         elif p == "/api/live/unkill": LIVE["killed"] = False
+        elif p == "/api/settings":
+            SETTINGS["auto_improve"] = bool(q.get("auto_improve")); save_settings()
+        elif p == "/api/update/token":
+            t = (q.get("token") or "").strip()
+            if t: open(TOKEN_PATH, "w").write(t)
+            elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
+        elif p == "/api/update/check": threading.Thread(target=check_update, daemon=True).start()
+        elif p == "/api/update/install": threading.Thread(target=install_update, daemon=True).start()
         elif p == "/api/site": ok = API.open_site(q.get("name", ""))
         elif p == "/api/nav": ok = API.nav(q.get("cmd", ""))
         else: return self.send("{}", code=404)
@@ -159,6 +202,28 @@ class H(BaseHTTPRequestHandler):
 
 
 STAMP = {}
+
+
+def token():
+    return open(TOKEN_PATH).read().strip() if os.path.exists(TOKEN_PATH) else None
+
+
+def check_update():
+    UPD.update(checking=True, error=None)
+    try:
+        if not token(): raise RuntimeError("add a GitHub token first")
+        UPD["latest"] = updater.latest(token())
+    except Exception as ex: UPD["error"] = str(ex)
+    UPD["checking"] = False
+
+
+def install_update():
+    UPD.update(installing=True, error=None)
+    try:
+        if not FROZEN: raise RuntimeError("updates install into the .exe build, not when running from source")
+        updater.install(token(), HERE, log); time.sleep(1); os._exit(0)
+    except Exception as ex: UPD["error"] = str(ex)
+    UPD["installing"] = False
 
 
 class Api:
@@ -187,6 +252,8 @@ def main():
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     url = "http://127.0.0.1:%d" % port
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=auto_improve_loop, daemon=True).start()
+    if token(): threading.Thread(target=check_update, daemon=True).start()
     threading.Thread(target=lambda: sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0),
                      C=np.full((1, 78), 1.0), FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100]),
                      daemon=True).start()
@@ -201,7 +268,8 @@ def main():
         left = int(sw * 0.58)
         webview.create_window("Trade Desk", url, x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=API)
         API.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
-        webview.start(private_mode=False, storage_path=os.path.join(HERE, "browser_profile"))   # keeps you logged in
+        ico = os.path.join(RES, "assets", "icon.ico")
+        webview.start(private_mode=False, storage_path=os.path.join(HERE, "browser_profile"), icon=ico if os.path.exists(ico) else None)   # keeps you logged in
         os._exit(0)
     except Exception:
         with open(os.path.join(HERE, "trade-desk-error.log"), "a") as f: f.write(traceback.format_exc())

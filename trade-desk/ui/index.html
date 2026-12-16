@@ -19,7 +19,7 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 .tip{position:absolute;background:#0a0e13;border:1px solid #2b3644;border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style></head><body>
-<header><h1>Trade Desk</h1>
+<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Trade Desk</h1>
 <button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
 <span id="run" class="pill">paused</span><span class="sep"></span>
 <span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="post('/api/nav',{cmd:'back'})">&larr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'forward'})">&rarr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'reload'})">&#x21bb;</button>
@@ -28,6 +28,8 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
 <div class="card" style="margin-top:14px" id="liveCard"></div>
+<div class="card" style="margin-top:14px" id="selfCard"></div>
+<div class="card" style="margin-top:14px" id="updCard"></div>
 <div class="card" style="margin-top:14px"><h2>Log</h2><pre id="log" style="margin-top:8px"></pre></div>
 </main>
 <script>
@@ -73,11 +75,19 @@ return `<div class="row"><h2>Live trading</h2><span class="pill ${ready&&!L.kill
 <p class="mute">Live unlocks for a book only after its paper record passes every check: ${L.gate_rules.min_trades}+ trades over ${L.gate_rules.min_days}+ days, net profit after costs, profit factor &ge; ${L.gate_rules.min_profit_factor}, worst drawdown under $${L.gate_rules.max_drawdown}, account never blown.</p>
 <p>${ready?'<b>A book has passed.</b> Connecting a broker (Tradovate for MyFundedFutures / Topstep) is the next build step: it needs your broker API credentials, entered on your computer only, and a test on a demo account first. No order is sent until then.':'<span class="mute">No book has passed yet. Keep paper trading.</span>'}</p>
 <p class="mute">Vest Markets is a crypto perpetuals venue: these NQ strategies cannot trade there. It is in the browser for your account, not for this bot.</p>`}
+function selfCard(s){return `<div class="row"><h2>Self-improvement</h2></div><div class="row" style="margin-top:8px"><label><input type="checkbox" ${s.settings.auto_improve?'checked':''} onchange="post('/api/settings',{auto_improve:this.checked})"> Improve every book automatically after each close (4:15 pm ET, weekdays)</label></div>
+<p class="mute">Two loops run. <b>From each paper trade:</b> the learner blocks conditions that keep losing (see "What it learned" in each book). <b>After each close:</b> each book's strategy is re-searched on 9 years of history, and a new one is switched in only if it is clearly better on data the search never saw (validation t &ge; 2 and 0.5 above the current one). A switched book starts a fresh paper record, so the Live gate is always earned by the strategy that will trade.${s.settings.last_auto?' Last run: '+s.settings.last_auto+'.':''}</p>`}
+function updCard(s){const u=s.update,c=u.current,l=u.latest,newer=l&&l.run>c.run;
+return `<div class="row"><h2>Updates</h2><span class="pill">This version: build #${c.run} (${c.sha})</span>${l?`<span class="pill ${newer?'on':''}">${newer?'New: build #'+l.run+' ('+l.sha+')':'Up to date'}</span>`:''}<span style="flex:1"></span>
+<button class="sec" ${u.checking||!u.has_token?'disabled':''} onclick="post('/api/update/check')">Check now</button><button ${newer&&!u.installing?'':'disabled'} onclick="if(confirm('Download build #${l?l.run:''} and restart? Your paper records, learned rules, browser logins and data are kept.'))post('/api/update/install')">${u.installing?'Installing...':'Install update'}</button></div>
+${l&&newer?`<div class="mute" style="margin-top:6px">${l.msg} &middot; ${l.when.slice(0,10)}</div>`:''}${u.error?`<div class="warn" style="margin-top:6px">${u.error}</div>`:''}
+<details ${u.has_token?'':'open'}><summary>${u.has_token?'GitHub token saved on this computer':'Set up updates (one time)'}</summary><p class="mute">Your builds live in your private GitHub repo, so the app needs a read-only key to fetch them. On github.com: Settings &rarr; Developer settings &rarr; Fine-grained tokens &rarr; Generate. Repository access: only Zevin99/Trading. Permissions: Actions = Read-only. Paste it here; it is saved only on this computer (update_token.txt next to the app).</p>
+<div class="row"><input id="tok" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button class="sec" onclick="post('/api/update/token',{token:$('tok').value}).then(()=>post('/api/update/check'))">Save</button>${u.has_token?`<button class="ghost" onclick="post('/api/update/token',{token:''})">Remove</button>`:''}</div></details>`}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
 setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="post('/api/site',{name:'${n}'})">${n}</button>`).join(' '));
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
-setHTML($('liveCard'),liveCard(s));$('log').textContent=s.log.join('\n')}
+setHTML($('liveCard'),liveCard(s));if(!document.activeElement||document.activeElement.id!=='tok'){setHTML($('selfCard'),selfCard(s));setHTML($('updCard'),updCard(s))}$('log').textContent=s.log.join('\n')}
 setInterval(tick,2000);tick();
 </script></body></html>
