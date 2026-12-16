@@ -203,6 +203,9 @@ class H(BaseHTTPRequestHandler):
             t = (q.get("token") or "").strip()
             if t: open(TOKEN_PATH, "w").write(t)
             elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
+        elif p == "/api/open_key_page":
+            import webbrowser
+            webbrowser.open("https://github.com/settings/personal-access-tokens/new?name=Prop%20Pimpin%20updates&description=Lets%20the%20Prop%20Pimpin%20app%20download%20its%20updates%20and%20file%20bug%20reports&expires_in=none&actions=read&issues=write")
         elif p == "/api/update/check": threading.Thread(target=check_update, daemon=True).start()
         elif p == "/api/update/install": threading.Thread(target=install_update, daemon=True).start()
         else: return self.send("{}", code=404)
@@ -258,7 +261,7 @@ def check_update():
         if not token(): raise RuntimeError("add a GitHub token first")
         UPD["latest"] = updater.latest(token())
     except Exception as ex: UPD["error"] = str(ex)
-    UPD["checking"] = False
+    UPD["checking"] = False; UPD["checked_at"] = time.strftime("%H:%M")
 
 
 def install_update():

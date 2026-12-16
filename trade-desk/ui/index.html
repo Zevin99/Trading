@@ -21,9 +21,10 @@ details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:
 </style></head><body>
 <header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1>
 <button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
-<span id="run" class="pill">paused</span><span class="sep"></span>
+<span id="run" class="pill">paused</span><button class="ghost" id="verBtn" onclick="openVer()">Version</button><span class="sep"></span>
 <span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
 </header>
+<div id="verModal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeVer()"><div class="card" style="width:min(560px,92vw)" id="verBox"></div></div>
 <main>
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
@@ -96,7 +97,21 @@ function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report
 <input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
 <textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
 <div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the GitHub token (Updates panel).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
+let VER_OPEN=false;
+function openVer(){VER_OPEN=true;$('verModal').style.display='flex';CACHE.verBox=null;fetch('/api/state').then(r=>r.json()).then(s=>{if(s.update.has_token)post('/api/update/check');else tick()})}
+function closeVer(){VER_OPEN=false;$('verModal').style.display='none'}
+function verBox(s){const u=s.update,c=u.current,l=u.latest,newer=l&&l.run>c.run;let h=`<div class="row"><h2>Prop Pimpin' version</h2><span style="flex:1"></span><button class="ghost" onclick="closeVer()">Close</button></div><div style="font-size:22px;font-weight:700;margin:10px 0">Build #${c.run}</div>`;
+if(!u.has_token){return h+`<p>To check for and download updates, the app needs a key to your private GitHub repo. One time only:</p>
+<ol class="mute" style="padding-left:18px"><li>Click <b>Open GitHub</b> below and log in.</li><li>Under <b>Repository access</b> choose <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check that <b>Actions</b> is Read-only and <b>Issues</b> is Read and write (set them under Permissions if they are not).</li><li>Click <b>Generate token</b>, copy it, paste it here and press Save.</li></ol>
+<div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>post('/api/update/check'))">Save</button></div>`}
+if(u.checking)return h+'<p class="mute">Checking for a newer build...</p>';
+if(u.error)return h+`<p class="warn">${u.error}</p><button class="sec" onclick="post('/api/update/check')">Try again</button>`;
+if(!l)return h+'<p class="mute">Checking...</p>';
+if(newer)return h+`<p class="good" style="font-size:16px">A new version is available: build #${l.run}</p><p class="mute">${l.msg} &middot; ${l.when.slice(0,10)}</p><button ${u.installing?'disabled':''} onclick="post('/api/update/install')">${u.installing?'Updating... the app will close and reopen':'Update to build #'+l.run}</button><p class="mute">Your paper records, learned rules, browser logins and data are kept.</p>`;
+return h+`<p class="good">You're up to date.</p><p class="mute">Checked at ${u.checked_at||''}.</p><button class="sec" onclick="post('/api/update/check')">Check again</button>`}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
+{const u=s.update,newer=u.latest&&u.latest.run>u.current.run;$('verBtn').innerHTML='Build #'+u.current.run+(newer?' &middot; <span class=good>update available</span>':'')}
+if(VER_OPEN&&(!document.activeElement||document.activeElement.id!=='tok2'))setHTML($('verBox'),verBox(s));
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
 setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">${n}</button>`).join(' '));
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
