@@ -1,0 +1,217 @@
+"""Trade Desk: paper-trades FVG (1m and 5m), Supertrend and Order Block on live delayed NQ quotes against a simulated
+MFFU Builder 25K account, learns from every paper trade, and keeps a locked Live section. A browser window for
+Vest Markets, MyFundedFutures and Topstep docks to the right of the dashboard.
+
+Run `python app.py`. Nothing in this app sends an order to a broker."""
+import json, os, sys, threading, time, traceback, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+FROZEN = getattr(sys, "frozen", False)
+HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
+RES = getattr(sys, "_MEIPASS", HERE)
+os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
+sys.path.insert(0, RES)
+import numpy as np
+from engine import desk, search, prop, sim, data as D
+
+STATE_DIR = os.path.join(HERE, "desk_state")
+os.makedirs(STATE_DIR, exist_ok=True)
+SITES = {"Vest Markets": "https://next.vestmarkets.com", "MyFundedFutures": "https://myfundedfutures.com",
+         "Topstep": "https://topstepx.com"}
+BOOK_SPEC = {"FVG 5m": (0, 5), "FVG 1m": (0, 1), "Supertrend 5m": (4, 5), "Order Block 5m": (3, 5)}
+LOCK = threading.Lock()
+LOG = []
+IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
+LIVE = dict(killed=False, armed_book=None)
+HIST = {}
+
+
+def log(*a):
+    with LOCK:
+        LOG.append(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)); del LOG[:-300]
+
+
+def clean(o):
+    if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [clean(v) for v in o]
+    if isinstance(o, (np.floating, float)): return None if not np.isfinite(o) else float(o)
+    if isinstance(o, np.integer): return int(o)
+    if isinstance(o, np.ndarray): return clean(o.tolist())
+    return o
+
+
+def strategies():
+    """Current strategy per book: the adopted one if the user adopted an improvement, else the shipped seed."""
+    seed = json.load(open(os.path.join(RES, "seed_strategies.json")))
+    path = os.path.join(STATE_DIR, "adopted.json")
+    adopted = json.load(open(path)) if os.path.exists(path) else {}
+    return {n: adopted.get(n, seed[n]) for n in BOOK_SPEC}, seed
+
+
+STRATS, SEED = strategies()
+BOOKS = {n: desk.Book(n, STRATS[n]["g"], STATE_DIR) for n in BOOK_SPEC}
+DESK = desk.Desk(BOOKS)
+
+
+def history():
+    if "d5" not in HIST:
+        p = next((x for x in (os.path.join(HERE, "data", "NQ_1m.parquet"), os.path.join(RES, "data", "NQ_1m.parquet")) if os.path.exists(x)), None)
+        if not p: raise RuntimeError("historical data missing (data/NQ_1m.parquet)")
+        log("loading 9 years of NQ history (1m and 5m)...")
+        HIST["d5"], HIST["d1"] = D.load_sessions(p, None, log, both=True)
+    return HIST["d5"], HIST["d1"]
+
+
+def improve(name, gens):
+    """Restricted search for this book's strategy family on history; reports the best candidate and whether it passed
+    validation. It is only used if the user adopts it."""
+    try:
+        IMP.update(running=True, book=name, gen=0, gens=gens, result=None)
+        d5, d1 = history()
+        su, tf = BOOK_SPEC[name]
+        led = os.path.join(STATE_DIR, "ledger_%s.jsonl" % name.replace(" ", "_").lower())
+        e = search.Engine(d5, ledger_path=led, seed=int(time.time()) % 1000, data1=d1, setups=[su], log=log)
+        e.grid["tf"] = [tf]
+        for g in range(gens):
+            e.search(generations=1, pop=80); IMP["gen"] = g + 1
+        r = e.gauntlet(k=8)
+        cur = e.metrics(BOOKS[name].g)[0]
+        rows = sorted([x for x in e.led.rows if x["n_tr"] >= search.MIN_TRAIN_TRADES], key=lambda x: -x["t_tr"])
+        best = rows[0] if rows else None
+        IMP["result"] = clean(dict(book=name, trials=r["trials"], chance_bar=r["chance_bar"], verdict=r["verdict"],
+                                   current=dict(desc=search.describe(BOOKS[name].g), t_tr=cur["t_tr"], t_va=cur["t_va"], m_va=cur["m_va"]),
+                                   best=dict(g=best["g"], desc=search.describe(best["g"]), t_tr=best["t_tr"], t_va=best["t_va"], m_va=best["m_va"]) if best else None,
+                                   survivors=[s["desc"] for s in r["survivors"]]))
+        log("improve %s: %s, best train t %+.2f / validate t %+.2f (current %+.2f / %+.2f)" % (
+            name, r["verdict"], best["t_tr"], best["t_va"], cur["t_tr"], cur["t_va"]))
+    except Exception:
+        log(traceback.format_exc())
+    finally:
+        IMP["running"] = False
+
+
+def adopt(name):
+    res = IMP.get("result")
+    if not res or res["book"] != name or not res["best"]: return False
+    path = os.path.join(STATE_DIR, "adopted.json")
+    adopted = json.load(open(path)) if os.path.exists(path) else {}
+    adopted[name] = dict(g=res["best"]["g"], t_tr=res["best"]["t_tr"], t_va=res["best"]["t_va"])
+    json.dump(adopted, open(path, "w"))
+    old = BOOKS[name]
+    if os.path.exists(old.path):                                     # a new strategy starts a fresh paper record
+        os.replace(old.path, old.path.replace(".json", "_retired_%d.json" % int(time.time())))
+    BOOKS[name] = desk.Book(name, res["best"]["g"], STATE_DIR)
+    DESK.books = BOOKS
+    if DESK.running and BOOKS[name].t0 is None:
+        import pandas as pd
+        BOOKS[name].t0 = pd.Timestamp.now(tz=desk.NY).isoformat(); BOOKS[name].save()
+    STRATS[name] = adopted[name]
+    log("adopted a new %s strategy; its paper record starts fresh" % name)
+    return True
+
+
+def state():
+    books = []
+    for n, b in BOOKS.items():
+        s = dict(b.s); s["seed"] = {k: STRATS[n].get(k) for k in ("t_tr", "t_va")}
+        s["trades"] = b.trades[-200:]
+        books.append(s)
+    any_ready = [b["name"] for b in books if b["gate"]["ready"]]
+    return clean(dict(books=books, running=DESK.running, improve=IMP, log=LOG[-150:], sites=list(SITES),
+                      live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, body, ct="application/json", code=200):
+        b = body if isinstance(body, bytes) else body.encode()
+        self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path.startswith("/api/state"):
+            STAMP["t"] = time.time()
+            return self.send(json.dumps(state()))
+        if self.path == "/":
+            return self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
+        self.send("{}", code=404)
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")
+        p, ok = self.path, True
+        if p == "/api/desk/start": DESK.start(); log("paper trading started")
+        elif p == "/api/desk/stop": DESK.stop(); log("paper trading paused")
+        elif p == "/api/desk/replay": threading.Thread(target=DESK.replay, daemon=True).start()
+        elif p == "/api/book/reset": BOOKS[q["name"]].reset(); log("reset", q["name"])
+        elif p == "/api/book/autolearn":
+            b = BOOKS[q["name"]]; b.auto_learn = bool(q.get("on")); b.save(); b.refresh()
+        elif p == "/api/improve":
+            if IMP["running"]: ok = False
+            else: threading.Thread(target=improve, args=(q["name"], int(q.get("gens", 15))), daemon=True).start()
+        elif p == "/api/adopt": ok = adopt(q["name"])
+        elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
+        elif p == "/api/live/unkill": LIVE["killed"] = False
+        elif p == "/api/site": ok = API.open_site(q.get("name", ""))
+        elif p == "/api/nav": ok = API.nav(q.get("cmd", ""))
+        else: return self.send("{}", code=404)
+        self.send(json.dumps(dict(ok=bool(ok))))
+
+
+STAMP = {}
+
+
+class Api:
+    """Drives the docked browser window. Exposed to the dashboard both as window.pywebview.api and over HTTP."""
+    def __init__(self): self.win = None
+
+    def open_site(self, name):
+        url = SITES.get(name)
+        if not url: return False
+        if self.win is None:
+            webbrowser.open(url); return True
+        self.win.load_url(url); self.win.show(); return True
+
+    def nav(self, cmd):
+        if self.win is None: return False
+        js = {"back": "history.back()", "forward": "history.forward()", "reload": "location.reload()"}.get(cmd)
+        if js: self.win.evaluate_js(js)
+        return bool(js)
+
+
+API = Api()
+
+
+def main():
+    port = int(os.environ.get("PORT", 8766))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    url = "http://127.0.0.1:%d" % port
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=lambda: sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0),
+                     C=np.full((1, 78), 1.0), FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100]),
+                     daemon=True).start()
+    if os.environ.get("NO_BROWSER"):
+        while True: time.sleep(3600)
+    try:
+        import webview
+        sw, sh = 1920, 1080
+        try:
+            sc = webview.screens[0]; sw, sh = int(sc.width), int(sc.height)
+        except Exception: pass
+        left = int(sw * 0.58)
+        webview.create_window("Trade Desk", url, x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=API)
+        API.win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
+        webview.start(private_mode=False, storage_path=os.path.join(HERE, "browser_profile"))   # keeps you logged in
+        os._exit(0)
+    except Exception:
+        with open(os.path.join(HERE, "trade-desk-error.log"), "a") as f: f.write(traceback.format_exc())
+        import subprocess
+        try: subprocess.Popen('start "" msedge --app=%s' % url, shell=True)
+        except Exception: webbrowser.open(url)
+        while True:
+            time.sleep(5)
+            if STAMP.get("t") and time.time() - STAMP["t"] > 30: os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

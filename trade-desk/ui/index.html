@@ -1,0 +1,83 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Trade Desk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0d1116;--card:#151b23;--card2:#10151c;--ink:#e7ecf2;--mute:#8b97a6;--line:#232c38;--acc:#4da3ff;--good:#3fb27f;--bad:#e5645b;--warn:#e0a93b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.5 system-ui,Segoe UI,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0d1116ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:17px;margin:0 10px 0 0}.sep{flex:1}
+main{padding:14px 16px 60px;max-width:1500px;margin:0 auto}
+button{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:7px 13px;font-weight:600;cursor:pointer;font-size:13px}button.sec{background:#222c38;color:var(--ink)}button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line)}button.red{background:var(--bad);color:#fff}button:disabled{opacity:.45;cursor:default}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:#222c38;color:var(--mute)}.pill.on{background:#123524;color:var(--good)}.pill.off{background:#3a1a18;color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font-size:14px;margin:0}h3{font-size:12px;margin:14px 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.mute{color:var(--mute)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.tile{background:var(--card2);border-radius:8px;padding:8px 10px}.tile span{display:block;font-size:11px;color:var(--mute)}.tile b{font-size:15px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);font-size:12.5px}th{color:var(--mute);font-weight:500}
+details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:#0a0e13;border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11.5px;white-space:pre-wrap;margin:0}
+.chk{display:flex;gap:8px;align-items:center;padding:3px 0}.dot{width:9px;height:9px;border-radius:50%}
+.tip{position:absolute;background:#0a0e13;border:1px solid #2b3644;border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style></head><body>
+<header><h1>Trade Desk</h1>
+<button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
+<span id="run" class="pill">paused</span><span class="sep"></span>
+<span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="post('/api/nav',{cmd:'back'})">&larr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'forward'})">&rarr;</button><button class="ghost" onclick="post('/api/nav',{cmd:'reload'})">&#x21bb;</button>
+</header>
+<main>
+<div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
+<div class="grid" id="books"></div>
+<div class="card" style="margin-top:14px" id="liveCard"></div>
+<div class="card" style="margin-top:14px"><h2>Log</h2><pre id="log" style="margin-top:8px"></pre></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),f=(x,d=2)=>x==null?'-':(+x).toFixed(d),money=x=>x==null?'-':(x<0?'-$':'$')+Math.abs(+x).toFixed(0);
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json()).then(()=>tick());
+const CH={},CACHE={};function setHTML(el,h){if(el&&CACHE[el.id]!==h){CACHE[el.id]=h;el.innerHTML=h}}
+function nice(mn,mx,n=4){const r=(mx-mn)||1,st=Math.pow(10,Math.floor(Math.log10(r/n))),m=[1,2,2.5,5,10].find(k=>r/(k*st)<=n)*st,lo=Math.floor(mn/m)*m,t=[];for(let v=lo;v<=mx+m*.5;v+=m)t.push(+v.toFixed(6));return t}
+function line(ys,o={}){if(!ys||ys.length<2)return'<div class="mute" style="padding:18px 0">No closed trades yet. The equity curve appears after the second one.</div>';
+const hs=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)},id='c'+hs(JSON.stringify([o.key,ys.length,ys[ys.length-1]])),W=900,H=190,L=58,R=10,T=8,B=22,n=ys.length;
+let mn=Math.min(...ys,0),mx=Math.max(...ys,0);const tk=nice(mn,mx);mn=Math.min(mn,tk[0]);mx=Math.max(mx,tk[tk.length-1]);const rg=(mx-mn)||1;
+const x=i=>L+(W-L-R)*i/(n-1),y=v=>H-B-(H-B-T)*(v-mn)/rg;CH[id]={ys,o,x:ys.map((_,i)=>x(i)),y:ys.map(y),W};
+let s=`<div style="position:relative"><svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" onmousemove="hv(event,'${id}')" onmouseleave="hv(null,'${id}')">`;
+tk.forEach(v=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'#475363':'#1d2530'}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" fill="#8b97a6" font-size="11">${money(v)}</text>`});
+if(o.labels)[0,Math.floor((n-1)/2),n-1].forEach((i,k)=>{s+=`<text x="${x(i)}" y="${H-6}" text-anchor="${['start','middle','end'][k]}" fill="#8b97a6" font-size="11">${o.labels[i]}</text>`});
+const last=ys[n-1],col=last>=0?'#3fb27f':'#e5645b',pts=ys.map((v,i)=>x(i)+','+y(v)).join(' ');
+s+=`<polygon points="${x(0)},${y(0)} ${pts} ${x(n-1)},${y(0)}" fill="${col}" opacity=".10"/><polyline fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" points="${pts}"/>`;
+s+=`<line id="${id}v" y1="${T}" y2="${H-B}" stroke="#8b97a6" stroke-dasharray="3 3" style="display:none"/><circle id="${id}d" r="4.5" fill="${col}" stroke="#151b23" stroke-width="2" style="display:none"/></svg><div id="${id}t" class="tip" style="display:none"></div></div>`;return s}
+function hv(e,id){const c=CH[id];if(!c)return;const v=$(id+'v'),d=$(id+'d'),t=$(id+'t');if(!e){v.style.display=d.style.display=t.style.display='none';return}
+const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)*c.W/r.width;let b=0,bd=1e9;c.x.forEach((q,i)=>{const k=Math.abs(q-px);if(k<bd){bd=k;b=i}});
+v.setAttribute('x1',c.x[b]);v.setAttribute('x2',c.x[b]);d.setAttribute('cx',c.x[b]);d.setAttribute('cy',c.y[b]);v.style.display=d.style.display='';
+t.innerHTML=(c.o.labels?'<b>'+c.o.labels[b]+'</b><br>':'')+'Balance '+money(c.ys[b]);t.style.display='block';t.style.left=Math.min(c.x[b]/c.W*100,78)+'%';t.style.top='4px'}
+const slug=n=>n.replace(/\W/g,'');
+function book(b,imp){const a=b.acct||{},o=b.open_pos,g=b.gate,lr=b.learn||{},id=slug(b.name);const live=(b.trades||[]).filter(t=>!t.blocked);
+let h=`<div class="row"><h2>${b.name}</h2><span class="pill ${a.status==='ok'?'':'off'}">${a.status||'ok'}</span><span class="pill ${g.ready?'on':''}">${g.ready?'Live gate passed':'Live gate: not yet'}</span><span class="sep" style="flex:1"></span>
+<button class="sec" ${imp.running?'disabled':''} onclick="post('/api/improve',{name:'${b.name}',gens:15})">Improve strategy</button><button class="ghost" onclick="if(confirm('Erase this book\\'s paper trades?'))post('/api/book/reset',{name:'${b.name}'})">Reset</button></div>
+<div class="mute" style="margin-top:4px">${b.strategy}</div><div class="mute">History: train t ${f(b.seed.t_tr)}, validation t ${f(b.seed.t_va)} &middot; ${b.status||'idle'}${b.last_bar?' &middot; last closed bar '+b.last_bar+' ET':''}${b.price?' &middot; NQ '+f(b.price):''}${b.error?' &middot; <span class="warn">'+b.error+'</span>':''}</div>
+<div class="tiles"><div class="tile"><span>Balance</span><b class="${a.balance>=0?'good':'bad'}">${money(a.balance)}</b></div><div class="tile"><span>Trailing floor</span><b>${money(a.floor)}</b></div><div class="tile"><span>To $1,500 target</span><b>${money(a.to_target)}</b></div><div class="tile"><span>Trades (blocked)</span><b>${live.length} (${b.n_shadow||0})</b></div><div class="tile"><span>Open trade</span><b style="font-size:12.5px">${o?o.side+' @ '+f(o.entry)+' '+money(o.unreal_usd):'none'}</b></div></div>`;
+h+=line(a.equity,{key:b.name,labels:live.map(t=>t.date.slice(5)+' '+t.time)});
+if(b.replay){const r=b.replay;h+=`<h3>Replay of ${r.date} (${r.bars} bars, not counted)</h3>`+(r.trades.length?tbl(r.trades):'<div class="mute">No setups in that session.</div>')+`<div class="mute">Replay P&L ${money(r.usd)}</div>`}
+h+=`<details><summary>Trades (${(b.trades||[]).length})</summary>${tbl((b.trades||[]).slice().reverse().slice(0,40))}</details>`;
+h+=`<details><summary>What it learned ${lr.rules&&lr.rules.length?'('+lr.rules.length+' rule'+(lr.rules.length>1?'s':'')+')':''}</summary><div class="row" style="margin:8px 0"><label class="mute"><input type="checkbox" ${lr.auto?'checked':''} onchange="post('/api/book/autolearn',{name:'${b.name}',on:this.checked})"> Apply learned rules automatically</label></div>
+<div class="mute">A rule blocks a condition only after 20+ trades there AND losses beyond chance (t &le; -2). Blocked trades keep being tracked as shadow trades, so a rule that was wrong gets lifted.</div>`+
+((lr.rules||[]).length?'<table><tr><th>Rule</th><th>Trades</th><th>Avg $</th><th>t</th></tr>'+lr.rules.map(r=>`<tr><td>Skip ${r.feature.replace('_',' ')} = ${r.value}</td><td>${r.n}</td><td class="bad">${money(r.avg)}</td><td>${f(r.t)}</td></tr>`).join('')+'</table>':'<div class="mute" style="margin-top:6px">No rules yet.</div>')+
+Object.entries(lr.tables||{}).map(([k,t])=>t.length?`<h3>${k.replace('_',' ')}</h3><table><tr><th>${k.replace('_',' ')}</th><th>Trades</th><th>Win %</th><th>Avg $</th><th>t</th></tr>${t.map(r=>`<tr><td>${r.value}</td><td>${r.n}</td><td>${f(r.win*100,0)}</td><td class="${r.avg>=0?'good':'bad'}">${money(r.avg)}</td><td>${f(r.t)}</td></tr>`).join('')}</table>`:'').join('')+`</details>`;
+h+=`<details><summary>Live gate</summary>${g.checks.map(c=>`<div class="chk"><span class="dot" style="background:${c.ok?'var(--good)':'#3a4452'}"></span>${c.name}<span class="mute">&nbsp;(${c.value})</span></div>`).join('')}</details>`;
+if(imp.book===b.name&&(imp.running||imp.result)){const r=imp.result;h+=`<h3>Improve</h3>`+(imp.running?`<div class="mute">Searching history: generation ${imp.gen}/${imp.gens}...</div>`:
+`<div>${r.verdict} &middot; ${r.trials} strategies tried, luck reaches t&asymp;${f(r.chance_bar,1)}</div><table><tr><th></th><th>Strategy</th><th>Train t</th><th>Validation t</th></tr><tr><td>Current</td><td>${r.current.desc}</td><td>${f(r.current.t_tr)}</td><td>${f(r.current.t_va)}</td></tr>`+(r.best?`<tr><td>Best found</td><td>${r.best.desc}</td><td>${f(r.best.t_tr)}</td><td>${f(r.best.t_va)}</td></tr>`:'')+`</table>`+
+(r.best?`<div class="row" style="margin-top:8px"><button class="sec" onclick="if(confirm('Switch to the new strategy? Its paper record starts fresh.'))post('/api/adopt',{name:'${b.name}'})">Adopt best found</button><span class="mute">${r.best.t_va>r.current.t_va&&r.best.t_va>0?'Better on unseen validation data.':'<span class=warn>Not better on unseen validation data; adopting it is likely fitting noise.</span>'}</span></div>`:''))}
+return h}
+function tbl(ts){return'<table><tr><th>Date</th><th>Time</th><th>Side</th><th>Entry</th><th>Exit</th><th>Why</th><th>$</th></tr>'+ts.map(t=>`<tr${t.blocked?' class="mute"':''}><td>${t.date}</td><td>${t.time}</td><td>${t.side}</td><td>${f(t.entry)}</td><td>${f(t.exit)}</td><td>${t.blocked?'blocked: '+t.blocked.replace('learned rule: ',''):t.why}</td><td class="${t.usd>=0?'good':'bad'}">${money(t.usd)}</td></tr>`).join('')+'</table>'}
+function liveCard(s){const L=s.live,ready=L.ready_books.length>0;
+return `<div class="row"><h2>Live trading</h2><span class="pill ${ready&&!L.killed?'on':'off'}">${L.killed?'KILLED':ready?'gate passed: '+L.ready_books.join(', '):'locked'}</span><span style="flex:1"></span>${L.killed?`<button class="sec" onclick="post('/api/live/unkill')">Reset kill switch</button>`:`<button class="red" onclick="post('/api/live/kill')">Kill switch</button>`}</div>
+<p class="mute">Live unlocks for a book only after its paper record passes every check: ${L.gate_rules.min_trades}+ trades over ${L.gate_rules.min_days}+ days, net profit after costs, profit factor &ge; ${L.gate_rules.min_profit_factor}, worst drawdown under $${L.gate_rules.max_drawdown}, account never blown.</p>
+<p>${ready?'<b>A book has passed.</b> Connecting a broker (Tradovate for MyFundedFutures / Topstep) is the next build step: it needs your broker API credentials, entered on your computer only, and a test on a demo account first. No order is sent until then.':'<span class="mute">No book has passed yet. Keep paper trading.</span>'}</p>
+<p class="mute">Vest Markets is a crypto perpetuals venue: these NQ strategies cannot trade there. It is in the browser for your account, not for this bot.</p>`}
+async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
+$('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
+setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="post('/api/site',{name:'${n}'})">${n}</button>`).join(' '));
+const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
+const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
+setHTML($('liveCard'),liveCard(s));$('log').textContent=s.log.join('\n')}
+setInterval(tick,2000);tick();
+</script></body></html>
