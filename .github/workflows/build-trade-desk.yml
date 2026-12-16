@@ -23,7 +23,8 @@ jobs:
           --add-data "engine;engine" --add-data "ui;ui" --add-data "seed_strategies.json;." --add-data "assets;assets" app.py
       - name: Version file
         shell: bash
-        run: echo "{\"run\": ${{ github.run_number }}, \"sha\": \"${GITHUB_SHA::7}\"}" > version.json
+        run: |
+          echo "{\"run\": ${{ github.run_number }}, \"sha\": \"${GITHUB_SHA::7}\"}" > version.json
       - name: Build installer
         shell: pwsh
         run: |
