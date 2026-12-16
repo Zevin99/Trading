@@ -50,6 +50,26 @@ jobs:
           if (-not $ok) { Write-Host "::error::installed app did not answer"; exit 1 }
           Write-Host "installed app answered"
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: Diagnose window responsiveness
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          function Sample($tag) { Get-Process TradeDesk,python -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("{0} pid={1} name={2} responding={3} title='{4}' hwnd={5}" -f $tag,$_.Id,$_.ProcessName,$_.Responding,$_.MainWindowTitle,$_.MainWindowHandle) } }
+          Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue
+          $env:PORT="8810"
+          $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
+          foreach ($t in 5,10,20,30,45) { Start-Sleep 5; if ($t -gt 10) { Start-Sleep ($t-10-5) }; Sample "frozen t=$t" }
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:PORT="8811"
+          $q = Start-Process python -ArgumentList 'app.py' -PassThru
+          foreach ($t in 10,20,40) { Start-Sleep 10; Sample "source t=$t" }
+          Get-Process python -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
+          $env:PORT="8812"
+          $code = 'import webview,os; webview.create_window("A","https://example.com"); webview.start()'
+          $r = Start-Process python -ArgumentList '-c',('"' + $code + '"') -PassThru
+          Start-Sleep 20; Sample "bare-webview"
+          Get-Process python -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (Test-Path C:\tdtest\trade-desk-error.log) { Get-Content C:\tdtest\trade-desk-error.log -Tail 30 }
       - name: Window test (GUI opens, stays responsive, engine answers)
         shell: pwsh
         run: |
