@@ -63,7 +63,7 @@ class Paper:
 
     def start(self):
         if not self.row:
-            self.s["status"] = "No strategy yet. Run a search first so the engine has something to trade."; return
+            self.s["error"] = None; self.s["status"] = "No strategy yet. Run a search first so the engine has something to trade."; return
         if self.s["running"]: return
         if self.t0 is None: self.t0 = pd.Timestamp.now(tz=NY).isoformat(); self.save()
         self.s.update(running=True, started=self.t0); self.stop_evt.clear()
@@ -71,6 +71,10 @@ class Paper:
 
     def stop(self):
         self.stop_evt.set(); self.s.update(running=False, status="stopped")
+
+    def replay(self):
+        try: self.poll(replay=True); self.s["error"] = None
+        except Exception as ex: self.s["error"] = "feed failed: %s" % ex
 
     def reset(self):
         self.trades, self.t0 = [], pd.Timestamp.now(tz=NY).isoformat(); self.save()
@@ -82,7 +86,7 @@ class Paper:
             except Exception as ex: self.s["error"] = "%s (will retry)" % ex
             self.stop_evt.wait(30)
 
-    def poll(self):
+    def poll(self, replay=False):
         now = pd.Timestamp.now(tz=NY)
         df = fetch("5m", "5d"); self.s["polls"] += 1
         self.s["price"] = float(df.close.iloc[-1])
@@ -92,6 +96,7 @@ class Paper:
         date = df.index[-1].strftime("%Y-%m-%d"); today = now.strftime("%Y-%m-%d")
         df = df[df.index.strftime("%Y-%m-%d") == date]
         df = df[df.index + pd.Timedelta(minutes=SLOT_MIN) <= now]          # only CLOSED bars
+        if replay: self.s["price"] = float(df.close.iloc[-1])
         if len(df) < 3: self.s["status"] = "waiting for the 09:30 ET open (%d closed bars)" % len(df); return
         slot = ((df.index.hour * 60 + df.index.minute - OPEN_MIN) // SLOT_MIN).astype(int)
         O, H, L, C = (np.full((1, SLOTS), np.nan) for _ in range(4))
@@ -99,24 +104,28 @@ class Paper:
         trend = self.trend(date)
         data = dict(O=O, H=H, L=L, C=C, FL=np.full((1, SLOTS), np.nan), trend=np.array([trend]))
         pnl, day, risk, mae, side, conf, xx = sim.run(data, to_params(self.row["g"], self.max_risk), full="detail")
-        session_over = now.strftime("%H%M") >= "1600" or date != today
+        session_over = replay or now.strftime("%H%M") >= "1600" or date != today
         have = {(t["date"], t["slot"]) for t in self.trades}
-        t0 = pd.Timestamp(self.t0)
-        self.s["open_pos"] = None
+        t0 = pd.Timestamp(self.t0) if self.t0 else now
+        rep = []
+        if not replay: self.s["open_pos"] = None
         for i in range(len(pnl)):
             j, kx, how = int(xx[i, 0]), int(xx[i, 1]), int(xx[i, 2])
             entry_ts = df.index[0].normalize() + pd.Timedelta(minutes=OPEN_MIN + j * SLOT_MIN)
-            if entry_ts < t0: continue                              # never backfill trades from before you pressed Start
+            if entry_ts < t0 and not replay: continue                              # never backfill trades from before you pressed Start
             is_open = how == 3 and not session_over
             rec = dict(date=date, slot=j, side="LONG" if side[i] == 1 else "SHORT", entry=float(xx[i, 3]),
                        exit=float(xx[i, 4]), stop=float(xx[i, 5]), pts=float(pnl[i]),
                        usd=float(pnl[i] * self.rules["usd_per_pt"]), time=entry_ts.strftime("%H:%M"),
                        why=["stop", "target", "time stop", "session end"][how])
-            if is_open:
+            if replay: rep.append(rec)
+            elif is_open:
                 rec["unreal_usd"] = float((side[i] * (float(C[0, int(np.nanmax(np.where(np.isfinite(C[0]))[0]))]) - xx[i, 3]) - sim.COST) * self.rules["usd_per_pt"])
                 self.s["open_pos"] = rec
             elif (date, j) not in have:
                 self.trades.append(rec); have.add((date, j)); self.save()
+        if replay:
+            self.s["replay"] = dict(date=date, bars=len(df), acct=account(rep, self.rules)); return
         self.s["acct"] = account(self.trades, self.rules)
         self.s["session"] = date; self.s["last_bar"] = df.index[-1].strftime("%H:%M")
         self.s["status"] = ("session closed, waiting for the next open" if session_over else "watching %s session (trend %s)" % (date, {1: "up", -1: "down", 0: "flat"}[trend]))

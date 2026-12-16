@@ -24,6 +24,19 @@ jobs:
           Start-Sleep 25
           (Invoke-WebRequest http://127.0.0.1:8801/api/status).StatusCode
           Stop-Process $p -Force
+      - name: Window test (the real GUI must open, not fall back to a browser)
+        continue-on-error: true
+        working-directory: edge-engine
+        shell: pwsh
+        run: |
+          Copy-Item data dist/EdgeEngine/data -Recurse -ErrorAction SilentlyContinue
+          $env:PORT="8802"; Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue
+          $p = Start-Process dist/EdgeEngine/EdgeEngine.exe -PassThru
+          Start-Sleep 45
+          $log = "dist/EdgeEngine/edge-engine-error.log"
+          if (Test-Path $log) { $t = (Get-Content $log -Raw) -replace "`r?`n"," | "; Write-Host "::error::GUI FAILED: $t"; Stop-Process $p -Force; exit 1 }
+          Write-Host "window opened with no error log, process alive: $(-not $p.HasExited)"
+          Stop-Process $p -Force
       - run: |
           mkdir -p out/EdgeEngine/data
           cp -r edge-engine/dist/EdgeEngine/* out/EdgeEngine/ && cp edge-engine/data/* out/EdgeEngine/data/

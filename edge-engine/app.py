@@ -110,7 +110,7 @@ class H(BaseHTTPRequestHandler):
             STOP.clear(); S["log"] = []
             threading.Thread(target=work, daemon=True, args=(q.get("mode", "search"), int(q.get("gens", 40)), int(q.get("pop", 120)), int(q.get("seed", 7)), float(q.get("risk", 250)))).start()
             self.send(json.dumps(dict(ok=True)))
-        elif self.path in ("/api/paper/start", "/api/paper/stop", "/api/paper/reset"):
+        elif self.path in ("/api/paper/start", "/api/paper/stop", "/api/paper/reset", "/api/paper/replay"):
             pp = get_paper(); PAPER.pop("p", None) if (self.path.endswith("start") and not pp.s["running"]) else None
             pp = get_paper(); getattr(pp, self.path.split("/")[-1])(); self.send(json.dumps(dict(ok=True)))
         elif self.path == "/api/stop": STOP.set(); self.send(json.dumps(dict(ok=True)))
