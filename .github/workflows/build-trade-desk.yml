@@ -7,6 +7,7 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: trade-desk
@@ -35,7 +36,9 @@ jobs:
       - name: Install it silently and check the installed app starts
         shell: pwsh
         run: |
-          Start-Process installer_out/TradeDesk-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\tdtest' -Wait
+          $si = Start-Process installer_out/TradeDesk-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\tdtest' -PassThru
+          $si.WaitForExit(300000) | Out-Null
+          Start-Sleep 5
           if (-not (Test-Path C:\tdtest\TradeDesk.exe)) { Write-Host "::error::installer did not install TradeDesk.exe"; exit 1 }
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
           $env:NO_BROWSER="1"; $env:PORT="8801"
