@@ -47,3 +47,7 @@ Built from the repo by `tools/build_obsidian_vault.py`. Re-run to refresh.
 ## Data
 
 - [[Databento order-flow pull]]
+
+## Setup
+
+- [[Connect Claude to this vault]]
