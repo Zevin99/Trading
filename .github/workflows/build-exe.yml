@@ -26,8 +26,8 @@ jobs:
           Stop-Process $p -Force
       - run: |
           mkdir -p out/EdgeEngine/data
-          cp -r edge-engine/dist/EdgeEngine/* out/EdgeEngine/
-          echo "Put NQ_1m.parquet (and orderflow_nyopen_5m_NQ_signed.csv) in the data folder, then double-click EdgeEngine.exe" > out/EdgeEngine/README.txt
+          cp -r edge-engine/dist/EdgeEngine/* out/EdgeEngine/ && cp edge-engine/data/* out/EdgeEngine/data/
+          echo "Double-click EdgeEngine.exe. If Windows warns, More info then Run anyway." > out/EdgeEngine/README.txt
         shell: bash
       - uses: actions/upload-artifact@v4
         with: {name: EdgeEngine-windows, path: out/EdgeEngine}
