@@ -50,19 +50,11 @@ jobs:
           if (-not $ok) { Write-Host "::error::installed app did not answer"; exit 1 }
           Write-Host "installed app answered"
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
-      - name: Diagnose window responsiveness
+      - name: Browser close-and-reopen test
         continue-on-error: true
         shell: pwsh
         run: |
           Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue
-          $port = 8820
-          foreach ($m in 'none','blank','url') {
-            $env:TD_BROWSER = $m; $env:PORT = "$port"; $port++
-            $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
-            foreach ($t in 6,15,30) { Start-Sleep 7; Get-Process TradeDesk -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host ("::notice::mode={0} t~{1} responding={2} title='{3}'" -f $m,$t,$_.Responding,$_.MainWindowTitle) } }
-            Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3
-          }
-          Remove-Item Env:TD_BROWSER
           $env:TD_SELFTEST = "1"; $env:PORT = "8830"
           $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
           Start-Sleep 60
