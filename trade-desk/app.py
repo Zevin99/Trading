@@ -64,13 +64,42 @@ align-items:center;justify-content:center;height:100vh"><div style="text-align:c
 
 
 class Api:
-    """Called from the dashboard page (window.pywebview.api) to drive the docked browser."""
-    def __init__(self): self._win = None          # MUST stay private: pywebview walks every public attribute of js_api and hangs on a window object
+    """Called from the dashboard page (window.pywebview.api) to drive the docked browser.
+    Everything stored here MUST be private (leading underscore): pywebview walks every public attribute of the js_api
+    object and hangs on a window object."""
+    def __init__(self, webview, geom):
+        self._wv, self._geom, self._win, self._quitting = webview, geom, None, False
+
+    def _make(self, url=None, html=None):
+        x, y, w, h = self._geom
+        win = self._wv.create_window("Trade Desk browser", url=url, html=html, x=x, y=y, width=w, height=h)
+
+        def closing():                                   # closing the browser only hides it, so a site click can bring it back
+            if self._quitting:
+                return True
+            threading.Thread(target=win.hide, daemon=True).start()
+            return False
+
+        def closed():                                    # if it is destroyed anyway, the next click makes a new one
+            if self._win is win:
+                self._win = None
+        win.events.closing += closing
+        win.events.closed += closed
+        self._win = win
+        return win
 
     def open_site(self, name):
         url = SITES.get(name)
-        if url and self._win: self._win.load_url(url); self._win.show(); return True
-        return False
+        if not url:
+            return False
+        if self._win is None:
+            self._make(url=url)
+        else:
+            self._win.load_url(url)
+            self._win.show()
+            try: self._win.restore()
+            except Exception: pass
+        return True
 
     def nav(self, cmd):
         js = {"back": "history.back()", "forward": "history.forward()", "reload": "location.reload()"}.get(cmd)
@@ -97,14 +126,22 @@ def gui():
     except Exception:
         pass
     left = int(sw * 0.58)
-    api = Api()
+    api = Api(webview, (left, 0, sw - left, sh - 60))
     main = webview.create_window("Trade Desk", html=LOADING % "Starting the engine... (the first launch can take up to a minute)",
                                  x=0, y=0, width=left, height=sh - 60, min_size=(820, 600), js_api=api)
     mode = os.environ.get("TD_BROWSER", "url")             # diagnostics: url | blank | none
     if mode == "url":
-        api._win = webview.create_window("Trade Desk browser", SITES["MyFundedFutures"], x=left, y=0, width=sw - left, height=sh - 60)
+        api._make(url=SITES["MyFundedFutures"])
     elif mode == "blank":
-        api._win = webview.create_window("Trade Desk browser", html=LOADING % "Pick a site from the dashboard's top bar.", x=left, y=0, width=sw - left, height=sh - 60)
+        api._make(html=LOADING % "Pick a site from the dashboard's top bar.")
+
+    def quit_all():                                        # closing the dashboard closes everything
+        api._quitting = True
+        try:
+            if eng.poll() is None: eng.terminate()
+        finally:
+            os._exit(0)
+    main.events.closed += quit_all
 
     def watch():
         t0 = time.time()
@@ -114,6 +151,8 @@ def gui():
                 main.load_html(LOADING % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log.")
         if eng.poll() is None:
             main.load_url(URL)
+            if os.environ.get("TD_SELFTEST"):
+                threading.Thread(target=selftest, daemon=True).start()
         else:
             err = open(LOG).read()[-3000:] if os.path.exists(LOG) else "(no log)"
             main.load_html(LOADING % ("The engine stopped while starting. Send Claude this:<pre style='text-align:left;white-space:pre-wrap;font-size:11px;color:#e5645b;max-width:90vw'>%s</pre>" % err.replace("<", "&lt;")))
@@ -123,6 +162,18 @@ def gui():
             for w in list(webview.windows): w.destroy()
         else:
             main.load_html(LOADING % "The engine stopped (code %s). Close and reopen Trade Desk; if it repeats, send Claude trade-desk-error.log." % code)
+
+    def selftest():                                        # CI: close the browser, then click sites again
+        out = []
+        time.sleep(5)
+        w0 = api._win
+        api._win.destroy(); time.sleep(4)
+        out.append("after destroy: window gone=%s" % (api._win is None))
+        api.open_site("Topstep"); time.sleep(6)
+        out.append("after click 1: window back=%s" % (api._win is not None and api._win is not w0))
+        api.open_site("MyFundedFutures"); time.sleep(4)
+        out.append("after click 2: same window reused=%s" % (api._win is not None))
+        open(os.path.join(HERE, "selftest.txt"), "w").write("\n".join(out))
 
     close_splash()
     ico = os.path.join(RES, "assets", "icon.ico")
