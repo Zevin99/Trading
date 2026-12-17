@@ -42,9 +42,9 @@ def vest_account(trades):
         bal += t["usd"]; eq.append(bal); labels.append("%s %s" % (t["date"][5:], t.get("time", ""))); kept.append(dict(t, skipped=False))
         if bal <= -dd: status = "BLOWN (closed at $%.2f)" % (cap - dd)
     counted = sum(1 for t in kept if not t["skipped"])
-    return dict(balance=bal, floor=-dd, peak=max([0.0] + eq), status=status, equity=eq, labels=labels, trades=kept,
+    return dict(balance=round(bal, 2), floor=-dd, peak=max([0.0] + eq), status=status, equity=eq, labels=labels, trades=kept,
                 n_counted=counted, n_skipped=len(kept) - counted, target=0.0, to_target=0.0,
-                capital=cap + bal, start_capital=cap, drawdown_left=max(0.0, dd + bal), closes_at=cap - dd, profile="Vest $500")
+                capital=round(cap + bal, 2), start_capital=cap, drawdown_left=round(max(0.0, dd + bal), 2), closes_at=cap - dd, profile="Vest $500")
 
 
 def vest_units(entry, stop):
@@ -62,9 +62,11 @@ def trade_plan(side, entry, stop, acct="MFFU 25K"):
     if entry is None or stop is None:
         return None
     if acct == "Vest $500":
-        u = vest_units(entry, stop); rp = abs(entry - stop); cap = float(PLAN["vest_capital"])
+        rp = abs(entry - stop); cap = float(PLAN["vest_capital"])
+        if rp <= 0: return None
+        u = vest_units(entry, stop)
         return dict(side="LONG" if side == 1 else "SHORT", entry=round(entry, 2), stop=round(stop, 2), risk_pts=round(rp, 2),
-                    risk_per_contract=1.0, contract="units", contracts=u, capped=u < float(PLAN["vest_risk_usd"]) / max(rp, 1e-9) - 1e-6,
+                    risk_per_contract=1.0, contract="units", contracts=u, capped=u < float(PLAN["vest_risk_usd"]) / rp - 1e-3,
                     too_wide=False, risk_usd=round(u * rp, 2), notional=round(u * entry, 2), leverage=round(u * entry / cap, 2),
                     leverage_1=round(entry / cap, 2), acct_size=cap, vest=True)
     usd_pt = 20.0 if PLAN.get("contract") == "NQ" else 2.0
@@ -293,6 +295,8 @@ class Bot:
         ps = self.pos
         if not ps or str(bar_ts) <= ps["ts"]:
             return
+        if ps.get("acct") == "vest" and (ps.get("market", "NAS100") != "NAS100" or ps.get("manual_vest")):
+            return                                           # Vest prices come from Vest ticks, not NQ bars
         s = ps["side"]
         self.track(ps, h, l)
         if ps["stop"] is not None and ((s == 1 and l <= ps["stop"]) or (s == -1 and h >= ps["stop"])):
@@ -447,13 +451,14 @@ class Bot:
                     if self._try_open(side, price, now, "manual " + action):
                         self.pos["ts"] = str(now.floor("min"))
                         if market: self.pos["market"] = market
+                        if self.pos.get("acct") == "vest": self.pos["manual_vest"] = True
             self.status = ("in a %s position" % ("long" if self.pos["side"] == 1 else "short")) if self.pos else "flat"
             self.save()
 
     def set_params(self, q):
         with self._lock:
             if "acct" in q and q["acct"] in ACCTS and q["acct"] != self.params.get("acct"):
-                self.params["acct"] = q["acct"]; self.trades, self.pos = [], None
+                self.params["acct"] = q["acct"]; self.trades, self.pos, self.shadow, self.seen = [], None, None, {}
                 if self.book: self.book.reset()
                 self.note("ACCT", "now trading the %s paper account (fresh record)" % q["acct"])
             for k, v in q.items():
@@ -471,7 +476,7 @@ class Bot:
 
     def reset(self):
         with self._lock:
-            self.shadow = None
+            self.shadow, self.seen = None, {}
             if self.book: self.book.reset()
             self.trades, self.pos, self.running, self.started, self.armed = [], None, False, None, True
             self.status = "idle"; self.save()
@@ -530,7 +535,7 @@ class Bots:
         while True:
             if any(b.running or (b.kind == "manual" and b.pos and b.pos.get("acct") != "vest") for b in list(self.bots.values())):
                 try:
-                    df = _bars() if any(b.running and b.kind not in ("zonekiller",) for b in self.bots.values()) else pd.DataFrame({"close": [self.price or 0.0]}, index=[pd.Timestamp.now(tz=NY)])
+                    df = _bars()                                     # cached by the feed, so this is cheap
                     if len(df): self.price = float(df.close.iloc[-1])
                     for b in list(self.bots.values()):
                         try: b.step(df, self.books_fn()); b.error = None
@@ -554,7 +559,7 @@ class Bots:
             with b._lock:
                 s = ps["side"]; px = float(price); b.track(ps, px, px)
                 if ps.get("stop") is not None and ((s == 1 and px <= ps["stop"]) or (s == -1 and px >= ps["stop"])):
-                    b._close(ps["stop"], pd.Timestamp.now(tz=NY), "stop", slip=True); b.save()
+                    b._close(min(ps["stop"], px) if s == 1 else max(ps["stop"], px), pd.Timestamp.now(tz=NY), "stop", slip=True); b.save()
                 elif ps.get("target") is not None and ((s == 1 and px >= ps["target"]) or (s == -1 and px <= ps["target"])):
                     b._close(ps["target"], pd.Timestamp.now(tz=NY), "target", slip=False); b.save()
 

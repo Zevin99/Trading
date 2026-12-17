@@ -118,6 +118,7 @@
       if (p && (d.others || []).length) { var o = d.others[0]; card.querySelector(".f").innerHTML += "<br>" + (o.side === 1 ? "Also a BUY level at " : "Also a SELL level at ") + fmt(o.entry) + " (stop " + fmt(o.stop) + ")."; }
       return true;
     }
+    state.drawCard = drawCard;
     function overlayOn() { var o = document.getElementById("ppx"); return o && o.style.display !== "none"; }
     function showCard(force) {
       if (overlayOn() && !force) return;            // the PAPER chart already shows zones, levels and markers
@@ -223,7 +224,7 @@
       var had = state.chart && state.chart.plan, now = data.chart.plan;
       state.chart = data.chart;
       var card = document.getElementById("ppmc");
-      if (card && card.style.display === "block") drawCard();
+      if (card && card.style.display === "block") { if (state.drawCard) state.drawCard(); }
       else if (now && (!had || had.entry !== now.entry) && state.showCard) state.showCard(false);
     }
     var s = data.signal || null, isNew = s && s.id !== state.sigId;

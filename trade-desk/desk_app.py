@@ -3,7 +3,7 @@ MFFU Builder 25K account, learns from every paper trade, and keeps a locked Live
 Vest Markets, MyFundedFutures and Topstep docks to the right of the dashboard.
 
 Run `python app.py`. Nothing in this app sends an order to a broker."""
-import json, os, sys, threading, time, traceback, webbrowser
+import json, math, os, sys, threading, time, traceback, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 FROZEN = getattr(sys, "frozen", False)
@@ -68,6 +68,7 @@ MARKETS = {   # Vest market -> data the app reads for it
 
 def market_of(m):
     m = (m or "").upper()
+    if "XAU" in m: return "GOLD"
     for k in MARKETS:
         if k in m: return k
     return "NAS100"
@@ -246,11 +247,12 @@ def mascot_lines(market="NAS100"):
     except Exception as ex:
         lines.append("I can't reach the NQ feed right now (%s)." % str(ex)[:80])
     for b in BOTS.bots.values():
-        v = b.view(BOTS.price)
+        if b.pos and (b.pos.get("market", "NAS100") if b.pos.get("acct") == "vest" else "NAS100") != key: continue
+        v = b.view(BOTS.price_for(b))
         if v["pos"]:
             p = v["pos"]
             lines.append("<b>%s</b> is %s from %s (%s)" % (BOTS.meta[b.id]["label"], "LONG" if p["side"] > 0 else "SHORT", "{:,.2f}".format(p["entry"]), ("+$%.0f" if p["unreal_usd"] >= 0 else "-$%.0f") % abs(p["unreal_usd"])))
-            if p.get("plan"): lines.append(plan_text("Its size", p["plan"]))
+            lines.append("Its size: <b>%s %s</b>" % (("%.3f" % p["qty"]) if p.get("acct") == "vest" else p["qty"], "units on Vest" if p.get("acct") == "vest" else botmod.PLAN.get("contract", "MNQ")))
     lines.append("Paper trading only &middot; Live is locked")
     return lines
 
@@ -655,7 +657,7 @@ class H(BaseHTTPRequestHandler):
             elif act == "remove": ok = BOTS.remove(bid)
             elif act == "rename": ok = BOTS.rename(bid, q.get("label"))
             elif act == "start": b.start(); log("bot started:", BOTS.meta[bid]["label"])
-            elif act == "stop": b.stop(BOTS.price or BOTS.quote()); log("bot stopped:", BOTS.meta[bid]["label"])
+            elif act == "stop": b.stop(BOTS.price_for(b) if b.pos and b.pos.get("acct") == "vest" else (BOTS.price or BOTS.quote())); log("bot stopped:", BOTS.meta[bid]["label"])
             elif act == "reset": b.reset()
             elif act == "params": b.set_params(q.get("params") or {})
             elif act == "manual":
@@ -663,7 +665,12 @@ class H(BaseHTTPRequestHandler):
                 if q.get("price") is not None:                   # a live Vest price from the paper chart
                     try: px = float(q["price"])
                     except Exception: px = None
-                px = px if px else BOTS.quote()
+                    if px is not None and not (math.isfinite(px) and px > 0): px = None; ok = False
+                mk = market_of(q.get("market")) if q.get("market") else (b.pos or {}).get("market")
+                if not px and ok and b.vest():
+                    v = BOTS.vest_px.get(mk or "NAS100")          # the last live Vest tick for that market
+                    px = v[0] if v and time.time() - v[1] < 120 else (BOTS.quote() if (mk or "NAS100") == "NAS100" else None)
+                px = px if px or not ok else BOTS.quote()
                 if px is None: ok = False
                 else: b.manual(str(q.get("action")), px, market_of(q.get("market")) if q.get("market") else None)
             elif act == "selftest": b.self_test(BOTS.price or BOTS.quote())
@@ -676,11 +683,14 @@ class H(BaseHTTPRequestHandler):
                 else: ok = False
             except Exception: ok = False
         elif p == "/api/vest/price":
-            try: BOTS.vest_tick(market_of(q.get("market")), float(q["price"]))
+            try:
+                vp = float(q["price"])
+                if not (math.isfinite(vp) and vp > 0): raise ValueError
+                BOTS.vest_tick(market_of(q.get("market")), vp)
             except Exception: ok = False
         elif p == "/api/stop_all":
             for b in BOTS.bots.values():
-                if b.running: b.stop(BOTS.price)
+                if b.running: b.stop(BOTS.price_for(b) if b.pos and b.pos.get("acct") == "vest" else BOTS.price)
             DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
         elif p == "/api/backup/create": make_backup()
         elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))

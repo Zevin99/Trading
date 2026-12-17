@@ -161,6 +161,8 @@
     toggleBtn.style.display = "block"; toggleBtn.style.left = (r.left + 8) + "px"; toggleBtn.style.top = (r.top + (P.on ? 40 : 8)) + "px";
     toggleBtn.textContent = P.on ? "Show Vest chart" : "Show PAPER chart";
     root.style.display = P.on ? "block" : "none";
+    var mc = document.getElementById("ppmc");                 // the mascot's card would cover the overlay's buttons
+    if (P.on && mc) mc.style.display = "none";
     if (!P.on) return;
     root.style.left = r.left + "px"; root.style.top = r.top + "px"; root.style.width = r.width + "px"; root.style.height = r.height + "px";
     var w = Math.round(r.width), h = Math.round(r.height - 34), dpr = window.devicePixelRatio || 1;
@@ -189,10 +191,11 @@
     var pp = P.paper;
     root.querySelector(".acct").textContent = pp ? "Vest $500 paper: $" + fmt(pp.capital) + " \u00b7 $" + fmt(pp.left) + " left" : "";
     if (!bars || bars.length < 5) { cx.fillStyle = "#8a94a3"; cx.font = "14px Segoe UI"; cx.fillText("Loading candles\u2026 (open the 1-minute chart on Vest)", 20, 40); return; }
-    var A = analyse(bars), L = 8, R = 86, T = 12, B = 46, n = bars.length;
+    var A = analyse(bars), L = 8, R = 118, T = 12, B = 46, n = bars.length;
     var lo = Infinity, hi = -Infinity;
     bars.forEach(function (b) { lo = Math.min(lo, b[3]); hi = Math.max(hi, b[2]); });
     var pos = pp && pp.pos;
+    if (pos && (pos.market || "NAS100") !== mkt()) pos = null;   // only this market's position
     if (pos) { [pos.entry, pos.stop, pos.target].forEach(function (v) { if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }); }
     var padv = (hi - lo) * 0.06 || 1; lo -= padv; hi += padv;
     var y = function (v) { return T + (H - T - B) * (hi - v) / (hi - lo); }, bw = (W - L - R) / n, x = function (i) { return L + bw * i + bw / 2; };
@@ -229,7 +232,7 @@
       cx.fillStyle = col; cx.fillRect(W - R + 1, y(v) - 9, R - 2, 18); cx.fillStyle = "#06100a"; cx.font = "bold 11px Segoe UI"; cx.fillText(lab + " " + fmt(v), W - R + 4, y(v) + 4);
     }
     var px = bars[n - 1][4];
-    line(px, "#9ca3af", [2, 3], "");
+    line(px, "#9ca3af", [2, 3], "now");
     if (pos) {                                                 // your paper position
       var bl = pos.side > 0;
       line(pos.entry, bl ? "#4ade80" : "#f87171", [], bl ? "LONG" : "SHORT");
