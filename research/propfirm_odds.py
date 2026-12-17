@@ -69,11 +69,28 @@ def sim_detail(O, H, L, C, V, VN, ATR, SLOT, FIRST, LAST, mult, lb, tgt, w0, w1,
     return k
 
 
-d = prep(resample(df, 5)); codes, days = pd.factorize(d.day, sort=True); d["dayi"] = codes.astype(np.int64)
-out = np.zeros((20000, 5))
-k = sim_detail(d.open.values, d.high.values, d.low.values, d.close.values, d.volume.values.astype(np.float64), d.vtod.values.astype(np.float64),
-               d.atr.values, d.slot.values.astype(np.int64), d["first"].values, d["last"].values, 3.0, 30, 3.0, 630, 950, FEE, SLIP, d.dayi.values, out)
-T = out[:k]
+import os
+STRAT = os.environ.get("STRAT", "volspike")
+if STRAT == "zonekiller":
+    # the app's FVG Zone Killer, exactly as seeded in Prop Pimpin' (setup 5, 1-minute data)
+    sys.path.insert(0, "/home/user/Trading/trade-desk")
+    from engine import sim as zsim, data as zdata
+    from engine.search import to_params
+    g = json.load(open("/home/user/Trading/trade-desk/seed_strategies.json"))["FVG Zone Killer"]["g"]
+    _, d1 = zdata.load_sessions("/home/user/Trading/data/NQ_1m.parquet", both=True)
+    pnl, dayi, risk, mae, side, conf = zsim.run(d1, to_params(g, 400.0), full=True)
+    days = np.array([pd.Timestamp(str(x)) for x in d1["days"]])
+    # MFE is not recorded by the engine: a winner's best open profit is taken as its exit (optimistic for intraday trailing)
+    T = np.column_stack([dayi, pnl, risk + zsim.SLIP + zsim.FEE, np.abs(mae) + zsim.FEE, np.maximum(pnl, 0)])
+    k = len(T)
+    OUT_TAG = "_zonekiller"
+else:
+    OUT_TAG = ""
+    d = prep(resample(df, 5)); codes, days = pd.factorize(d.day, sort=True); d["dayi"] = codes.astype(np.int64)
+    out = np.zeros((20000, 5))
+    k = sim_detail(d.open.values, d.high.values, d.low.values, d.close.values, d.volume.values.astype(np.float64), d.vtod.values.astype(np.float64),
+                   d.atr.values, d.slot.values.astype(np.int64), d["first"].values, d["last"].values, 3.0, 30, 3.0, 630, 950, FEE, SLIP, d.dayi.values, out)
+    T = out[:k]
 NDAYS = len(days)
 print("trades %d, avg %.2f pts, median stop %.1f pts (2026: %.1f)" % (k, T[:, 1].mean(), np.median(T[:, 2]),
       np.median(T[np.array([days[int(x)].year for x in T[:, 0]]) == 2026, 2])), flush=True)
@@ -223,7 +240,9 @@ def run_stage(start_day, R, risk_frac, stage, max_days):
 
 
 def evaluate(R, risk_frac, stride=5, eval_days=120, funded_days=250):
-    starts = range(60, NDAYS - 30, stride)
+    y0 = int(os.environ.get("START_YEAR", "0"))
+    first = next((i for i, x in enumerate(days) if x.year >= y0), 60) if y0 else 60
+    starts = range(max(60, first), NDAYS - 30, stride)
     res = dict(n=0, passed=0, failed=0, timeout=0, f_blown=0, f_paid1=0, f_net=[], per_try=[])
     for s in starts:
         res["n"] += 1
@@ -256,7 +275,7 @@ for R in ACCOUNTS:
         r = evaluate(R, rf); rows.append(r)
     print("done", R["firm"], R["name"], flush=True)
 X = pd.DataFrame(rows)
-X.to_csv("/home/user/Trading/research/propfirm_odds.csv", index=False)
+X.to_csv("/home/user/Trading/research/propfirm_odds%s%s.csv" % (OUT_TAG, ("_from" + os.environ["START_YEAR"]) if os.environ.get("START_YEAR") else ""), index=False)
 pd.set_option("display.width", 250); pd.set_option("display.max_rows", 500); pd.set_option("display.max_columns", 30)
 B = X.sort_values("avg_net_per_try", ascending=False).groupby(["firm", "account"], sort=False).head(1)
 print(B.sort_values("avg_net_per_try", ascending=False).to_string(index=False))
