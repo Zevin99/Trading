@@ -57,6 +57,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             form = WF.Form()
             form.Text = "Prop Pimpin'"
             form.BackColor = dark
+            form.AutoScaleMode = getattr(WF.AutoScaleMode, "None")    # sizes below are already scaled for the screen
             form.Size = Size(1600, 950)
             form.WindowState = WF.FormWindowState.Maximized
             if ico and os.path.exists(ico):
@@ -99,6 +100,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             mini.StartPosition = WF.FormStartPosition.Manual
             mini.ClientSize = Size(S(380), S(560)); mini.MinimumSize = Size(S(320), S(300))
             mini.BackColor = dark
+            mini.AutoScaleMode = getattr(WF.AutoScaleMode, "None")
             miniview = wv(WF.DockStyle.Fill)
             mini.Controls.Add(miniview)
 
@@ -114,6 +116,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             dlg.StartPosition = WF.FormStartPosition.Manual
             dlg.ClientSize = Size(S(780), S(680))
             dlg.BackColor = dark
+            dlg.AutoScaleMode = getattr(WF.AutoScaleMode, "None")
             dlgview = wv(WF.DockStyle.Fill)
             dlg.Controls.Add(dlgview)
             dlgview.Source = Uri(_data_url("<body style='background:#0b0e13'></body>"))
@@ -267,6 +270,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             handle("mini:scalper"); r.append("bot window shown=%s" % mini.Visible)
                             handle('toast:{"t":"You\'re up to date","s":"selftest","k":"ok"}'); r.append("toast shown=%s" % (len(toasts) == 1 and toasts[0].Visible))
                             r.append("panels: header=%s sidebar=%s" % (str(header.Source.AbsoluteUri)[-12:], str(sidebar.Source.AbsoluteUri)[-13:]))
+                            hb, sb, bb = header.Bounds, sidebar.Bounds, content.Bounds
+                            r.append("layout: header h=%d, sidebar w=%d, browser area x=%d y=%d w=%d h=%d, overlap=%s, dpi scale=%.2f"
+                                     % (hb.Height, sb.Width, bb.X, bb.Y, bb.Width, bb.Height, bb.X < sb.Right or bb.Y < hb.Bottom, k))
                             header.CoreWebView2.ExecuteScriptAsync("topM('settings')")
                             st["r"] = r
                         elif k == 24:

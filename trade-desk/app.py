@@ -125,16 +125,16 @@ def window_open_elsewhere():
 
 
 def dpi_aware():
-    """Render sharply on high-resolution screens (otherwise Windows stretches the window and it looks pixelated)."""
+    """Sharp text on scaled screens. System-DPI awareness is what Windows Forms (and the built-in browser inside it)
+    fully supports; per-monitor mode made the browser lay itself out wrong and cover the other panels."""
     try:
         import ctypes
-        if not ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):   # per-monitor v2
-            ctypes.windll.shcore.SetProcessDpiAwareness(2)
-    except Exception:
         try:
-            import ctypes; ctypes.windll.user32.SetProcessDPIAware()
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)          # PROCESS_SYSTEM_DPI_AWARE
         except Exception:
-            pass
+            ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
 
 
 def gui():
