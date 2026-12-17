@@ -108,6 +108,38 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     mini.Show(form)
                 post(miniview, "bot:" + bid)
 
+            from System.Drawing import Font, FontStyle, ContentAlignment
+            toasts = []
+
+            def show_toast(js):                                   # a small popup under the top bar, like "You're up to date"
+                import json as _j
+                try: d = _j.loads(js)
+                except Exception: return
+                for t_ in toasts: t_.Close()
+                del toasts[:]
+                col = {"ok": Color.FromArgb(34, 197, 94), "warn": Color.FromArgb(245, 158, 11), "bad": Color.FromArgb(239, 68, 68)}.get(d.get("k"), Color.FromArgb(34, 197, 94))
+                tf = WF.Form(); tf.FormBorderStyle = getattr(WF.FormBorderStyle, "None"); tf.ShowInTaskbar = False
+                tf.StartPosition = WF.FormStartPosition.Manual; tf.BackColor = col; tf.ClientSize = Size(380, 66)
+                inner = WF.Panel(); inner.BackColor = Color.FromArgb(15, 22, 20); inner.Location = Point(1, 1); inner.Size = Size(378, 64); tf.Controls.Add(inner)
+                mark = WF.Label(); mark.Text = {"ok": "\u2713", "warn": "!", "bad": "\u00d7"}.get(d.get("k"), "\u2713"); mark.BackColor = col
+                mark.ForeColor = Color.FromArgb(4, 20, 10); mark.Font = Font("Segoe UI", 10.0, FontStyle.Bold); mark.TextAlign = ContentAlignment.MiddleCenter
+                mark.Location = Point(14, 20); mark.Size = Size(22, 22); inner.Controls.Add(mark)
+                t1 = WF.Label(); t1.Text = d.get("t", ""); t1.ForeColor = Color.White; t1.Font = Font("Segoe UI", 10.0, FontStyle.Bold)
+                t1.Location = Point(48, 11); t1.AutoSize = True; inner.Controls.Add(t1)
+                t2 = WF.Label(); t2.Text = d.get("s", ""); t2.ForeColor = Color.FromArgb(160, 170, 184); t2.Font = Font("Segoe UI", 8.5)
+                t2.Location = Point(48, 34); t2.Size = Size(322, 26); inner.Controls.Add(t2)
+                p = form.PointToScreen(Point(form.ClientSize.Width - 400, header.Height + 8))
+                tf.Location = p
+                tf.Show(form)
+                toasts.append(tf)
+                tm = WF.Timer(); tm.Interval = 4200
+
+                def gone(s, e):
+                    tm.Stop()
+                    try: tf.Close()
+                    except Exception: pass
+                tm.Tick += gone; tm.Start()
+
             def url_changed(s, e):
                 try: post(navstrip, "url:" + str(browser.Source.AbsoluteUri))
                 except Exception: pass
@@ -123,6 +155,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m == "browser:toggle": show("dashboard" if browser.Visible else "browser")
                 elif m.startswith("modal:"): show("dashboard"); post(dash, m)
                 elif m.startswith("focus:"): show("dashboard"); post(dash, m)
+                elif m.startswith("toast:"): show_toast(m[6:])
                 elif m == "mini:hide": mini.Hide()
                 elif m.startswith("mini:"): show_mini(m[5:])
 
@@ -171,6 +204,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             handle("view:dashboard"); r.append("dashboard view: dash=%s browser=%s" % (dash.Visible, browser.Visible))
                             handle("view:browser"); r.append("browser view: browser=%s nav=%s" % (browser.Visible, navstrip.Visible))
                             handle("mini:scalper"); r.append("bot window shown=%s" % mini.Visible)
+                            handle('toast:{"t":"You\'re up to date","s":"selftest","k":"ok"}'); r.append("toast shown=%s" % (len(toasts) == 1 and toasts[0].Visible))
                             r.append("panels: header=%s sidebar=%s" % (str(header.Source.AbsoluteUri)[-12:], str(sidebar.Source.AbsoluteUri)[-13:]))
                             open(selftest_path, "w").write("\n".join(r) + "\n")
                     except Exception:

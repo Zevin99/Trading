@@ -33,6 +33,7 @@ input,select,textarea{font-family:inherit}.set input[type=number],.set select,.i
 .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0;height:26px;background:var(--card2);color:var(--mute);font-size:11px;letter-spacing:.06em}.seg button.on{background:#15803d;color:#fff}.seg button.lock{background:var(--card2);color:#6b7280}
 .tile b span{display:inline;font-size:inherit;letter-spacing:0;text-transform:none;color:inherit}.tile b span.good{color:var(--good)}.tile b span.bad{color:var(--bad)}
+.toast{position:fixed;top:58px;right:18px;z-index:50;display:flex;gap:12px;align-items:center;min-width:340px;background:#0f1a14;border:1px solid #22c55e;border-radius:10px;padding:12px 16px;box-shadow:0 10px 30px #0009;transition:opacity .4s,transform .4s}.toast.warn{background:#1a1408;border-color:#f59e0b}.toast.bad{background:#1a0b0b;border-color:#ef4444}.toast .ck{width:20px;height:20px;border-radius:5px;background:#22c55e;color:#04140a;display:grid;place-items:center;font-weight:900;font-size:13px}.toast.warn .ck{background:#f59e0b}.toast.bad .ck{background:#ef4444}.toast b{display:block;font-size:13.5px}.toast span{color:var(--mute);font-size:12px}
 /* sidebar */
 #side{padding:12px 12px 40px}.sidesec{border-bottom:1px solid var(--line);padding:10px 2px 14px}.sidesec .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.sidesec .hd span{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--mute)}
 .brow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer}.brow:hover{background:var(--raise)}.brow .nm{flex:1;font-weight:600;font-size:12.5px}.brow .pl{font-variant-numeric:tabular-nums;font-size:12px}
@@ -139,16 +140,19 @@ function openM(k){MODAL=k;$('modal').style.display='flex';CACHE.modalBox=null;ti
 function closeM(){MODAL=null;$('modal').style.display='none'}
 const mhead=t=>`<div class="row" style="margin-bottom:8px"><h2 style="font-size:16px">${t}</h2><span style="flex:1"></span><button class="ghost" onclick="closeM()">Close</button></div>`;
 let UPD_STATE='check';
-function setVer(t,cls,dis){const b=$('verBtn');b.textContent=t;b.className=cls||'top';b.disabled=!!dis}
+function toast(t,sub,kind){kind=kind||'ok';if(VIEW==='header'&&HOST()){hostMsg('toast:'+JSON.stringify({t,s:sub||'',k:kind}));return}
+ const el=document.createElement('div');el.className='toast '+(kind==='ok'?'':kind);el.innerHTML=`<div class="ck">${kind==='ok'?'&#10003;':kind==='warn'?'!':'&#215;'}</div><div><b>${t}</b><span>${sub||''}</span></div>`;
+ document.body.appendChild(el);setTimeout(()=>{el.style.opacity=0;el.style.transform='translateY(-6px)'},3800);setTimeout(()=>el.remove(),4300)}
+function setVer(t,cls,dis){const b=$('verBtn');b.textContent=t;b.className=cls||'hb';b.disabled=!!dis}
 async function openVer(){let s=await (await fetch('/api/state')).json();
-if(UPD_STATE==='update'){setVer('Updating...','top',true);await post('/api/update/install');UPD_STATE='updating';return}
-setVer('Checking...','top',true);
+if(UPD_STATE==='update'){setVer('Updating...','hb',true);await post('/api/update/install');UPD_STATE='updating';toast('Updating Prop Pimpin\'','It will close, install and reopen by itself in about a minute.');return}
+setVer('Checking for updates...','hb',true);
 await fetch('/api/update/check',{method:'POST',body:'{}'});
 for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,700));s=await (await fetch('/api/state')).json();if(!s.update.checking)break}
 const u=s.update,l=u.latest;
-if(u.error){setVer('Check for update');alert('Could not check for updates:\n'+u.error);return}
-if(l&&l.run>u.current.run){UPD_STATE='update';setVer('Update','',false)}
-else{UPD_STATE='check';setVer('Up to date','top',false);setTimeout(()=>{if(UPD_STATE==='check')setVer('Check for update')},8000)}}
+if(u.error){setVer('Check for update');toast("Couldn't check for updates",u.error,'bad');return}
+if(l&&l.run>u.current.run){UPD_STATE='update';setVer('Update','go',false);toast('Update available: build #'+l.run,'You have build #'+u.current.run+'. Click Update and it installs by itself.','warn')}
+else{UPD_STATE='check';setVer('Check for update');toast("You're up to date","Prop Pimpin' build #"+u.current.run+' is the latest version')}}
 function keyBox(s){return mhead('GitHub key for bug reports (optional)')+`<p>Updates work without a key. A key is only needed to send bug reports from the app. You do this <b>once</b>; it is saved on this computer.</p>
 <ol style="padding-left:18px"><li>Click <b>Open GitHub</b> and log in.</li><li><b>Repository access</b> &rarr; <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check <b>Actions</b> = Read-only and <b>Issues</b> = Read and write.</li><li><b>Generate token</b>, copy it, paste it below, press <b>Save</b>.</li></ol>
 <div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>closeM())">Save</button></div>`}
@@ -235,7 +239,7 @@ $('verTxt').textContent='build #'+s.update.current.run;
 if(VIEW==='sidebar'){setHTML($('side'),sideView(s));return}
 if(VIEW==='mini'){if(!document.activeElement||document.activeElement.tagName!=='INPUT')setHTML($('mini'),miniView(s));return}
 if(VIEW==='nav'){setHTML($('sites'),s.sites.map(n=>`<button class="sec" style="height:26px" onclick="site('${n}')">${n}</button>`).join(''));return}
-{const u=s.update;if(u.installing&&UPD_STATE!=='updating'){UPD_STATE='updating';setVer('Updating...','top',true)}else if(UPD_STATE==='check'&&u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled){UPD_STATE='update';setVer('Update','',false)}}
+{const u=s.update;if(u.installing&&UPD_STATE!=='updating'){UPD_STATE='updating';setVer('Updating...','hb',true)}else if(UPD_STATE==='check'&&u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled){UPD_STATE='update';setVer('Update','go',false)}}
 if(MODAL&&!(document.activeElement&&['tok2'].includes(document.activeElement.id))&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#modalBox')&&document.activeElement.tagName==='INPUT'&&document.activeElement.type==='number'))setHTML($('modalBox'),{key:keyBox,settings:setBox,conn:connBox,backups:backBox,themes:themeBox,guide:guideBox}[MODAL](s));
 {const c=s.conn;$('verNote').textContent=UPD_STATE==='check'&&s.update.latest&&s.update.latest.run<=s.update.current.run?"you're on the latest version":'';$('connDot').style.background=(c.feed==='error'||c.github==='error')?'var(--bad)':(c.feed==='ok'?'var(--good)':'var(--warn)')}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
