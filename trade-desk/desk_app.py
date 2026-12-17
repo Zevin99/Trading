@@ -25,7 +25,7 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures")
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0)
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False)
@@ -299,7 +299,7 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/settings":
             for k in ("auto_improve", "auto_report", "auto_start"):
                 if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
-            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20)):
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0)):
                 if k in q:
                     try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
                     except Exception: pass

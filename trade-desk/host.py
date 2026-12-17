@@ -50,6 +50,16 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             if ico and os.path.exists(ico):
                 form.Icon = Icon(ico)
 
+            try: k = max(1.0, float(form.DeviceDpi) / 96.0)        # high-DPI screens: scale fixed sizes
+            except Exception:
+                g = form.CreateGraphics(); k = max(1.0, g.DpiX / 96.0); g.Dispose()
+            S = lambda v: int(v * k)
+            try:
+                import json as _j
+                zoom = float(_j.load(open(os.path.join(os.path.dirname(profile), "desk_state", "settings.json"))).get("zoom", 1.0))
+            except Exception:
+                zoom = 1.0
+
             props = CoreWebView2CreationProperties()
             props.UserDataFolder = profile                        # one profile: your site logins persist
 
@@ -62,20 +72,20 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             # content area: nav strip + browser, or the full dashboard
             content = WF.Panel(); content.Dock = WF.DockStyle.Fill; content.BackColor = dark
             browser = wv(WF.DockStyle.Fill)
-            navstrip = wv(WF.DockStyle.Top, h=40)
+            navstrip = wv(WF.DockStyle.Top, h=S(40))
             dash = wv(WF.DockStyle.Fill); dash.Visible = False
             content.Controls.Add(browser); content.Controls.Add(dash); content.Controls.Add(navstrip)
-            sidebar = wv(WF.DockStyle.Left, w=262)
-            header = wv(WF.DockStyle.Top, h=50)
+            sidebar = wv(WF.DockStyle.Left, w=S(280))
+            header = wv(WF.DockStyle.Top, h=S(52))
             form.Controls.Add(content); form.Controls.Add(sidebar); form.Controls.Add(header)   # last added docks first
 
             # the small floating bot window
             mini = WF.Form()
             mini.Text = "Bot"
-            mini.FormBorderStyle = WF.FormBorderStyle.FixedToolWindow
+            mini.FormBorderStyle = WF.FormBorderStyle.SizableToolWindow
             mini.ShowInTaskbar = False
             mini.StartPosition = WF.FormStartPosition.Manual
-            mini.ClientSize = Size(290, 178)
+            mini.ClientSize = Size(S(360), S(250)); mini.MinimumSize = Size(S(300), S(220))
             mini.BackColor = dark
             miniview = wv(WF.DockStyle.Fill)
             mini.Controls.Add(miniview)
@@ -103,7 +113,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
 
             def show_mini(bid):
                 if not mini.Visible:
-                    p = form.PointToScreen(Point(sidebar.Width + 18, header.Height + 52))
+                    p = form.PointToScreen(Point(sidebar.Width + S(18), header.Height + S(52)))
                     mini.Location = p
                     mini.Show(form)
                 post(miniview, "bot:" + bid)
@@ -119,16 +129,16 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 del toasts[:]
                 col = {"ok": Color.FromArgb(34, 197, 94), "warn": Color.FromArgb(245, 158, 11), "bad": Color.FromArgb(239, 68, 68)}.get(d.get("k"), Color.FromArgb(34, 197, 94))
                 tf = WF.Form(); tf.FormBorderStyle = getattr(WF.FormBorderStyle, "None"); tf.ShowInTaskbar = False
-                tf.StartPosition = WF.FormStartPosition.Manual; tf.BackColor = col; tf.ClientSize = Size(380, 66)
-                inner = WF.Panel(); inner.BackColor = Color.FromArgb(15, 22, 20); inner.Location = Point(1, 1); inner.Size = Size(378, 64); tf.Controls.Add(inner)
+                tf.StartPosition = WF.FormStartPosition.Manual; tf.BackColor = col; tf.ClientSize = Size(S(400), S(70))
+                inner = WF.Panel(); inner.BackColor = Color.FromArgb(15, 22, 20); inner.Location = Point(1, 1); inner.Size = Size(S(400) - 2, S(70) - 2); tf.Controls.Add(inner)
                 mark = WF.Label(); mark.Text = {"ok": "\u2713", "warn": "!", "bad": "\u00d7"}.get(d.get("k"), "\u2713"); mark.BackColor = col
                 mark.ForeColor = Color.FromArgb(4, 20, 10); mark.Font = Font("Segoe UI", 10.0, FontStyle.Bold); mark.TextAlign = ContentAlignment.MiddleCenter
-                mark.Location = Point(14, 20); mark.Size = Size(22, 22); inner.Controls.Add(mark)
+                mark.Location = Point(S(14), S(22)); mark.Size = Size(S(24), S(24)); inner.Controls.Add(mark)
                 t1 = WF.Label(); t1.Text = d.get("t", ""); t1.ForeColor = Color.White; t1.Font = Font("Segoe UI", 10.0, FontStyle.Bold)
-                t1.Location = Point(48, 11); t1.AutoSize = True; inner.Controls.Add(t1)
+                t1.Location = Point(S(50), S(12)); t1.AutoSize = True; inner.Controls.Add(t1)
                 t2 = WF.Label(); t2.Text = d.get("s", ""); t2.ForeColor = Color.FromArgb(160, 170, 184); t2.Font = Font("Segoe UI", 8.5)
-                t2.Location = Point(48, 34); t2.Size = Size(322, 26); inner.Controls.Add(t2)
-                p = form.PointToScreen(Point(form.ClientSize.Width - 400, header.Height + 8))
+                t2.Location = Point(S(50), S(36)); t2.Size = Size(S(340), S(28)); inner.Controls.Add(t2)
+                p = form.PointToScreen(Point(form.ClientSize.Width - S(420), header.Height + S(8)))
                 tf.Location = p
                 tf.Show(form)
                 toasts.append(tf)
@@ -156,6 +166,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m.startswith("modal:"): show("dashboard"); post(dash, m)
                 elif m.startswith("focus:"): show("dashboard"); post(dash, m)
                 elif m.startswith("toast:"): show_toast(m[6:])
+                elif m.startswith("zoom:"):
+                    z = min(2.0, max(0.6, float(m[5:])))
+                    for c in (header, sidebar, navstrip, dash, miniview): c.ZoomFactor = z
                 elif m == "mini:hide": mini.Hide()
                 elif m.startswith("mini:"): show_mini(m[5:])
 
@@ -184,6 +197,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     miniview.Source = Uri(url + "/?view=mini")
                     dash.Source = Uri(url + "/?view=full&embedded=1")
                     show("browser")
+                    for c in (header, sidebar, navstrip, dash, miniview):
+                        try: c.ZoomFactor = zoom
+                        except Exception: pass
                 if done.get("slow") and not st["loaded"] and not st["shown_err"]:
                     st["shown_err"] = True
                     dash.Source = Uri(_data_url(loading_html % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log."))

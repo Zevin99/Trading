@@ -268,7 +268,12 @@ class Bots:
                         except Exception as ex: b.error = str(ex)
                     self.error = None
                 except Exception as ex:
-                    self.error = "feed: %s" % ex
+                    msg = str(ex)
+                    if "CERTIFICATE" in msg.upper(): msg = "can't verify the quote server's certificate (antivirus HTTPS scanning, VPN or firewall?)"
+                    elif "urlopen" in msg or "getaddrinfo" in msg or "timed out" in msg: msg = "no connection to the price feed; retrying"
+                    self.error = "price feed: " + msg
+                    for b_ in list(self.bots.values()):
+                        if b_.running: b_.error = self.error
             time.sleep(20)
 
     def quote(self):
