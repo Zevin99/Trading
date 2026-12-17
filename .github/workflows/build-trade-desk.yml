@@ -4,6 +4,8 @@ on:
     branches: [claude/awesome-dirac-0m54a2]
     paths: ['trade-desk/**', '.github/workflows/build-trade-desk.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -88,3 +90,12 @@ jobs:
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
       - uses: actions/upload-artifact@v4
         with: {name: TradeDesk-Setup, path: trade-desk/installer_out/TradeDesk-Setup.exe, compression-level: 0}
+      - name: Publish the installer for the app's Update button (public release, no key needed)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MSG=$(git log -1 --pretty=%s)
+          gh release create "prop-pimpin-build-${{ github.run_number }}" installer_out/TradeDesk-Setup.exe \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Prop Pimpin' build ${{ github.run_number }}" --notes "$MSG"

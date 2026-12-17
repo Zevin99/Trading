@@ -1,33 +1,56 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Prop Pimpin'</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{--bg:#0d1116;--card:#151b23;--card2:#10151c;--ink:#e7ecf2;--mute:#8b97a6;--line:#232c38;--acc:#4da3ff;--good:#3fb27f;--bad:#e5645b;--warn:#e0a93b}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.5 system-ui,Segoe UI,sans-serif}
-header{position:sticky;top:0;z-index:5;background:#0d1116ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header h1{font-size:17px;margin:0 10px 0 0}.sep{flex:1}
-main{padding:14px 16px 60px;max-width:1500px;margin:0 auto}
-button{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:7px 13px;font-weight:600;cursor:pointer;font-size:13px}button.sec{background:var(--card2);color:var(--ink);border:1px solid var(--line)}button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line)}button.red{background:var(--bad);color:#fff}button:disabled{opacity:.45;cursor:default}
-.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:var(--card2);color:var(--mute);border:1px solid var(--line)}.pill.on{background:#123524;color:var(--good)}.pill.off{background:#3a1a18;color:var(--bad)}
+:root{--bg:#0b0e13;--card:#11161d;--card2:#0d1117;--raise:#161c25;--ink:#e6e9ee;--mute:#8a94a3;--line:#1f2732;--acc:#3b82f6;--good:#22c55e;--bad:#ef4444;--warn:#f59e0b}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#232b36;border-radius:8px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
+header{position:sticky;top:0;z-index:5;height:50px;background:var(--card2);border-bottom:1px solid var(--line);padding:0 14px;display:flex;gap:8px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;margin-right:8px}.mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff;letter-spacing:.5px}
+.brand b{font-size:14px;letter-spacing:.2px}.ver{font-size:11px;color:var(--mute);margin-left:6px}
+.sep{flex:1}.small{font-size:11.5px}
+main{padding:16px 18px 60px;max-width:1600px;margin:0 auto}
+button{height:30px;background:var(--acc);color:#fff;border:1px solid transparent;border-radius:6px;padding:0 12px;font-weight:600;cursor:pointer;font-size:12.5px;font-family:inherit;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.45;cursor:default;filter:none}
+button.sec,button.top,button.hb{background:var(--raise);color:var(--ink);border-color:var(--line)}button.sec:hover,button.top:hover,button.hb:hover{border-color:#334155;filter:none;background:#1a212c}
+button.ghost{background:transparent;color:var(--mute);border-color:var(--line)}button.ghost:hover{color:var(--ink);filter:none}
+button.stopall{background:#7f1d1d;color:#fecaca;border-color:#991b1b}button.stopall:hover{background:#991b1b}
+button.go{background:#15803d;border-color:#16a34a}button.red{background:#b91c1c;border-color:#dc2626}
+button.icon{width:30px;padding:0;justify-content:center}
+.pill{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--raise);color:var(--mute);border:1px solid var(--line)}.pill.on{background:#052e16;color:#4ade80;border-color:#14532d}.pill.off{background:#2a0a0a;color:#f87171;border-color:#7f1d1d}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
-h2{font-size:14px;margin:0}h3{font-size:12px;margin:14px 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{font-size:13.5px;margin:0;font-weight:650;letter-spacing:.1px}h3,.sec-t{font-size:10.5px;margin:16px 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.09em;font-weight:700}
 .mute{color:var(--mute)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.tile{background:var(--card2);border-radius:8px;padding:8px 10px}.tile span{display:block;font-size:11px;color:var(--mute)}.tile b{font-size:15px}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);font-size:12.5px}th{color:var(--mute);font-weight:500}
-details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:var(--card2);color:var(--ink);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11.5px;white-space:pre-wrap;margin:0}
-.chk{display:flex;gap:8px;align-items:center;padding:3px 0}.dot{width:9px;height:9px;border-radius:50%}
-.tip{position:absolute;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}.tile{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}.tile span{display:block;font-size:10.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}.tile b{font-size:15px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}th{color:var(--mute);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+details summary{cursor:pointer;color:var(--mute);margin-top:10px;font-size:12px}pre{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11px;white-space:pre-wrap;margin:0;font-family:Consolas,ui-monospace,monospace}
+.chk{display:flex;gap:8px;align-items:center;padding:3px 0}.dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#3a4452}
+.tip{position:absolute;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:11.5px;pointer-events:none;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-button.top{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px}button.top:hover{border-color:var(--acc)}
-button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall:hover{background:#ff9b95}
-.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.set:last-child{border:0}
-.set input[type=number],.set select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:110px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.set:last-child{border:0}
+input,select,textarea{font-family:inherit}.set input[type=number],.set select,.inp{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;height:30px;padding:0 9px;width:110px}
 .guide h3{color:var(--acc)}.guide p,.guide li{color:var(--ink)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0;height:26px;background:var(--card2);color:var(--mute);font-size:11px;letter-spacing:.06em}.seg button.on{background:#15803d;color:#fff}.seg button.lock{background:var(--card2);color:#6b7280}
+.tile b span{display:inline;font-size:inherit;letter-spacing:0;text-transform:none;color:inherit}.tile b span.good{color:var(--good)}.tile b span.bad{color:var(--bad)}
+/* sidebar */
+#side{padding:12px 12px 40px}.sidesec{border-bottom:1px solid var(--line);padding:10px 2px 14px}.sidesec .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.sidesec .hd span{font-size:10.5px;font-weight:700;letter-spacing:.09em;color:var(--mute)}
+.brow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer}.brow:hover{background:var(--raise)}.brow .nm{flex:1;font-weight:600;font-size:12.5px}.brow .pl{font-variant-numeric:tabular-nums;font-size:12px}
+.acct{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;cursor:pointer}.acct:hover{border-color:#334155}.acct .bal{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.menu{background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:4px;margin:6px 0}.menu div{padding:6px 8px;border-radius:5px;cursor:pointer}.menu div:hover{background:#1f2733}
+/* mini bot window */
+#mini{padding:12px}#mini .ttl{font-size:15px;font-weight:700;text-align:center;margin:2px 0 10px}
+/* nav strip */
+#navbar{height:40px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--card2);border-bottom:1px solid var(--line)}#navbar .url{flex:1;font:11.5px Consolas,monospace;color:var(--mute);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:var(--card);border:1px solid var(--line);border-radius:6px;height:26px;line-height:24px;padding:0 9px}
 </style></head><body>
-<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1><span class="sep"></span><button class="top" onclick="openM('conn')"><span id="connDot" class="dot" style="display:inline-block;background:#3a4452;margin-right:6px"></span>Connections</button><button class="top" onclick="openM('backups')">Backups</button><button class="top" onclick="openM('guide')">Guide</button><button class="top" onclick="openM('themes')">Themes</button><button class="top" onclick="openM('settings')" title="Settings" style="font-size:15px;padding:5px 11px">&#9881;</button><button class="top" id="verBtn" onclick="openVer()">Check for update</button><button class="stopall" onclick="if(confirm('STOP ALL: pause all paper trading and turn the Live kill switch on?'))post('/api/stop_all')">STOP All</button>
-<div style="flex-basis:100%;height:0"></div><button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
-<span id="run" class="pill">paused</span><span class="sep"></span><span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button><button class="ghost" id="bToggle" onclick="toggleBrowser()" style="display:none">Hide / show browser</button>
+<header id="hdr"><div class="brand"><div class="mark">PP</div><b>Prop Pimpin'</b><span class="ver" id="verTxt"></span></div>
+<div class="seg" id="viewTabs" style="display:none;margin-left:6px"><button id="tabB" class="on" onclick="setView('browser')">Browser</button><button id="tabD" onclick="setView('dashboard')">Dashboard</button></div>
+<span class="sep"></span><span id="verNote" class="mute small"></span>
+<button class="hb" onclick="topM('conn')"><span id="connDot" class="dot"></span>Connections</button><button class="hb" onclick="topM('backups')">Backups</button><button class="hb" onclick="topM('guide')">Guide</button><button class="hb" onclick="topM('themes')">Themes</button><button class="hb" id="verBtn" onclick="openVer()">Check for update</button><button class="stopall" onclick="if(confirm('STOP ALL: stop every bot, pause all paper trading and turn the Live kill switch on?'))post('/api/stop_all')">STOP All</button><button class="hb icon" onclick="topM('settings')" title="Settings"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
+<div id="navbar" style="display:none"><button class="ghost icon" onclick="nav('back')">&#8592;</button><button class="ghost icon" onclick="nav('forward')">&#8594;</button><button class="ghost icon" onclick="nav('reload')">&#8635;</button><span id="sites" class="row" style="gap:6px"></span><div class="url" id="urlTxt">&nbsp;</div><button class="ghost" onclick="setView('dashboard')">Dashboard</button></div>
+<div id="side" style="display:none"></div>
+<div id="mini" style="display:none"></div>
 <div id="modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeM()"><div class="card" style="width:min(720px,94vw);max-height:86vh;overflow:auto" id="modalBox"></div></div>
 <div id="guideSrc" class="guide" style="display:none"><h3>What it is</h3>
 <p>Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFundedFutures Builder 25K accounts, learns from every trade, improves its strategies, and only unlocks a Live section once a book has proven itself on paper. <b>It never sends real orders.</b></p>
@@ -36,6 +59,10 @@ button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall
 <h3>The four books</h3>
 <table><tr><th>Book</th><th>Strategy</th></tr><tr><td>FVG 5m</td><td>Fair value gap retest on 5-minute bars</td></tr><tr><td>FVG 1m</td><td>Fair value gap retest on 1-minute bars</td></tr><tr><td>Supertrend 5m</td><td>Supertrend flip, stop rides the band</td></tr><tr><td>Order Block 5m</td><td>Last opposite candle before a displacement move, retest entry</td></tr></table>
 <p>Each book has its own simulated account: <b>Balance</b>, <b>Trailing floor</b> ($1,000 end-of-day trailing drawdown, locks at +$100), <b>To $1,500 target</b>, trades, open trade, and an equity curve. Fees and slippage are included (change them in Settings).</p>
+<h3>Bots (sidebar and the floating bot window)</h3>
+<p>Each bot paper-trades its own simulated Builder 25K account on delayed 1-minute NQ quotes, with fees and slippage.</p>
+<ul style='padding-left:18px'><li><b>Scalper</b>: enters when a closed 1-minute bar breaks the last few bars' high or low; tight stop and target; daily trade limit.</li><li><b>Trigger</b>: you set a price ("long if NQ closes above 26,700"); it fires once with your stop and target, then disarms.</li><li><b>Coin flip</b>: random long or short on a timer. This is gambling: after costs it loses money on average.</li><li><b>Copy trade</b>: copies another bot's or strategy book's trades into its own account, times a size multiplier.</li><li><b>Manual</b> and <b>+ Add account</b>: your own paper accounts with Buy, Sell and Flatten.</li></ul>
+<p><b>+ Add bot</b> adds another bot of any kind. Click a bot in the sidebar to open the small bot window (Switch, START/STOP, PAPER | LIVE). <b>LIVE is locked</b>: a bot has to pass the Live gate on paper, and a broker connection has to be built and tested on a demo account first. Nothing sends real orders.</p>
 <h3>Learning from every trade</h3>
 <p>Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. <b>What it learned</b> (inside each book) shows the stats. A condition is blocked only after 20+ trades there <b>and</b> losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.</p>
 <h3>Improving the strategies</h3>
@@ -49,8 +76,11 @@ button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall
 <h3>Where things are kept</h3>
 <p>In the app folder (<code>%LOCALAPPDATA%\Programs\TradeDesk</code>): <code>desk_state</code> (records, rules, settings), <code>backups</code>, <code>browser_profile</code> (logins), <code>trade-desk-error.log</code> (errors), <code>update_token.txt</code> (GitHub key).</p></div>
 <main>
+<div class="toolbar"><h2 style="margin-right:8px">Strategy books</h2><button id="bStart" class="go" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button><span id="run" class="pill">paused</span><span class="sep"></span><span id="sitesFull" class="row" style="gap:6px"></span></div>
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
+<div class="toolbar" style="margin-top:22px"><h2>Bots</h2><span class="mute small">Paper only. Each bot trades its own simulated MFFU Builder 25K account on delayed 1-minute NQ quotes. Live is locked until a bot passes the Live gate and a broker is connected.</span><span class="sep"></span><span id="botAdd"></span></div>
+<div class="grid" id="botsGrid" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))"></div>
 <div class="card" style="margin-top:14px" id="liveCard"></div>
 <div class="card" style="margin-top:14px" id="bugCard"></div>
 <div class="card" style="margin-top:14px"><h2>Log</h2><pre id="log" style="margin-top:8px"></pre></div>
@@ -103,7 +133,7 @@ function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report
 <p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update in Prop Pimpin'. Reports include the app's error log and recent activity, never your token or logins.</p>
 <input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
 <textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
-<div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the one-time GitHub key (Check for Updates).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
+<div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?`<span class="mute">Needs a one-time GitHub key: <a href="#" onclick="openM('key');return false" style="color:var(--acc)">set it up</a>.</span>`:''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
 let MODAL=null;
 function openM(k){MODAL=k;$('modal').style.display='flex';CACHE.modalBox=null;tick()}
 function closeM(){MODAL=null;$('modal').style.display='none'}
@@ -112,7 +142,6 @@ let UPD_STATE='check';
 function setVer(t,cls,dis){const b=$('verBtn');b.textContent=t;b.className=cls||'top';b.disabled=!!dis}
 async function openVer(){let s=await (await fetch('/api/state')).json();
 if(UPD_STATE==='update'){setVer('Updating...','top',true);await post('/api/update/install');UPD_STATE='updating';return}
-if(!s.update.has_token){openM('key');return}
 setVer('Checking...','top',true);
 await fetch('/api/update/check',{method:'POST',body:'{}'});
 for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,700));s=await (await fetch('/api/state')).json();if(!s.update.checking)break}
@@ -120,9 +149,9 @@ const u=s.update,l=u.latest;
 if(u.error){setVer('Check for update');alert('Could not check for updates:\n'+u.error);return}
 if(l&&l.run>u.current.run){UPD_STATE='update';setVer('Update','',false)}
 else{UPD_STATE='check';setVer('Up to date','top',false);setTimeout(()=>{if(UPD_STATE==='check')setVer('Check for update')},8000)}}
-function keyBox(s){return mhead('Set up updates (one time)')+`<p>Your builds live in your private GitHub repo, so the app needs a key to download them. You do this <b>once</b>; the key is saved on this computer and kept through every update.</p>
+function keyBox(s){return mhead('GitHub key for bug reports (optional)')+`<p>Updates work without a key. A key is only needed to send bug reports from the app. You do this <b>once</b>; it is saved on this computer.</p>
 <ol style="padding-left:18px"><li>Click <b>Open GitHub</b> and log in.</li><li><b>Repository access</b> &rarr; <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check <b>Actions</b> = Read-only and <b>Issues</b> = Read and write.</li><li><b>Generate token</b>, copy it, paste it below, press <b>Save</b>.</li></ol>
-<div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>{closeM();openVer()})">Save</button></div>`}
+<div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>closeM())">Save</button></div>`}
 function setBox(s){const st=s.settings,u=s.update;const chk=(k,lab,sub)=>`<div class="set"><div>${lab}${sub?`<div class="mute" style="font-size:12px">${sub}</div>`:''}</div><input type="checkbox" ${st[k]?'checked':''} onchange="post('/api/settings',{${k}:this.checked})"></div>`;
 return mhead('&#9881; Settings')+`<h3>Paper trading</h3>${chk('auto_start','Start paper trading when the app opens')}
 <div class="set"><div>Fees per round turn ($)<div class="mute" style="font-size:12px">Commission + exchange fees on 1 MNQ</div></div><input type="number" step="0.1" min="0" value="${st.fee_usd}" onchange="post('/api/settings',{fee_usd:this.value}).then(()=>{CACHE.modalBox=null;this.blur();tick()})"></div>
@@ -131,7 +160,7 @@ return mhead('&#9881; Settings')+`<h3>Paper trading</h3>${chk('auto_start','Star
 ${s.books.map(b=>`<div class="set"><div>Apply learned rules: ${b.name}</div><input type="checkbox" ${b.learn.auto?'checked':''} onchange="post('/api/book/autolearn',{name:'${b.name}',on:this.checked})"></div>`).join('')}
 <h3>Browser</h3><div class="set"><div>Site the browser opens first<div class="mute" style="font-size:12px">Takes effect next time the app opens</div></div><select onchange="post('/api/settings',{home_site:this.value})">${s.sites.map(n=>`<option ${n===st.home_site?'selected':''}>${n}</option>`).join('')}</select></div>
 <h3>Bug reports</h3>${chk('auto_report','Send crash reports automatically','Goes to your GitHub repo for the bug-fixer agent')}
-<h3>Updates</h3><div class="set"><div>GitHub key<div class="mute" style="font-size:12px">${u.has_token?'Saved on this computer':'Not set (needed for updates and bug reports)'}</div></div><div class="row">${u.has_token?`<button class="ghost" onclick="if(confirm('Remove the saved GitHub key?'))post('/api/update/token',{token:''})">Remove</button>`:''}<button class="sec" onclick="openM('key')">${u.has_token?'Replace':'Set up'}</button></div></div>
+<h3>Updates and bug reports</h3><div class="set"><div>GitHub key (only for sending bug reports)<div class="mute" style="font-size:12px">${u.has_token?'Saved on this computer':'Not set. Updates work without it.'}</div></div><div class="row">${u.has_token?`<button class="ghost" onclick="if(confirm('Remove the saved GitHub key?'))post('/api/update/token',{token:''})">Remove</button>`:''}<button class="sec" onclick="openM('key')">${u.has_token?'Replace':'Set up'}</button></div></div>
 <div class="set"><div>Version</div><div>build #${u.current.run} (${u.current.sha})</div></div>`}
 function connBox(s){const c=s.conn,row=(n,st,d)=>`<div class="set"><div><span class="dot" style="display:inline-block;margin-right:8px;background:${st==='ok'?'var(--good)':st==='error'||st==='missing'?'var(--bad)':'#3a4452'}"></span>${n}</div><div class="mute">${d}</div></div>`;
 return mhead('Connections')+row('Engine','ok','running on this computer')+row('Price feed (Yahoo, delayed)',c.feed,c.feed_detail)+row('GitHub (updates and bug reports)',c.github,c.github_detail)+row('Broker','idle','not connected: paper only (Live is locked)')}
@@ -141,16 +170,80 @@ const THEMES={Dark:{bg:'#0d1116',card:'#151b23',card2:'#10151c',ink:'#e7ecf2',mu
 function applyTheme(n){const t=THEMES[n]||THEMES.Dark;for(const k in t)document.documentElement.style.setProperty('--'+k,t[k]);document.querySelector('header').style.background=t.bg+'ee';localStorage.theme=n}
 function themeBox(){return mhead('Themes')+'<div class="row">'+Object.entries(THEMES).map(([n,t])=>`<button class="top" style="padding:10px 14px;${(localStorage.theme||'Dark')===n?'border-color:var(--acc)':''}" onclick="applyTheme('${n}');CACHE.modalBox=null;tick()"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${t.bg};border:2px solid ${t.acc};vertical-align:-2px;margin-right:6px"></span>${n}</button>`).join('')+'</div>'}
 function guideBox(){return mhead("Prop Pimpin' guide")+$('guideSrc').innerHTML}
+
+// ---------------- views: full (default) | header | sidebar | mini | nav   (the built-in-browser window uses all of them)
+const VIEW=new URLSearchParams(location.search).get('view')||'full', EMB=new URLSearchParams(location.search).get('embedded');
+function hostMsg(m){if(HOST())chrome.webview.postMessage(m)}
+function topM(k){if(VIEW==='header')hostMsg('modal:'+k);else openM(k)}
+function setView(v){hostMsg('view:'+v);if($('tabB')){$('tabB').className=v==='browser'?'on':'';$('tabD').className=v==='dashboard'?'on':''}}
+if(HOST())chrome.webview.addEventListener('message',e=>{const m=String(e.data);
+  if(m.startsWith('modal:'))openM(m.slice(6));
+  else if(m.startsWith('bot:')){localStorage.miniBot=m.slice(4);CACHE.mini=null;tick()}
+  else if(m.startsWith('url:')){if($('urlTxt'))$('urlTxt').textContent=m.slice(4)}
+  else if(m.startsWith('focus:')){const el=$('bot_'+m.slice(6));if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(m.startsWith('view:')){if($('tabB')){$('tabB').className=m==='view:browser'?'on':'';$('tabD').className=m==='view:dashboard'?'on':''}}});
+(function layout(){const show=(id,on)=>{const el=$(id)||document.querySelector(id);if(el)el.style.display=on?'':'none'};
+  const main=document.querySelector('main');
+  if(VIEW==='header'){main.style.display='none';$('viewTabs').style.display='';document.body.style.overflow='hidden'}
+  else if(VIEW==='sidebar'){$('hdr').style.display='none';main.style.display='none';show('side',1)}
+  else if(VIEW==='mini'){$('hdr').style.display='none';main.style.display='none';show('mini',1);document.body.style.overflow='hidden'}
+  else if(VIEW==='nav'){$('hdr').style.display='none';main.style.display='none';$('navbar').style.display='flex';document.body.style.overflow='hidden'}
+  else if(EMB){$('hdr').style.display='none'}})();
+const kindIcon={scalper:'&#9889;',trigger:'&#127919;',coinflip:'&#129689;',copy:'&#128203;',manual:'&#9995;'};
+const pl=x=>`<span class="${x>=0?'good':'bad'}">${x>=0?'+':''}${money(x)}</span>`;
+function botById(s,id){return s.bots.bots.find(b=>b.id===id)}
+function addMenu(where){const box=$(where);if(!box)return;if(box.dataset.open){box.innerHTML='';delete box.dataset.open;return}
+  box.dataset.open=1;fetch('/api/state').then(r=>r.json()).then(s=>{box.innerHTML='<div class="menu">'+Object.entries(s.bots.kinds).filter(([k])=>k!=='manual').map(([k,n])=>`<div onclick="post('/api/bots/add',{kind:'${k}'});$('${where}').innerHTML='';delete $('${where}').dataset.open">${kindIcon[k]} ${n}</div>`).join('')+'</div>'})}
+function openBot(id){if(VIEW==='sidebar')hostMsg('mini:'+id);else{const el=$('bot_'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}}
+function sideView(s){const B=s.bots.bots,acc=[...B.map(b=>({id:b.id,lab:b.label,a:b.acct,k:'bot'})),...s.books.map(b=>({id:b.name,lab:b.name,a:b.acct,k:'book'}))];
+const wl=a=>{const t=(a.trades||[]).filter(x=>!x.skipped);return `${t.filter(x=>x.usd>0).length}W/${t.filter(x=>x.usd<0).length}L/${t.filter(x=>x.usd===0).length}BE`};
+return `<div class="sidesec"><div class="hd"><span>BOTS</span><button class="go" style="height:26px" onclick="addMenu('sideAdd')">+ Add bot</button></div><div id="sideAdd"></div>
+${B.filter(b=>b.kind!=='copy'&&b.kind!=='manual').map(b=>`<div class="brow" onclick="openBot('${b.id}')"><span class="dot" style="background:${b.running?'var(--good)':'#3a4452'}"></span><span class="nm">${kindIcon[b.kind]} ${b.label}</span><span class="pl">${pl(b.acct.total)}</span></div>`).join('')}</div>
+<div class="sidesec"><div class="hd"><span>COPY TRADING</span></div>${B.filter(b=>b.kind==='copy').map(b=>`<div class="brow" onclick="openBot('${b.id}')"><span class="dot" style="background:${b.running?'var(--good)':'#3a4452'}"></span><span class="nm">${b.label}</span><span class="mute small">${b.params.source} &times;${b.params.mult}</span></div>`).join('')}
+<div class="row" style="margin-top:6px"><button class="red" style="height:26px" onclick="if(confirm('Reset the copy-trading account?'))${B.filter(b=>b.kind==='copy').map(b=>`post('/api/bots/reset',{id:'${b.id}'})`).join(';')||'0'}">Reset</button><button class="go" style="height:26px" onclick="openBot('${(B.find(b=>b.kind==='copy')||{}).id}')">+ Edit</button></div></div>
+<div class="sidesec" style="border:0"><div class="hd"><span>ACCOUNTS</span><button class="go" style="height:26px" onclick="post('/api/bots/add',{kind:'manual',label:'Account '+(${B.filter(b=>b.kind==='manual').length}+1)})">+ Add account</button></div>
+${acc.map(x=>`<div class="acct" onclick="${x.k==='bot'?`openBot('${x.id}')`:`hostMsg('view:dashboard')`}"><div class="row" style="justify-content:space-between"><span class="small" style="font-weight:600">${x.lab}</span><span class="pill ${String(x.a.status).startsWith('BLOWN')?'off':String(x.a.status).startsWith('PASSED')?'on':''}" style="height:18px">${String(x.a.status).split(' ')[0]}</span></div>
+<div class="bal">${pl(x.a.total??x.a.balance)}</div><div class="mute small">Paper &middot; Builder 25K eval &middot; ${wl(x.a)}</div></div>`).join('')}</div>`}
+function miniView(s){const B=s.bots.bots.filter(b=>b.kind!=='copy');let id=localStorage.miniBot;let b=botById(s,id)||B[0];if(!b)return'';
+const i=B.indexOf(b),nxt=B[(i+1)%B.length];
+return `<div class="ttl">${kindIcon[b.kind]} ${b.label}</div>
+<div class="row" style="gap:6px;justify-content:center"><button class="sec" onclick="localStorage.miniBot='${nxt.id}';CACHE.mini=null;tick()">&#8644; Switch</button>${b.kind==='manual'?`<button class="go" onclick="post('/api/bots/manual',{id:'${b.id}',action:'buy'})">Buy</button><button class="red" onclick="post('/api/bots/manual',{id:'${b.id}',action:'sell'})">Sell</button><button class="sec" onclick="post('/api/bots/manual',{id:'${b.id}',action:'flatten'})">Flat</button>`:b.running?`<button class="red" style="min-width:96px" onclick="post('/api/bots/stop',{id:'${b.id}'})">&#9632; STOP</button>`:`<button class="go" style="min-width:96px" onclick="post('/api/bots/start',{id:'${b.id}'})">&#9654; START</button>`}</div>
+<div class="row" style="margin-top:10px;justify-content:center"><div class="seg"><button class="on">PAPER</button><button class="lock" title="Locked: this bot must pass the Live gate on paper, and a broker connection is needed" onclick="alert('Live is locked. This bot must first pass the Live gate on paper, and a broker connection (Tradovate / Vest) has to be built and tested on a demo account. No real orders are sent.')">&#128274; LIVE</button></div></div>
+<div class="mute small" style="text-align:center;margin-top:8px">${b.pos?`${b.pos.side>0?'LONG':'SHORT'} @ ${f(b.pos.entry)} &middot; ${pl(b.pos.unreal_usd)}`:b.status} &middot; ${pl(b.acct.total)}</div>`}
+function botCard(b,s){const a=b.acct,p=b.params,inp=(k,lab,w)=>`<label class="mute small" style="display:flex;flex-direction:column;gap:3px">${lab}<input class="inp" style="width:${w||88}px" value="${p[k]}" onchange="post('/api/bots/params',{id:'${b.id}',params:{${k}:this.value}})"></label>`,
+sel=(k,lab,opts)=>`<label class="mute small" style="display:flex;flex-direction:column;gap:3px">${lab}<select class="inp" onchange="post('/api/bots/params',{id:'${b.id}',params:{${k}:this.value}})">${opts.map(o=>`<option ${o===p[k]?'selected':''}>${o}</option>`).join('')}</select></label>`,
+chk=(k,lab)=>`<label class="mute small" style="display:flex;align-items:center;gap:6px;margin-top:16px"><input type="checkbox" ${p[k]?'checked':''} onchange="post('/api/bots/params',{id:'${b.id}',params:{${k}:this.checked}})">${lab}</label>`;
+let set='';if(b.kind==='scalper')set=inp('lookback','Breakout bars')+inp('stop','Stop pts')+inp('target','Target pts')+inp('max_trades','Max/day')+inp('qty','Contracts')+chk('rth_only','9:30-15:55 only');
+if(b.kind==='trigger')set=inp('price','Price',100)+sel('when','When close is',['above','below'])+sel('side','Then go',['long','short'])+inp('stop','Stop pts')+inp('target','Target pts')+inp('qty','Contracts');
+if(b.kind==='coinflip')set=inp('every_min','Every min')+inp('stop','Stop pts')+inp('target','Target pts')+inp('max_trades','Max/day')+inp('qty','Contracts')+chk('rth_only','9:30-15:55 only');
+if(b.kind==='copy')set=sel('source','Copy from',[...s.books.map(x=>x.name),...s.bots.bots.filter(x=>x.kind!=='copy').map(x=>x.label)])+inp('mult','Size &times;');
+if(b.kind==='manual')set=inp('qty','Contracts')+inp('stop','Stop pts (0 = none)',120)+inp('target','Target pts (0 = none)',130);
+return `<div class="row"><h2>${kindIcon[b.kind]} ${b.label}</h2><span class="pill ${b.running?'on':''}">${b.kind==='manual'?'manual':b.running?'running':'stopped'}</span><div class="seg"><button class="on">PAPER</button><button class="lock" onclick="alert('Live is locked until this bot passes the Live gate on paper and a broker connection is built and tested on a demo account.')">&#128274; LIVE</button></div><span class="sep"></span>
+${b.kind==='manual'?`<button class="go" onclick="post('/api/bots/manual',{id:'${b.id}',action:'buy'})">Buy</button><button class="red" onclick="post('/api/bots/manual',{id:'${b.id}',action:'sell'})">Sell</button><button class="sec" onclick="post('/api/bots/manual',{id:'${b.id}',action:'flatten'})">Flatten</button>`:b.running?`<button class="red" onclick="post('/api/bots/stop',{id:'${b.id}'})">Stop</button>`:`<button class="go" onclick="post('/api/bots/start',{id:'${b.id}'})">Start</button>`}
+<button class="ghost" onclick="if(confirm('Reset this bot\'s paper account?'))post('/api/bots/reset',{id:'${b.id}'})">Reset</button>${/_\d+$/.test(b.id)?`<button class="ghost" onclick="if(confirm('Remove ${b.label}?'))post('/api/bots/remove',{id:'${b.id}'})">Remove</button>`:''}</div>
+<div class="mute small" style="margin-top:4px">${b.note}</div><div class="row" style="margin-top:8px;align-items:flex-end">${set}</div>
+<div class="tiles"><div class="tile"><span>Balance</span><b>${pl(a.total)}</b></div><div class="tile"><span>Trailing floor</span><b>${money(a.floor)}</b></div><div class="tile"><span>To target</span><b>${money(a.to_target)}</b></div><div class="tile"><span>Trades</span><b>${a.n_counted}</b></div><div class="tile"><span>Position</span><b style="font-size:12.5px">${b.pos?(b.pos.side>0?'LONG':'SHORT')+' @ '+f(b.pos.entry):'flat'}</b></div></div>
+<div class="mute small">${b.status}${b.error?' &middot; <span class="warn">'+b.error+'</span>':''}${s.bots.price?' &middot; NQ '+f(s.bots.price):''}</div>
+${(a.equity||[]).length>1?line(a.equity,{key:'bot'+b.id,labels:a.labels}):''}<details><summary>Trades (${b.n_trades})</summary>${b.trades.length?tbl(b.trades.slice().reverse().slice(0,40)):'<div class="mute small">none yet</div>'}</details>`}
+function renderBots(s){const g=$('botsGrid');if(!g)return;setHTML($('botAdd'),`<button class="sec" onclick="addMenu('botAddMenu')">+ Add bot</button><span id="botAddMenu" style="position:absolute;z-index:4"></span>`);
+const ids=new Set(s.bots.bots.map(b=>'bot_'+b.id));[...g.children].forEach(c=>{if(!ids.has(c.id))c.remove()});
+s.bots.bots.forEach(b=>{let el=$('bot_'+b.id);if(!el){el=document.createElement('div');el.className='card';el.id='bot_'+b.id;g.appendChild(el)}
+ if(el.contains(document.activeElement)&&['INPUT','SELECT'].includes(document.activeElement.tagName))return;const op=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,botCard(b,s));[...el.querySelectorAll('details')].forEach((d,i)=>{if(op[i])d.open=true})})}
+
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
+$('verTxt').textContent='build #'+s.update.current.run;
+if(VIEW==='sidebar'){setHTML($('side'),sideView(s));return}
+if(VIEW==='mini'){if(!document.activeElement||document.activeElement.tagName!=='INPUT')setHTML($('mini'),miniView(s));return}
+if(VIEW==='nav'){setHTML($('sites'),s.sites.map(n=>`<button class="sec" style="height:26px" onclick="site('${n}')">${n}</button>`).join(''));return}
 {const u=s.update;if(u.installing&&UPD_STATE!=='updating'){UPD_STATE='updating';setVer('Updating...','top',true)}else if(UPD_STATE==='check'&&u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled){UPD_STATE='update';setVer('Update','',false)}}
 if(MODAL&&!(document.activeElement&&['tok2'].includes(document.activeElement.id))&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#modalBox')&&document.activeElement.tagName==='INPUT'&&document.activeElement.type==='number'))setHTML($('modalBox'),{key:keyBox,settings:setBox,conn:connBox,backups:backBox,themes:themeBox,guide:guideBox}[MODAL](s));
-{const c=s.conn;$('connDot').style.background=(c.feed==='error'||c.github==='error')?'var(--bad)':(c.feed==='ok'?'var(--good)':'var(--warn)')}
+{const c=s.conn;$('verNote').textContent=UPD_STATE==='check'&&s.update.latest&&s.update.latest.run<=s.update.current.run?"you're on the latest version":'';$('connDot').style.background=(c.feed==='error'||c.github==='error')?'var(--bad)':(c.feed==='ok'?'var(--good)':'var(--warn)')}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
-setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">${n}</button>`).join(' '));
+if(!HOST())setHTML($('sitesFull'),'<span class="mute small">Browser:</span>'+s.sites.map(n=>`<button class="sec" onclick="site('${n}')">${n}</button>`).join(''));renderBots(s);
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
 setHTML($('liveCard'),liveCard(s));if(!document.activeElement||!['tok','bugT','bugN'].includes(document.activeElement.id)){setHTML($('bugCard'),bugCard(s));}$('log').textContent=s.log.join('\n')}
-if(HOST())$('bToggle').style.display='';if(localStorage.theme)applyTheme(localStorage.theme);setInterval(tick,2000);tick();
+if(localStorage.theme)applyTheme(localStorage.theme);setInterval(tick,2000);tick();
 
 
 </script></body></html>

@@ -1,0 +1,436 @@
+"""Trade Desk: paper-trades FVG (1m and 5m), Supertrend and Order Block on live delayed NQ quotes against a simulated
+MFFU Builder 25K account, learns from every paper trade, and keeps a locked Live section. A browser window for
+Vest Markets, MyFundedFutures and Topstep docks to the right of the dashboard.
+
+Run `python app.py`. Nothing in this app sends an order to a broker."""
+import json, os, sys, threading, time, traceback, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+FROZEN = getattr(sys, "frozen", False)
+HERE = os.path.dirname(sys.executable) if FROZEN else os.path.dirname(os.path.abspath(__file__))
+RES = getattr(sys, "_MEIPASS", HERE)
+os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
+sys.path.insert(0, RES)
+import numpy as np
+from engine import desk, search, prop, sim, updater, bots as botmod, data as D
+
+STATE_DIR = os.path.join(HERE, "desk_state")
+os.makedirs(STATE_DIR, exist_ok=True)
+SITES = {"Vest Markets": "https://next.vestmarkets.com", "MyFundedFutures": "https://myfundedfutures.com",
+         "Topstep": "https://topstepx.com"}
+BOOK_SPEC = {"FVG 5m": (0, 5), "FVG 1m": (0, 1), "Supertrend 5m": (4, 5), "Order Block 5m": (3, 5)}
+LOCK = threading.Lock()
+LOG = []
+IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
+LIVE = dict(killed=False, armed_book=None)
+HIST = {}
+SET_PATH = os.path.join(STATE_DIR, "settings.json")
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures")
+SETTINGS = dict(DEFAULT_SETTINGS)
+if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
+UPD = dict(checking=False, latest=None, error=None, installing=False)
+TOKEN_PATH = os.path.join(HERE, "update_token.txt")
+
+
+def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
+
+
+def apply_costs():
+    sim.FEE = float(SETTINGS["fee_usd"]) / prop.RULES["usd_per_pt"]
+    sim.SLIP = float(SETTINGS["slip_ticks"]) * 0.25
+
+
+BACKUP_DIR = os.path.join(HERE, "backups")
+
+
+def backups():
+    if not os.path.isdir(BACKUP_DIR): return []
+    return sorted([f for f in os.listdir(BACKUP_DIR) if f.endswith(".zip")], reverse=True)
+
+
+def make_backup():
+    import zipfile
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    base = time.strftime("backup_%Y-%m-%d_%H%M%S")
+    name, i = base + ".zip", 1
+    while os.path.exists(os.path.join(BACKUP_DIR, name)):    # never overwrite an existing backup
+        i += 1; name = "%s_%d.zip" % (base, i)
+    with zipfile.ZipFile(os.path.join(BACKUP_DIR, name), "w", zipfile.ZIP_DEFLATED) as z:
+        for f in os.listdir(STATE_DIR):
+            p = os.path.join(STATE_DIR, f)
+            if os.path.isfile(p): z.write(p, f)
+    log("backup saved:", name)
+    return name
+
+
+def restore_backup(name):
+    import zipfile
+    name = os.path.basename(str(name or ""))
+    p = os.path.join(BACKUP_DIR, name)
+    if not (name.endswith(".zip") and os.path.isfile(p)): return False
+    try:
+        with zipfile.ZipFile(p) as z:
+            members = [m for m in z.namelist() if "/" not in m and "\\" not in m and not m.startswith(".")]
+            data = {m: z.read(m) for m in members}
+    except zipfile.BadZipFile:
+        return False
+    make_backup()                                            # safety copy of the current state first
+    DESK.stop()
+    for f in os.listdir(STATE_DIR):                          # the backup replaces the state exactly
+        fp = os.path.join(STATE_DIR, f)
+        if os.path.isfile(fp) and not f.startswith("ledger_"): os.remove(fp)
+    for m, b in data.items():
+        open(os.path.join(STATE_DIR, m), "wb").write(b)
+    SETTINGS.clear(); SETTINGS.update(DEFAULT_SETTINGS)
+    if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
+    new, _ = strategies()
+    STRATS.clear(); STRATS.update(new)
+    for n in BOOK_SPEC:
+        BOOKS[n] = desk.Book(n, STRATS[n]["g"], STATE_DIR)
+    DESK.books = BOOKS
+    IMP["result"] = None
+    apply_costs()
+    log("restored", name, "(the current state was backed up first)")
+    return True
+
+
+def connections():
+    errs = [b.s.get("error") for b in BOOKS.values() if b.s.get("error")]
+    with desk._CL:
+        last = max([t for t, _ in desk._CACHE.values()], default=0)
+    feed = ("error" if errs else "ok" if DESK.running and last and time.time() - last < 300 else "idle")
+    gh = "missing" if not os.path.exists(TOKEN_PATH) else ("error" if UPD.get("error") else "ok")
+    return dict(engine="ok", feed=feed, feed_detail=(errs[0] if errs else ("last quote %ds ago" % (time.time() - last) if last else "not polling (paper trading paused)")),
+                github=gh, github_detail={"missing": "no key saved", "error": UPD.get("error") or "", "ok": "key saved"}[gh])
+
+
+def log(*a):
+    line = time.strftime("%H:%M:%S ") + " ".join(str(x) for x in a)
+    with LOCK:
+        LOG.append(line); del LOG[:-300]
+    if "Traceback" in line:                                # errors also go to the file the bug reporter sends
+        try:
+            with open(os.path.join(HERE, "trade-desk-error.log"), "a") as f: f.write(time.strftime("%Y-%m-%d ") + line + "\n")
+        except Exception: pass
+
+
+def clean(o):
+    if isinstance(o, dict): return {k: clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)): return [clean(v) for v in o]
+    if isinstance(o, (np.floating, float)): return None if not np.isfinite(o) else float(o)
+    if isinstance(o, np.integer): return int(o)
+    if isinstance(o, np.ndarray): return clean(o.tolist())
+    return o
+
+
+def strategies():
+    """Current strategy per book: the adopted one if the user adopted an improvement, else the shipped seed."""
+    seed = json.load(open(os.path.join(RES, "seed_strategies.json")))
+    path = os.path.join(STATE_DIR, "adopted.json")
+    adopted = json.load(open(path)) if os.path.exists(path) else {}
+    return {n: adopted.get(n, seed[n]) for n in BOOK_SPEC}, seed
+
+
+STRATS, SEED = strategies()
+BOOKS = {n: desk.Book(n, STRATS[n]["g"], STATE_DIR) for n in BOOK_SPEC}
+DESK = desk.Desk(BOOKS)
+
+
+def _book_sources():
+    src = {n: (lambda b=b: b.trades) for n, b in BOOKS.items()}
+    for bid, b in BOTS.bots.items():
+        if b.kind != "copy": src[BOTS.meta[bid]["label"]] = (lambda b=b: b.trades)
+    return src
+
+
+BOTS = botmod.Bots(STATE_DIR, _book_sources)
+
+
+def history():
+    if "d5" not in HIST:
+        p = next((x for x in (os.path.join(HERE, "data", "NQ_1m.parquet"), os.path.join(RES, "data", "NQ_1m.parquet")) if os.path.exists(x)), None)
+        if not p: raise RuntimeError("historical data missing (data/NQ_1m.parquet)")
+        log("loading 9 years of NQ history (1m and 5m)...")
+        HIST["d5"], HIST["d1"] = D.load_sessions(p, None, log, both=True)
+    return HIST["d5"], HIST["d1"]
+
+
+def improve(name, gens):
+    """Restricted search for this book's strategy family on history; reports the best candidate and whether it passed
+    validation. It is only used if the user adopts it."""
+    try:
+        IMP.update(running=True, book=name, gen=0, gens=gens, result=None)
+        d5, d1 = history()
+        su, tf = BOOK_SPEC[name]
+        led = os.path.join(STATE_DIR, "ledger_%s.jsonl" % name.replace(" ", "_").lower())
+        e = search.Engine(d5, ledger_path=led, seed=int(time.time()) % 1000, data1=d1, setups=[su], log=log)
+        e.grid["tf"] = [tf]
+        e.log = lambda *m: log(*[str(z).replace("gen  1/1", "gen %2d/%d" % (IMP["gen"] + 1, gens)) for z in m])
+        for g in range(gens):
+            e.search(generations=1, pop=80); IMP["gen"] = g + 1
+        r = e.gauntlet(k=8)
+        cur = e.metrics(BOOKS[name].g)[0]
+        rows = sorted([x for x in e.led.rows if x["n_tr"] >= search.MIN_TRAIN_TRADES], key=lambda x: -x["t_tr"])
+        best = rows[0] if rows else None
+        IMP["result"] = clean(dict(book=name, trials=r["trials"], chance_bar=r["chance_bar"], verdict=r["verdict"],
+                                   current=dict(desc=search.describe(BOOKS[name].g), t_tr=cur["t_tr"], t_va=cur["t_va"], m_va=cur["m_va"]),
+                                   best=dict(g=best["g"], desc=search.describe(best["g"]), t_tr=best["t_tr"], t_va=best["t_va"], m_va=best["m_va"]) if best else None,
+                                   survivors=[s["desc"] for s in r["survivors"]]))
+        if best:
+            log("improve %s: %s, best train t %+.2f / validate t %+.2f (current %+.2f / %+.2f)" % (
+                name, r["verdict"], best["t_tr"], best["t_va"], cur["t_tr"], cur["t_va"]))
+        else:
+            log("improve %s: no candidate reached enough trades; keeping the current strategy" % name)
+    except Exception:
+        log(traceback.format_exc())
+    finally:
+        IMP["running"] = False
+
+
+def auto_improve_loop():
+    """After each close: improve every book, and switch only when the new strategy is clearly better on data the
+    search never saw (validation t >= 2 and at least 0.5 above the current one)."""
+    import pandas as pd
+    while True:
+        time.sleep(60)
+        try:
+            now = pd.Timestamp.now(tz=desk.NY)
+            if not SETTINGS["auto_improve"] or now.weekday() >= 5 or now.strftime("%H%M") < "1615": continue
+            day = now.strftime("%Y-%m-%d")
+            if SETTINGS["last_auto"] == day or IMP["running"]: continue
+            SETTINGS["last_auto"] = day; save_settings()
+            log("auto-improve: starting the after-close run")
+            for n in BOOK_SPEC:
+                while IMP["running"]: time.sleep(5)
+                improve(n, 15)
+                r = IMP.get("result")
+                if r and r["best"] and r["best"]["t_va"] >= 2.0 and r["best"]["t_va"] >= (r["current"]["t_va"] or -9) + 0.5:
+                    adopt(n)
+                else:
+                    log("auto-improve: kept the current %s strategy (nothing clearly better on unseen data)" % n)
+        except Exception:
+            log(traceback.format_exc())
+
+
+def adopt(name):
+    res = IMP.get("result")
+    if not res or res["book"] != name or not res["best"]: return False
+    path = os.path.join(STATE_DIR, "adopted.json")
+    adopted = json.load(open(path)) if os.path.exists(path) else {}
+    adopted[name] = dict(g=res["best"]["g"], t_tr=res["best"]["t_tr"], t_va=res["best"]["t_va"])
+    json.dump(adopted, open(path, "w"))
+    old = BOOKS[name]
+    if os.path.exists(old.path):                                     # a new strategy starts a fresh paper record
+        os.replace(old.path, old.path.replace(".json", "_retired_%d.json" % int(time.time())))
+    BOOKS[name] = desk.Book(name, res["best"]["g"], STATE_DIR)
+    DESK.books = BOOKS
+    if DESK.running and BOOKS[name].t0 is None:
+        import pandas as pd
+        BOOKS[name].t0 = pd.Timestamp.now(tz=desk.NY).isoformat(); BOOKS[name].save()
+    STRATS[name] = adopted[name]
+    IMP["result"] = None
+    log("adopted a new %s strategy; its paper record starts fresh" % name)
+    return True
+
+
+def state():
+    books = []
+    for n, b in BOOKS.items():
+        s = dict(b.s); s["seed"] = {k: STRATS[n].get(k) for k in ("t_tr", "t_va")}
+        s["trades"] = b.trades[-200:]
+        s["n_trades"] = len(b.trades)
+        if not DESK.running and s.get("status") and not s["status"].startswith("paused"):
+            s["status"] = "paused · " + s["status"]
+        books.append(s)
+    any_ready = [b["name"] for b in books if b["gate"]["ready"]]
+    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
+    return clean(dict(bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+                      live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
+
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, body, ct="application/json", code=200):
+        b = body if isinstance(body, bytes) else body.encode()
+        self.send_response(code); self.send_header("Content-Type", ct); self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
+            return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
+        if self.path.startswith("/api/state"):
+            STAMP["t"] = time.time()
+            return self.send(json.dumps(state()))
+        if self.path == "/":
+            return self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
+        if self.path == "/icon.png":
+            return self.send(open(os.path.join(RES, "assets", "icon.png"), "rb").read(), "image/png")
+        self.send("{}", code=404)
+
+    def do_POST(self):
+        try:
+            n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")
+            if not isinstance(q, dict): raise ValueError("body must be a JSON object")
+            return self._post(q)
+        except Exception as ex:
+            return self.send(json.dumps(dict(ok=False, error=str(ex))), code=400)
+
+    def _post(self, q):
+        p, ok = self.path, True
+        if p == "/api/desk/start": DESK.start(); log("paper trading started")
+        elif p == "/api/desk/stop": DESK.stop(); log("paper trading paused")
+        elif p == "/api/desk/replay": threading.Thread(target=DESK.replay, daemon=True).start()
+        elif p == "/api/book/reset":
+            if q.get("name") not in BOOKS: ok = False
+            else: BOOKS[q["name"]].reset(); log("reset", q["name"])
+        elif p == "/api/book/autolearn":
+            if q.get("name") not in BOOKS: ok = False
+            else:
+                b = BOOKS[q["name"]]; b.auto_learn = q.get("on") is True or str(q.get("on")).lower() in ("true", "1", "on"); b.save(); b.refresh()
+        elif p == "/api/improve":
+            if IMP["running"]: ok = False
+            elif q.get("name") not in BOOK_SPEC: ok = False
+            else: threading.Thread(target=improve, args=(q["name"], max(1, min(100, int(q.get("gens", 15))))), daemon=True).start()
+        elif p == "/api/adopt": ok = adopt(q["name"])
+        elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
+        elif p == "/api/live/unkill": LIVE["killed"] = False
+        elif p == "/api/settings":
+            for k in ("auto_improve", "auto_report", "auto_start"):
+                if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20)):
+                if k in q:
+                    try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
+                    except Exception: pass
+            if isinstance(q.get("home_site"), str) and q["home_site"] in SITES: SETTINGS["home_site"] = q["home_site"]
+            save_settings(); apply_costs()
+        elif p.startswith("/api/bots/"):
+            act, bid = p.split("/")[-1], q.get("id")
+            b = BOTS.bots.get(bid)
+            if act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label")))
+            elif b is None: ok = False
+            elif act == "remove": ok = BOTS.remove(bid)
+            elif act == "rename": ok = BOTS.rename(bid, q.get("label"))
+            elif act == "start": b.start(); log("bot started:", BOTS.meta[bid]["label"])
+            elif act == "stop": b.stop(BOTS.price or BOTS.quote()); log("bot stopped:", BOTS.meta[bid]["label"])
+            elif act == "reset": b.reset()
+            elif act == "params": b.set_params(q.get("params") or {})
+            elif act == "manual":
+                px = BOTS.quote()
+                if px is None: ok = False
+                else: b.manual(str(q.get("action")), px)
+            elif act == "live": ok = False                 # Live is locked: no broker connection exists
+            else: ok = False
+        elif p == "/api/stop_all":
+            for b in BOTS.bots.values():
+                if b.running: b.stop(BOTS.price)
+            DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
+        elif p == "/api/backup/create": make_backup()
+        elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))
+        elif p == "/api/bug":
+            if BUG["sending"]: ok = False
+            else: threading.Thread(target=send_bug, args=(str(q.get("title") or "Bug report").strip(), str(q.get("note", ""))), daemon=True).start()
+        elif p == "/api/update/token":
+            t = str(q.get("token") or "").strip()
+            if t: open(TOKEN_PATH, "w").write(t)
+            elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
+        elif p == "/api/open_key_page":
+            import webbrowser
+            webbrowser.open("https://github.com/settings/personal-access-tokens/new?name=Prop%20Pimpin%20updates&description=Lets%20the%20Prop%20Pimpin%20app%20download%20its%20updates%20and%20file%20bug%20reports&expires_in=none&actions=read&issues=write")
+        elif p == "/api/update/check": threading.Thread(target=check_update, daemon=True).start()
+        elif p == "/api/update/install": threading.Thread(target=install_update, daemon=True).start()
+        else: return self.send("{}", code=404)
+        self.send(json.dumps(dict(ok=bool(ok))))
+
+
+STAMP = {}
+
+
+def token():
+    return open(TOKEN_PATH).read().strip() if os.path.exists(TOKEN_PATH) else None
+
+
+BUG = dict(sending=False, last=None, error=None)
+ERRLOG = os.path.join(HERE, "trade-desk-error.log")
+
+
+def bug_body(note):
+    v = updater.current(HERE)
+    tail = ""
+    if os.path.exists(ERRLOG):
+        tail = open(ERRLOG, errors="replace").read()[-15000:]
+    return ("**Version:** build #%s (%s)\n**Windows:** %s\n\n**What happened (from the user):**\n%s\n\n**Error log (last part):**\n```\n%s\n```\n\n**App log:**\n```\n%s\n```\n"
+            % (v.get("run"), v.get("sha"), sys.getwindowsversion().major if hasattr(sys, "getwindowsversion") else "n/a",
+               note or "(automatic crash report)", tail or "(empty)", "\n".join(LOG[-60:])))
+
+
+def send_bug(title, note):
+    BUG.update(sending=True, error=None)
+    try:
+        if not token(): raise RuntimeError("add a GitHub token first (Updates panel)")
+        BUG["last"] = updater.report_bug(token(), title, bug_body(note))
+        log("bug report filed:", BUG["last"])
+    except Exception as ex: BUG["error"] = str(ex)
+    BUG["sending"] = False
+
+
+def auto_crash_report():
+    """At start: if the error log grew since the last report, file it automatically (when allowed)."""
+    try:
+        if not (SETTINGS.get("auto_report") and token() and os.path.exists(ERRLOG)): return
+        size = os.path.getsize(ERRLOG)
+        if size <= SETTINGS.get("reported_upto", 0): return
+        send_bug("Crash report (automatic)", "")
+        if not BUG["error"]:
+            SETTINGS["reported_upto"] = size; save_settings()
+    except Exception: pass
+
+
+def check_update():
+    UPD.update(checking=True, error=None)
+    try:
+        if not token(): raise RuntimeError("add a GitHub token first")
+        UPD["latest"] = updater.latest(token())
+    except Exception as ex: UPD["error"] = str(ex)
+    UPD["checking"] = False; UPD["checked_at"] = time.strftime("%H:%M")
+
+
+def install_update():
+    UPD.update(installing=True, error=None)
+    try:
+        if not FROZEN: raise RuntimeError("updates install into the .exe build, not when running from source")
+        updater.install(token(), HERE, log); time.sleep(1); os._exit(3)   # 3 tells the window to close too
+    except Exception as ex: UPD["error"] = str(ex)
+    UPD["installing"] = False
+
+
+
+
+
+def serve(port=None):
+    """The engine: HTTP API + paper trading + learning + auto-improve. Runs in its own process so the windows never
+    freeze while it computes. Exits by itself when the dashboard stops asking for updates."""
+    port = port or int(os.environ.get("PORT", 8766))
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=auto_improve_loop, daemon=True).start()
+    if token(): threading.Thread(target=check_update, daemon=True).start()
+    threading.Thread(target=auto_crash_report, daemon=True).start()
+    sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
+                 FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
+    apply_costs()
+    def catch_up():                                        # bring every book's balance up to date on open
+        for b in BOOKS.values():
+            if b.t0:
+                try: b.poll(); b.s["error"] = None
+                except Exception as ex: b.s["error"] = "feed: %s" % ex
+    threading.Thread(target=catch_up, daemon=True).start()
+    if SETTINGS.get("auto_start"): DESK.start(); log("paper trading started automatically (Settings)")
+    log("engine ready")
+    t0 = time.time()
+    while True:
+        time.sleep(5)
+        last = STAMP.get("t")
+        if os.environ.get("NO_BROWSER"): continue
+        if (last and time.time() - last > 90) or (not last and time.time() - t0 > 600):
+            os._exit(0)                                  # the dashboard is gone

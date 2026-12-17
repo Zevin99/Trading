@@ -19,6 +19,16 @@ Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFund
 
 Each book has its own simulated account: **Balance**, **Trailing floor** ($1,000 end-of-day trailing drawdown, locks at +$100), **To $1,500 target**, trades, open trade, and an equity curve. Fees and slippage are included (change them in Settings).
 
+## Bots (sidebar and the floating bot window)
+Each bot paper-trades its own simulated Builder 25K account on delayed 1-minute NQ quotes, with fees and slippage.
+- **Scalper**: enters when a closed 1-minute bar breaks the last few bars' high or low; tight stop and target; daily trade limit.
+- **Trigger**: you set a price ("long if NQ closes above 26,700"); it fires once with your stop and target, then disarms.
+- **Coin flip**: random long or short on a timer. This is gambling: after costs it loses money on average.
+- **Copy trade**: copies another bot's or strategy book's trades into its own account, times a size multiplier.
+- **Manual** and **+ Add account**: your own paper accounts with Buy, Sell and Flatten.
+
+**+ Add bot** adds another bot of any kind. Click a bot in the sidebar to open the small bot window (Switch, START/STOP, PAPER | LIVE). **LIVE is locked**: a bot has to pass the Live gate on paper, and a broker connection has to be built and tested on a demo account first. Nothing sends real orders.
+
 ## Learning from every trade
 Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. **What it learned** (inside each book) shows the stats. A condition is blocked only after 20+ trades there **and** losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.
 

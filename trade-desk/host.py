@@ -1,9 +1,10 @@
-"""One window with the browser built in: dashboard on the left, a real browser on the right, a draggable divider.
+"""The Prop Pimpin' window: top bar, left sidebar (bots, copy trading, accounts), a built-in browser (with its own
+back/forward/reload strip) that can switch to the full dashboard, and a small floating bot window.
 
-Built directly on Windows Forms + Microsoft Edge WebView2 (the same engine pywebview uses), because pywebview can
-only show web pages as separate windows. The dashboard talks to it with window.chrome.webview.postMessage:
-  "site:<name>"   open a site in the browser pane       "nav:back" | "nav:forward" | "nav:reload"
-  "browser:toggle"  hide / show the browser pane
+Built directly on Windows Forms + Microsoft Edge WebView2 (the engine pywebview uses), because pywebview can only show
+web pages as separate windows. Every panel is a page of the local engine (?view=header|sidebar|nav|mini|full) and talks
+to this window with window.chrome.webview.postMessage:
+  site:<name>  nav:back|forward|reload  view:browser|dashboard  modal:<name>  mini:<bot id>|mini:hide  focus:<bot id>
 Raises on any failure so the launcher can fall back to the two-window layout."""
 import os, threading, time, traceback, urllib.parse
 
@@ -16,7 +17,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     import webview.platforms.winforms  # noqa: F401  (loads the WinForms and WebView2 assemblies exactly as pywebview does)
     from System import Uri
     from System.Threading import Thread, ThreadStart, ApartmentState
-    from System.Drawing import Icon, Size
+    from System.Drawing import Icon, Size, Point, Color
     import System.Windows.Forms as WF
     from Microsoft.Web.WebView2.WinForms import WebView2, CoreWebView2CreationProperties
 
@@ -40,33 +41,90 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     def ui():
         try:
             WF.Application.EnableVisualStyles()
+            dark = Color.FromArgb(11, 14, 19)
             form = WF.Form()
             form.Text = "Prop Pimpin'"
+            form.BackColor = dark
             form.Size = Size(1600, 950)
             form.WindowState = WF.FormWindowState.Maximized
             if ico and os.path.exists(ico):
                 form.Icon = Icon(ico)
-            split = WF.SplitContainer()
-            split.Dock = WF.DockStyle.Fill
-            split.Orientation = WF.Orientation.Vertical
-            split.SplitterWidth = 6
-            form.Controls.Add(split)
 
             props = CoreWebView2CreationProperties()
-            props.UserDataFolder = profile                        # keeps your site logins between launches
-            left, right = WebView2(), WebView2()
-            for w in (left, right):
-                w.CreationProperties = props
-                w.Dock = WF.DockStyle.Fill
-            split.Panel1.Controls.Add(left)
-            split.Panel2.Controls.Add(right)
-            left.Source = Uri(_data_url(loading_html % "Starting the engine... (the first launch can take up to a minute)"))
-            right.Source = Uri(sites.get(home) or list(sites.values())[0])
+            props.UserDataFolder = profile                        # one profile: your site logins persist
 
-            def shown(s, e):
-                try: split.SplitterDistance = int(split.Width * 0.58)
+            def wv(dock, h=None, w=None):
+                c = WebView2(); c.CreationProperties = props; c.Dock = dock; c.DefaultBackgroundColor = dark
+                if h: c.Height = h
+                if w: c.Width = w
+                return c
+
+            # content area: nav strip + browser, or the full dashboard
+            content = WF.Panel(); content.Dock = WF.DockStyle.Fill; content.BackColor = dark
+            browser = wv(WF.DockStyle.Fill)
+            navstrip = wv(WF.DockStyle.Top, h=40)
+            dash = wv(WF.DockStyle.Fill); dash.Visible = False
+            content.Controls.Add(browser); content.Controls.Add(dash); content.Controls.Add(navstrip)
+            sidebar = wv(WF.DockStyle.Left, w=262)
+            header = wv(WF.DockStyle.Top, h=50)
+            form.Controls.Add(content); form.Controls.Add(sidebar); form.Controls.Add(header)   # last added docks first
+
+            # the small floating bot window
+            mini = WF.Form()
+            mini.Text = "Bot"
+            mini.FormBorderStyle = WF.FormBorderStyle.FixedToolWindow
+            mini.ShowInTaskbar = False
+            mini.StartPosition = WF.FormStartPosition.Manual
+            mini.ClientSize = Size(290, 178)
+            mini.BackColor = dark
+            miniview = wv(WF.DockStyle.Fill)
+            mini.Controls.Add(miniview)
+
+            def mini_closing(s, e):                              # closing only hides it
+                e.Cancel = True; mini.Hide()
+            mini.FormClosing += mini_closing
+
+            loading = Uri(_data_url(loading_html % "Starting the engine... (the first launch can take up to a minute)"))
+            dash.Source = loading; dash.Visible = True; browser.Visible = False; navstrip.Visible = False
+            for c in (header, sidebar, navstrip, miniview):
+                c.Source = Uri(_data_url("<body style='background:#0b0e13'></body>"))
+            browser.Source = Uri(sites.get(home) or list(sites.values())[0])
+
+            def post(c, msg):
+                try:
+                    if c.CoreWebView2 is not None: c.CoreWebView2.PostWebMessageAsString(msg)
+                except Exception:
+                    pass
+
+            def show(view):
+                on_browser = view == "browser"
+                browser.Visible = on_browser; navstrip.Visible = on_browser; dash.Visible = not on_browser
+                post(header, "view:" + view)
+
+            def show_mini(bid):
+                if not mini.Visible:
+                    p = form.PointToScreen(Point(sidebar.Width + 18, header.Height + 52))
+                    mini.Location = p
+                    mini.Show(form)
+                post(miniview, "bot:" + bid)
+
+            def url_changed(s, e):
+                try: post(navstrip, "url:" + str(browser.Source.AbsoluteUri))
                 except Exception: pass
-            form.Shown += shown
+            browser.SourceChanged += url_changed
+
+            def handle(m):
+                if m.startswith("site:") and m[5:] in sites:
+                    show("browser"); browser.Source = Uri(sites[m[5:]])
+                elif m == "nav:back" and browser.CanGoBack: browser.GoBack()
+                elif m == "nav:forward" and browser.CanGoForward: browser.GoForward()
+                elif m == "nav:reload": browser.Reload()
+                elif m in ("view:browser", "view:dashboard"): show(m[5:])
+                elif m == "browser:toggle": show("dashboard" if browser.Visible else "browser")
+                elif m.startswith("modal:"): show("dashboard"); post(dash, m)
+                elif m.startswith("focus:"): show("dashboard"); post(dash, m)
+                elif m == "mini:hide": mini.Hide()
+                elif m.startswith("mini:"): show_mini(m[5:])
 
             def message(s, e):
                 try:
@@ -74,50 +132,49 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 except Exception:
                     return
                 try:
-                    if m.startswith("site:") and m[5:] in sites:
-                        split.Panel2Collapsed = False
-                        right.Source = Uri(sites[m[5:]])
-                    elif m == "nav:back" and right.CanGoBack: right.GoBack()
-                    elif m == "nav:forward" and right.CanGoForward: right.GoForward()
-                    elif m == "nav:reload": right.Reload()
-                    elif m == "browser:toggle": split.Panel2Collapsed = not split.Panel2Collapsed
+                    handle(m)
                 except Exception:
                     open(log_path, "a").write(traceback.format_exc())
-            left.WebMessageReceived += message
+            for c in (header, sidebar, navstrip, dash, miniview):
+                c.WebMessageReceived += message
 
             st = {"loaded": False, "shown_err": False, "t": 0}
-            timer = WF.Timer()
-            timer.Interval = 1000
+            timer = WF.Timer(); timer.Interval = 1000
 
             def tick(s, e):
                 st["t"] += 1
                 if not st["loaded"] and ready.is_set():
-                    st["loaded"] = True; left.Source = Uri(url)
+                    st["loaded"] = True; st["t_load"] = st["t"]
+                    header.Source = Uri(url + "/?view=header")
+                    sidebar.Source = Uri(url + "/?view=sidebar")
+                    navstrip.Source = Uri(url + "/?view=nav")
+                    miniview.Source = Uri(url + "/?view=mini")
+                    dash.Source = Uri(url + "/?view=full&embedded=1")
+                    show("browser")
                 if done.get("slow") and not st["loaded"] and not st["shown_err"]:
                     st["shown_err"] = True
-                    left.Source = Uri(_data_url(loading_html % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log."))
+                    dash.Source = Uri(_data_url(loading_html % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log."))
                 if "code" in done:
                     code = done.pop("code")
                     if code == 3:                                  # installing an update: close
                         form.Close(); return
                     err = open(log_path).read()[-3000:] if os.path.exists(log_path) else "(no log)"
-                    msg = ("The engine stopped while starting. Send Claude this:<pre style='text-align:left;white-space:pre-wrap;font-size:11px;color:#e5645b;max-width:90vw'>%s</pre>" % err.replace("<", "&lt;")
+                    msg = ("The engine stopped while starting. Send Claude this:<pre style='text-align:left;white-space:pre-wrap;font-size:11px;color:#ef4444;max-width:90vw'>%s</pre>" % err.replace("<", "&lt;")
                            if done.get("early") else "The engine stopped (code %s). Close and reopen Prop Pimpin'; if it repeats, send Claude trade-desk-error.log." % code)
-                    left.Source = Uri(_data_url(loading_html % msg))
-                if selftest_path and st["loaded"]:                 # CI: drive the built-in browser like the buttons do
-                    k = st["t"]
+                    show("dashboard"); dash.Source = Uri(_data_url(loading_html % msg))
+                if selftest_path and st["loaded"]:                 # CI: drive the window like the buttons do
+                    k = st["t"] - st["t_load"]
                     try:
-                        if k == st.setdefault("t_load", k) + 8:
-                            message(None, type("E", (), {"TryGetWebMessageAsString": lambda self: "site:Topstep"})())
-                        elif k == st["t_load"] + 16:
-                            a = str(right.Source.AbsoluteUri)
-                            message(None, type("E", (), {"TryGetWebMessageAsString": lambda self: "browser:toggle"})())
-                            b = split.Panel2Collapsed
-                            message(None, type("E", (), {"TryGetWebMessageAsString": lambda self: "browser:toggle"})())
-                            open(selftest_path, "w").write("built-in browser: site click -> %s\nhide -> collapsed=%s, show -> collapsed=%s\ndashboard -> %s\n"
-                                                           % (a, b, split.Panel2Collapsed, str(left.Source.AbsoluteUri)[:40]))
+                        if k == 10: handle("site:Topstep")
+                        elif k == 18:
+                            r = ["browser shows %s" % str(browser.Source.AbsoluteUri)[:60]]
+                            handle("view:dashboard"); r.append("dashboard view: dash=%s browser=%s" % (dash.Visible, browser.Visible))
+                            handle("view:browser"); r.append("browser view: browser=%s nav=%s" % (browser.Visible, navstrip.Visible))
+                            handle("mini:scalper"); r.append("bot window shown=%s" % mini.Visible)
+                            r.append("panels: header=%s sidebar=%s" % (str(header.Source.AbsoluteUri)[-12:], str(sidebar.Source.AbsoluteUri)[-13:]))
+                            open(selftest_path, "w").write("\n".join(r) + "\n")
                     except Exception:
-                        open(selftest_path, "w").write("built-in browser selftest ERROR " + traceback.format_exc())
+                        open(selftest_path, "w").write("window selftest ERROR " + traceback.format_exc().replace("\n", " | "))
             timer.Tick += tick
             timer.Start()
             WF.Application.Run(form)

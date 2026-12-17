@@ -1,0 +1,285 @@
+"""Bots: Scalper, Trigger, Coin flip, Copy trade, Manual. PAPER ONLY: each bot trades its own simulated MFFU Builder
+25K account on delayed 1-minute NQ quotes (fees + slippage included). Live is locked: nothing here sends an order.
+
+Fills: a bot decides on a CLOSED 1-minute bar and fills at that bar's close plus slippage (the delayed feed's latest
+price). An open position is managed on every later closed bar: stop first, then target (conservative)."""
+import json, os, random, threading, time
+import numpy as np, pandas as pd
+from . import sim, prop
+from .paper import account, NY
+from .desk import fetch, gate
+
+KINDS = {
+    "scalper": dict(name="Scalper", params=dict(lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True)),
+    "trigger": dict(name="Trigger", params=dict(price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1)),
+    "coinflip": dict(name="Coin flip", params=dict(every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True)),
+    "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
+    "manual": dict(name="Manual", params=dict(qty=1, stop=10.0, target=20.0)),
+}
+NOTES = {
+    "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars; tight stop and target. Not validated on history yet.",
+    "trigger": "Fires once when a closed 1-minute bar closes above/below your price, then disarms. Set the price and press Start.",
+    "coinflip": "Random long/short. This is gambling: after fees and slippage it loses money on average.",
+    "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
+    "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
+}
+
+
+def _bars():
+    """Closed 1-minute NQ bars of the last two days (the newest, possibly forming bar dropped)."""
+    df = fetch("1m", "2d")
+    now = pd.Timestamp.now(tz=NY)
+    df = df[df.index + pd.Timedelta(minutes=1) <= now]
+    return df.iloc[:-1] if len(df) > 1 else df
+
+
+class Bot:
+    def __init__(self, bid, kind, folder, rules=prop.RULES):
+        self.id, self.kind, self.rules = bid, kind, rules
+        self.path = os.path.join(folder, "bot_%s.json" % bid)
+        st = json.load(open(self.path)) if os.path.exists(self.path) else {}
+        self.params = dict(KINDS[kind]["params"]); self.params.update(st.get("params", {}))
+        self.trades = st.get("trades", [])
+        self.pos = st.get("pos")                     # open position {side, entry, stop, target, qty, ts}
+        self.running = st.get("running", False)
+        self.started = st.get("started")
+        self.last_ts = st.get("last_ts")             # last bar this bot looked at
+        self.armed = st.get("armed", True)
+        self.next_flip = st.get("next_flip")
+        self.status, self.error = "idle", None
+        self._lock = threading.RLock()
+
+    # ---------------------------------------------------------------- persistence / view
+    def save(self):
+        json.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
+                       started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip),
+                  open(self.path, "w"))
+
+    def view(self, price=None):
+        acct = account(self.trades, self.rules)
+        op = None
+        if self.pos and price:
+            op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * self.rules["usd_per_pt"] * self.pos["qty"])
+        acct["open_usd"] = op["unreal_usd"] if op else 0.0
+        acct["total"] = acct["balance"] + acct["open_usd"]
+        return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
+                    running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
+                    trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper")
+
+    # ---------------------------------------------------------------- trading primitives
+    def _today_trades(self, d):
+        return sum(1 for t in self.trades if t["date"] == d)
+
+    def _open(self, side, price, ts, why):
+        p, slip = self.params, sim.SLIP
+        fill = price + side * slip
+        stop = fill - side * float(p.get("stop", 10)) if float(p.get("stop", 0)) > 0 else None
+        tgt = fill + side * float(p.get("target", 10)) if float(p.get("target", 0)) > 0 else None
+        self.pos = dict(side=side, entry=fill, stop=stop, target=tgt, qty=max(1, int(p.get("qty", 1))), ts=str(ts), why=why)
+
+    def _close(self, price, ts, why, slip=True):
+        ps = self.pos
+        exitp = price - ps["side"] * (sim.SLIP if slip else 0.0)
+        pts = ps["side"] * (exitp - ps["entry"]) - sim.FEE
+        t = pd.Timestamp(ts)
+        self.trades.append(dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
+                                side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
+                                pts=round(pts, 2), usd=round(pts * self.rules["usd_per_pt"] * ps["qty"], 2), why="%s (%s)" % (why, ps.get("why", ""))))
+        self.pos = None
+
+    def _manage(self, bar_ts, o, h, l, c):
+        ps = self.pos
+        if not ps or str(bar_ts) <= ps["ts"]:
+            return
+        s = ps["side"]
+        if ps["stop"] is not None and ((s == 1 and l <= ps["stop"]) or (s == -1 and h >= ps["stop"])):
+            px = o if ((s == 1 and o < ps["stop"]) or (s == -1 and o > ps["stop"])) else ps["stop"]
+            self._close(px, bar_ts, "stop")
+        elif ps["target"] is not None and ((s == 1 and h >= ps["target"]) or (s == -1 and l <= ps["target"])):
+            self._close(ps["target"], bar_ts, "target", slip=False)
+
+    def blown(self):
+        return str(account(self.trades, self.rules)["status"]).startswith("BLOWN")
+
+    # ---------------------------------------------------------------- one step on new bars
+    def step(self, df, books):
+        with self._lock:
+            if df.empty:
+                return
+            new = df if not self.last_ts else df[df.index > pd.Timestamp(self.last_ts)]
+            if self.kind == "copy":
+                self._copy(books); self.last_ts = str(df.index[-1]); self.save(); return
+            if not self.running:                         # still manage an open position after Stop? no: Stop flattens
+                self.last_ts = str(df.index[-1]); return
+            for ts, r in new.iterrows():
+                self._manage(ts, r.open, r.high, r.low, r.close)
+                if not self.pos and not self.blown():
+                    self._signal(df, ts, r)
+            self.last_ts = str(df.index[-1])
+            self.status = ("in a %s position" % ("long" if self.pos["side"] == 1 else "short")) if self.pos else ("blown: stopped" if self.blown() else "watching")
+            if self.blown() and self.running and not self.pos:
+                self.running = False
+            self.save()
+
+    def _rth(self, ts):
+        m = ts.hour * 60 + ts.minute
+        return 9 * 60 + 30 <= m < 15 * 60 + 55
+
+    def _signal(self, df, ts, r):
+        p, d = self.params, ts.strftime("%Y-%m-%d")
+        if self.started and ts < pd.Timestamp(self.started):
+            return
+        if self.kind == "scalper":
+            if p.get("rth_only") and not self._rth(ts): return
+            if self._today_trades(d) >= int(p["max_trades"]): return
+            n = int(p["lookback"])
+            prev = df[df.index < ts].tail(n)
+            if len(prev) < n: return
+            if r.close > prev.high.max(): self._open(1, r.close, ts, "breakout up")
+            elif r.close < prev.low.min(): self._open(-1, r.close, ts, "breakout down")
+        elif self.kind == "trigger":
+            if not self.armed or float(p["price"]) <= 0: return
+            hit = r.close > float(p["price"]) if p["when"] == "above" else r.close < float(p["price"])
+            if hit:
+                self._open(1 if p["side"] == "long" else -1, r.close, ts, "trigger %s %g" % (p["when"], float(p["price"])))
+                self.armed = False
+        elif self.kind == "coinflip":
+            if p.get("rth_only") and not self._rth(ts): return
+            if self._today_trades(d) >= int(p["max_trades"]): return
+            if self.next_flip and ts < pd.Timestamp(self.next_flip): return
+            self._open(random.choice((1, -1)), r.close, ts, "coin flip")
+            self.next_flip = str(ts + pd.Timedelta(minutes=int(p["every_min"])))
+
+    def _copy(self, books):
+        if not self.running or not self.started:
+            self.status = "stopped"; return
+        src = books.get(self.params["source"])
+        if src is None:
+            self.status = "source not found"; return
+        have = {(t.get("src_date"), t.get("src_slot")) for t in self.trades}
+        t0 = pd.Timestamp(self.started)
+        m = float(self.params.get("mult", 1))
+        for t in src():
+            when = pd.Timestamp("%s %s" % (t["date"], t.get("time", "00:00")), tz=NY)
+            if when < t0 or t.get("blocked") or (t["date"], t["slot"]) in have:
+                continue
+            self.trades.append(dict(t, usd=round(t["usd"] * m, 2), src_date=t["date"], src_slot=t["slot"],
+                                    slot=int(when.timestamp()), why="copied from %s" % self.params["source"]))
+        self.status = "copying %s x%g" % (self.params["source"], m)
+
+    # ---------------------------------------------------------------- user actions
+    def start(self):
+        with self._lock:
+            self.running, self.error = True, None
+            self.started = pd.Timestamp.now(tz=NY).isoformat()
+            if self.kind == "trigger": self.armed = True
+            self.save()
+
+    def stop(self, price=None):
+        with self._lock:
+            self.running = False
+            if self.pos and price: self._close(price, pd.Timestamp.now(tz=NY), "stopped by you")
+            self.status = "stopped"; self.save()
+
+    def manual(self, action, price):
+        with self._lock:
+            now = pd.Timestamp.now(tz=NY)
+            if action == "flatten":
+                if self.pos: self._close(price, now, "flatten")
+            elif action in ("buy", "sell"):
+                side = 1 if action == "buy" else -1
+                if self.pos and self.pos["side"] != side: self._close(price, now, "reversed")
+                if not self.pos:
+                    if self.blown(): self.error = "account blown: reset it first"; return
+                    self._open(side, price, now, "manual " + action)
+                    self.pos["ts"] = str(now.floor("min"))
+            self.status = ("in a %s position" % ("long" if self.pos["side"] == 1 else "short")) if self.pos else "flat"
+            self.save()
+
+    def set_params(self, q):
+        with self._lock:
+            for k, v in q.items():
+                if k not in self.params: continue
+                cur = self.params[k]
+                try:
+                    if isinstance(cur, bool): self.params[k] = v is True or str(v).lower() in ("true", "1", "on", "yes")
+                    elif isinstance(cur, int): self.params[k] = max(0, int(float(v)))
+                    elif isinstance(cur, float): self.params[k] = max(0.0, float(v))
+                    else: self.params[k] = str(v)[:40]
+                except (TypeError, ValueError):
+                    pass
+            if self.kind == "trigger": self.armed = True
+            self.save()
+
+    def reset(self):
+        with self._lock:
+            self.trades, self.pos, self.running, self.started, self.armed = [], None, False, None, True
+            self.status = "idle"; self.save()
+
+
+class Bots:
+    """All bot instances. Several of the same kind are allowed (e.g. two Scalpers or several manual accounts)."""
+    def __init__(self, folder, books_fn):
+        self.folder, self.books_fn = folder, books_fn
+        self.index = os.path.join(folder, "bots_index.json")
+        ids = json.load(open(self.index)) if os.path.exists(self.index) else None
+        if not ids:
+            ids = [dict(id=k, kind=k, label=KINDS[k]["name"]) for k in KINDS]
+        self.meta = {m["id"]: m for m in ids}
+        self.bots = {m["id"]: Bot(m["id"], m["kind"], folder) for m in ids}
+        self.price, self.error = None, None
+        self._save()
+        threading.Thread(target=self.loop, daemon=True).start()
+
+    def _save(self):
+        json.dump(list(self.meta.values()), open(self.index, "w"))
+
+    def add(self, kind, label=None):
+        if kind not in KINDS: return None
+        n = 1
+        while "%s_%d" % (kind, n) in self.bots: n += 1
+        bid = "%s_%d" % (kind, n)
+        self.meta[bid] = dict(id=bid, kind=kind, label=(str(label)[:30] if label else "%s %d" % (KINDS[kind]["name"], n + 1)))
+        self.bots[bid] = Bot(bid, kind, self.folder)
+        self._save()
+        return bid
+
+    def remove(self, bid):
+        b = self.bots.pop(bid, None)
+        if not b: return False
+        self.meta.pop(bid, None); self._save()
+        try: os.remove(b.path)
+        except OSError: pass
+        return True
+
+    def rename(self, bid, label):
+        if bid in self.meta and label:
+            self.meta[bid]["label"] = str(label)[:30]; self._save(); return True
+        return False
+
+    def loop(self):
+        while True:
+            if any(b.running for b in list(self.bots.values())):
+                try:
+                    df = _bars()
+                    if len(df): self.price = float(df.close.iloc[-1])
+                    for b in list(self.bots.values()):
+                        try: b.step(df, self.books_fn()); b.error = None
+                        except Exception as ex: b.error = str(ex)
+                    self.error = None
+                except Exception as ex:
+                    self.error = "feed: %s" % ex
+            time.sleep(20)
+
+    def quote(self):
+        try:
+            df = _bars()
+            self.price = float(df.close.iloc[-1]); return self.price
+        except Exception as ex:
+            self.error = "feed: %s" % ex; return None
+
+    def view(self):
+        out = []
+        for bid, b in list(self.bots.items()):
+            v = b.view(self.price); v["label"] = self.meta.get(bid, {}).get("label", v["name"]); out.append(v)
+        return dict(price=self.price, error=self.error, bots=out, kinds={k: v["name"] for k, v in KINDS.items()})

@@ -12,7 +12,7 @@ RES = getattr(sys, "_MEIPASS", HERE)
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import desk, search, prop, sim, updater, data as D
+from engine import desk, search, prop, sim, updater, bots as botmod, data as D
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -136,6 +136,16 @@ BOOKS = {n: desk.Book(n, STRATS[n]["g"], STATE_DIR) for n in BOOK_SPEC}
 DESK = desk.Desk(BOOKS)
 
 
+def _book_sources():
+    src = {n: (lambda b=b: b.trades) for n, b in BOOKS.items()}
+    for bid, b in BOTS.bots.items():
+        if b.kind != "copy": src[BOTS.meta[bid]["label"]] = (lambda b=b: b.trades)
+    return src
+
+
+BOTS = botmod.Bots(STATE_DIR, _book_sources)
+
+
 def history():
     if "d5" not in HIST:
         p = next((x for x in (os.path.join(HERE, "data", "NQ_1m.parquet"), os.path.join(RES, "data", "NQ_1m.parquet")) if os.path.exists(x)), None)
@@ -234,7 +244,7 @@ def state():
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
     upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
-    return clean(dict(books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+    return clean(dict(bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 
@@ -252,9 +262,10 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/state"):
             STAMP["t"] = time.time()
             return self.send(json.dumps(state()))
-        if self.path == "/":
+        path = self.path.split("?")[0]
+        if path == "/":
             return self.send(open(os.path.join(RES, "ui", "index.html"), "rb").read(), "text/html")
-        if self.path == "/icon.png":
+        if path == "/icon.png":
             return self.send(open(os.path.join(RES, "assets", "icon.png"), "rb").read(), "image/png")
         self.send("{}", code=404)
 
@@ -294,7 +305,26 @@ class H(BaseHTTPRequestHandler):
                     except Exception: pass
             if isinstance(q.get("home_site"), str) and q["home_site"] in SITES: SETTINGS["home_site"] = q["home_site"]
             save_settings(); apply_costs()
+        elif p.startswith("/api/bots/"):
+            act, bid = p.split("/")[-1], q.get("id")
+            b = BOTS.bots.get(bid)
+            if act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label")))
+            elif b is None: ok = False
+            elif act == "remove": ok = BOTS.remove(bid)
+            elif act == "rename": ok = BOTS.rename(bid, q.get("label"))
+            elif act == "start": b.start(); log("bot started:", BOTS.meta[bid]["label"])
+            elif act == "stop": b.stop(BOTS.price or BOTS.quote()); log("bot stopped:", BOTS.meta[bid]["label"])
+            elif act == "reset": b.reset()
+            elif act == "params": b.set_params(q.get("params") or {})
+            elif act == "manual":
+                px = BOTS.quote()
+                if px is None: ok = False
+                else: b.manual(str(q.get("action")), px)
+            elif act == "live": ok = False                 # Live is locked: no broker connection exists
+            else: ok = False
         elif p == "/api/stop_all":
+            for b in BOTS.bots.values():
+                if b.running: b.stop(BOTS.price)
             DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
         elif p == "/api/backup/create": make_backup()
         elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))
@@ -360,8 +390,7 @@ def auto_crash_report():
 def check_update():
     UPD.update(checking=True, error=None)
     try:
-        if not token(): raise RuntimeError("add a GitHub token first")
-        UPD["latest"] = updater.latest(token())
+        UPD["latest"] = updater.latest(token())          # public releases: no key needed
     except Exception as ex: UPD["error"] = str(ex)
     UPD["checking"] = False; UPD["checked_at"] = time.strftime("%H:%M")
 
@@ -385,7 +414,7 @@ def serve(port=None):
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
-    if token(): threading.Thread(target=check_update, daemon=True).start()
+    threading.Thread(target=check_update, daemon=True).start()   # so the button can say Update right away
     threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
