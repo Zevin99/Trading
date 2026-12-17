@@ -25,7 +25,8 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures")
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures")
+SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False)
 TOKEN_PATH = os.path.join(HERE, "update_token.txt")
@@ -50,7 +51,10 @@ def backups():
 def make_backup():
     import zipfile
     os.makedirs(BACKUP_DIR, exist_ok=True)
-    name = time.strftime("backup_%Y-%m-%d_%H%M%S.zip")
+    base = time.strftime("backup_%Y-%m-%d_%H%M%S")
+    name, i = base + ".zip", 1
+    while os.path.exists(os.path.join(BACKUP_DIR, name)):    # never overwrite an existing backup
+        i += 1; name = "%s_%d.zip" % (base, i)
     with zipfile.ZipFile(os.path.join(BACKUP_DIR, name), "w", zipfile.ZIP_DEFLATED) as z:
         for f in os.listdir(STATE_DIR):
             p = os.path.join(STATE_DIR, f)
@@ -61,18 +65,30 @@ def make_backup():
 
 def restore_backup(name):
     import zipfile
-    p = os.path.join(BACKUP_DIR, os.path.basename(name))
-    if not os.path.exists(p): return False
+    name = os.path.basename(str(name or ""))
+    p = os.path.join(BACKUP_DIR, name)
+    if not (name.endswith(".zip") and os.path.isfile(p)): return False
+    try:
+        with zipfile.ZipFile(p) as z:
+            members = [m for m in z.namelist() if "/" not in m and "\\" not in m and not m.startswith(".")]
+            data = {m: z.read(m) for m in members}
+    except zipfile.BadZipFile:
+        return False
     make_backup()                                            # safety copy of the current state first
     DESK.stop()
-    with zipfile.ZipFile(p) as z:
-        for m in z.namelist():
-            if "/" in m or "\\" in m or m.startswith("."): continue
-            z.extract(m, STATE_DIR)
-    SETTINGS.update(json.load(open(SET_PATH))) if os.path.exists(SET_PATH) else None
-    for n in list(BOOKS):
-        BOOKS[n] = desk.Book(n, BOOKS[n].g, STATE_DIR)
+    for f in os.listdir(STATE_DIR):                          # the backup replaces the state exactly
+        fp = os.path.join(STATE_DIR, f)
+        if os.path.isfile(fp) and not f.startswith("ledger_"): os.remove(fp)
+    for m, b in data.items():
+        open(os.path.join(STATE_DIR, m), "wb").write(b)
+    SETTINGS.clear(); SETTINGS.update(DEFAULT_SETTINGS)
+    if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
+    new, _ = strategies()
+    STRATS.clear(); STRATS.update(new)
+    for n in BOOK_SPEC:
+        BOOKS[n] = desk.Book(n, STRATS[n]["g"], STATE_DIR)
     DESK.books = BOOKS
+    IMP["result"] = None
     apply_costs()
     log("restored", name, "(the current state was backed up first)")
     return True
@@ -80,8 +96,9 @@ def restore_backup(name):
 
 def connections():
     errs = [b.s.get("error") for b in BOOKS.values() if b.s.get("error")]
-    last = max([t for t, _ in desk._CACHE.values()], default=0)
-    feed = ("error" if errs else "ok" if last and time.time() - last < 300 else "idle")
+    with desk._CL:
+        last = max([t for t, _ in desk._CACHE.values()], default=0)
+    feed = ("error" if errs else "ok" if DESK.running and last and time.time() - last < 300 else "idle")
     gh = "missing" if not os.path.exists(TOKEN_PATH) else ("error" if UPD.get("error") else "ok")
     return dict(engine="ok", feed=feed, feed_detail=(errs[0] if errs else ("last quote %ds ago" % (time.time() - last) if last else "not polling (paper trading paused)")),
                 github=gh, github_detail={"missing": "no key saved", "error": UPD.get("error") or "", "ok": "key saved"}[gh])
@@ -138,6 +155,7 @@ def improve(name, gens):
         led = os.path.join(STATE_DIR, "ledger_%s.jsonl" % name.replace(" ", "_").lower())
         e = search.Engine(d5, ledger_path=led, seed=int(time.time()) % 1000, data1=d1, setups=[su], log=log)
         e.grid["tf"] = [tf]
+        e.log = lambda *m: log(*[str(z).replace("gen  1/1", "gen %2d/%d" % (IMP["gen"] + 1, gens)) for z in m])
         for g in range(gens):
             e.search(generations=1, pop=80); IMP["gen"] = g + 1
         r = e.gauntlet(k=8)
@@ -148,8 +166,11 @@ def improve(name, gens):
                                    current=dict(desc=search.describe(BOOKS[name].g), t_tr=cur["t_tr"], t_va=cur["t_va"], m_va=cur["m_va"]),
                                    best=dict(g=best["g"], desc=search.describe(best["g"]), t_tr=best["t_tr"], t_va=best["t_va"], m_va=best["m_va"]) if best else None,
                                    survivors=[s["desc"] for s in r["survivors"]]))
-        log("improve %s: %s, best train t %+.2f / validate t %+.2f (current %+.2f / %+.2f)" % (
-            name, r["verdict"], best["t_tr"], best["t_va"], cur["t_tr"], cur["t_va"]))
+        if best:
+            log("improve %s: %s, best train t %+.2f / validate t %+.2f (current %+.2f / %+.2f)" % (
+                name, r["verdict"], best["t_tr"], best["t_va"], cur["t_tr"], cur["t_va"]))
+        else:
+            log("improve %s: no candidate reached enough trades; keeping the current strategy" % name)
     except Exception:
         log(traceback.format_exc())
     finally:
@@ -170,6 +191,7 @@ def auto_improve_loop():
             SETTINGS["last_auto"] = day; save_settings()
             log("auto-improve: starting the after-close run")
             for n in BOOK_SPEC:
+                while IMP["running"]: time.sleep(5)
                 improve(n, 15)
                 r = IMP.get("result")
                 if r and r["best"] and r["best"]["t_va"] >= 2.0 and r["best"]["t_va"] >= (r["current"]["t_va"] or -9) + 0.5:
@@ -196,6 +218,7 @@ def adopt(name):
         import pandas as pd
         BOOKS[name].t0 = pd.Timestamp.now(tz=desk.NY).isoformat(); BOOKS[name].save()
     STRATS[name] = adopted[name]
+    IMP["result"] = None
     log("adopted a new %s strategy; its paper record starts fresh" % name)
     return True
 
@@ -205,6 +228,9 @@ def state():
     for n, b in BOOKS.items():
         s = dict(b.s); s["seed"] = {k: STRATS[n].get(k) for k in ("t_tr", "t_va")}
         s["trades"] = b.trades[-200:]
+        s["n_trades"] = len(b.trades)
+        if not DESK.running and s.get("status") and not s["status"].startswith("paused"):
+            s["status"] = "paused · " + s["status"]
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
     upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
@@ -233,28 +259,40 @@ class H(BaseHTTPRequestHandler):
         self.send("{}", code=404)
 
     def do_POST(self):
-        n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")
+        try:
+            n = int(self.headers.get("Content-Length", 0)); q = json.loads(self.rfile.read(n) or b"{}")
+            if not isinstance(q, dict): raise ValueError("body must be a JSON object")
+            return self._post(q)
+        except Exception as ex:
+            return self.send(json.dumps(dict(ok=False, error=str(ex))), code=400)
+
+    def _post(self, q):
         p, ok = self.path, True
         if p == "/api/desk/start": DESK.start(); log("paper trading started")
         elif p == "/api/desk/stop": DESK.stop(); log("paper trading paused")
         elif p == "/api/desk/replay": threading.Thread(target=DESK.replay, daemon=True).start()
-        elif p == "/api/book/reset": BOOKS[q["name"]].reset(); log("reset", q["name"])
+        elif p == "/api/book/reset":
+            if q.get("name") not in BOOKS: ok = False
+            else: BOOKS[q["name"]].reset(); log("reset", q["name"])
         elif p == "/api/book/autolearn":
-            b = BOOKS[q["name"]]; b.auto_learn = bool(q.get("on")); b.save(); b.refresh()
+            if q.get("name") not in BOOKS: ok = False
+            else:
+                b = BOOKS[q["name"]]; b.auto_learn = q.get("on") is True or str(q.get("on")).lower() in ("true", "1", "on"); b.save(); b.refresh()
         elif p == "/api/improve":
             if IMP["running"]: ok = False
-            else: threading.Thread(target=improve, args=(q["name"], int(q.get("gens", 15))), daemon=True).start()
+            elif q.get("name") not in BOOK_SPEC: ok = False
+            else: threading.Thread(target=improve, args=(q["name"], max(1, min(100, int(q.get("gens", 15))))), daemon=True).start()
         elif p == "/api/adopt": ok = adopt(q["name"])
         elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
         elif p == "/api/live/unkill": LIVE["killed"] = False
         elif p == "/api/settings":
             for k in ("auto_improve", "auto_report", "auto_start"):
-                if k in q: SETTINGS[k] = bool(q[k])
+                if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
             for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20)):
                 if k in q:
                     try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
                     except Exception: pass
-            if q.get("home_site") in SITES: SETTINGS["home_site"] = q["home_site"]
+            if isinstance(q.get("home_site"), str) and q["home_site"] in SITES: SETTINGS["home_site"] = q["home_site"]
             save_settings(); apply_costs()
         elif p == "/api/stop_all":
             DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
@@ -262,9 +300,9 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))
         elif p == "/api/bug":
             if BUG["sending"]: ok = False
-            else: threading.Thread(target=send_bug, args=((q.get("title") or "Bug report").strip(), q.get("note", "")), daemon=True).start()
+            else: threading.Thread(target=send_bug, args=(str(q.get("title") or "Bug report").strip(), str(q.get("note", ""))), daemon=True).start()
         elif p == "/api/update/token":
-            t = (q.get("token") or "").strip()
+            t = str(q.get("token") or "").strip()
             if t: open(TOKEN_PATH, "w").write(t)
             elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
         elif p == "/api/open_key_page":

@@ -43,7 +43,7 @@ def save_error(err):
 
 def engine_up():
     try:
-        urllib.request.urlopen(URL + "/api/state", timeout=2).read(); return True
+        urllib.request.urlopen(URL + "/api/ping", timeout=2).read(); return True     # /api/ping does not count as a dashboard poll
     except Exception:
         return False
 
@@ -169,10 +169,11 @@ def gui():
     main.events.closed += quit_all
 
     def watch():
-        t0 = time.time()
+        t0, warned = time.time(), False
         while eng.poll() is None and not engine_up():
             time.sleep(1)
-            if time.time() - t0 > 300:
+            if time.time() - t0 > 300 and not warned:
+                warned = True
                 main.load_html(LOADING % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log.")
         if eng.poll() is None:
             main.load_url(URL)

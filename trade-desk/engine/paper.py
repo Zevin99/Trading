@@ -29,18 +29,25 @@ def account(trades, rules=prop.RULES):
     """Replay closed paper trades day by day: EOD trailing floor, $600 daily pause. Returns state + equity list."""
     bal, peak = 0.0, 0.0
     floor = -rules["mll"]
-    eq, kept, status = [], [], "ok"
+    eq, labels, kept, status, blown = [], [], [], "ok", False
     for d in sorted({t["date"] for t in trades}):
         day = 0.0
         for t in sorted([t for t in trades if t["date"] == d], key=lambda t: t["slot"]):
+            if blown:                                         # a blown account takes no more trades
+                kept.append(dict(t, skipped="account blown")); continue
             if day <= -rules["daily_pause"]:
-                t = dict(t, skipped=True); kept.append(t); continue
-            day += t["usd"]; bal += t["usd"]; eq.append(bal); kept.append(dict(t, skipped=False))
-            if bal <= floor: status = "BLOWN (trailing drawdown hit)"
+                kept.append(dict(t, skipped="daily pause")); continue
+            day += t["usd"]; bal += t["usd"]; eq.append(bal); labels.append("%s %s" % (d[5:], t.get("time", "")))
+            kept.append(dict(t, skipped=False))
+            if bal <= floor:
+                blown, status = True, "BLOWN (trailing drawdown hit)"
         peak = max(peak, bal)
         floor = min(max(floor, peak - rules["mll"]), rules["lock"])
-    return dict(balance=bal, floor=floor, peak=peak, status=status, equity=eq, trades=kept,
-                target=rules["target"], to_target=rules["target"] - bal)
+    if not blown and bal >= rules["target"]:
+        status = "PASSED (target reached)"
+    counted = sum(1 for t in kept if not t["skipped"])
+    return dict(balance=bal, floor=floor, peak=peak, status=status, equity=eq, labels=labels, trades=kept,
+                n_counted=counted, n_skipped=len(kept) - counted, target=rules["target"], to_target=max(0.0, rules["target"] - bal))
 
 
 class Paper:

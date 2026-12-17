@@ -67,7 +67,8 @@ GATE = dict(min_trades=30, min_days=10, min_profit_factor=1.3, max_drawdown=600.
 
 
 def gate(trades, acct):
-    live = [t for t in trades if not t.get("blocked")]
+    # the same trades the account counted: not blocked by a learned rule, not skipped by the daily pause / blown account
+    live = [t for t in acct.get("trades", trades) if not t.get("blocked") and not t.get("skipped")]
     usd = np.array([t["usd"] for t in live]) if live else np.zeros(0)
     gains, losses = usd[usd > 0].sum(), -usd[usd < 0].sum()
     pf = float(gains / losses) if losses > 0 else (float("inf") if gains > 0 else 0.0)
@@ -80,7 +81,7 @@ def gate(trades, acct):
         ("Net profit after fees and slippage", float(usd.sum()) > 0, "$%.0f" % usd.sum()),
         ("Profit factor >= %.1f" % GATE["min_profit_factor"], pf >= GATE["min_profit_factor"], "%.2f" % pf if np.isfinite(pf) else "inf"),
         ("Worst drawdown under $%d" % GATE["max_drawdown"], dd < GATE["max_drawdown"], "$%.0f" % dd),
-        ("Simulated account never blown", acct.get("status") == "ok", acct.get("status")),
+        ("Simulated account never blown", not str(acct.get("status", "")).startswith("BLOWN"), acct.get("status")),
     ]
     return dict(checks=[dict(name=a, ok=bool(b), value=c) for a, b, c in checks], ready=all(b for _, b, _ in checks))
 
@@ -89,6 +90,7 @@ def gate(trades, acct):
 class Book:
     def __init__(self, name, genome, folder, rules=prop.RULES, risk_dollars=250, auto_learn=True):
         self.name, self.g, self.rules = name, genome, rules
+        self._lock = threading.RLock()
         self.tf = genome.get("tf", 5)
         self.slots = 390 if self.tf == 1 else 78
         self.max_risk = prop.max_risk_points(rules, risk_dollars)
@@ -102,6 +104,11 @@ class Book:
         self.refresh()
 
     def save(self):
+        seen, uniq = set(), []
+        for t in self.trades:
+            k = (t["date"], t["slot"])
+            if k not in seen: seen.add(k); uniq.append(t)
+        self.trades = uniq
         json.dump(dict(trades=self.trades, t0=self.t0, auto_learn=self.auto_learn), open(self.path, "w"))
 
     def refresh(self):
@@ -126,6 +133,8 @@ class Book:
         mins = df.index.hour * 60 + df.index.minute
         df = df[(mins >= OPEN_MIN) & (mins < OPEN_MIN + self.slots * self.tf)]
         df = df[df.index + pd.Timedelta(minutes=self.tf) <= now]
+        if len(df) and now.strftime("%H%M") < "1600" and df.index[-1].strftime("%Y-%m-%d") == now.strftime("%Y-%m-%d"):
+            df = df.iloc[:-1]                                # the delayed feed's newest bar may still be forming
         return df, price, now
 
     def run_day(self, day_df, trend, vr):
@@ -152,6 +161,10 @@ class Book:
         return ets, how, rec
 
     def poll(self, replay=False):
+        with self._lock:                                     # one poll at a time per book (no duplicate trades)
+            return self._poll(replay)
+
+    def _poll(self, replay=False):
         df, price, now = self.bars()
         self.s["price"] = price
         if df.empty:
@@ -210,19 +223,22 @@ class Desk:
         if self.running: return
         for b in self.books.values():
             if b.t0 is None: b.t0 = pd.Timestamp.now(tz=NY).isoformat(); b.save()
-        self.running = True; self.stop_evt.clear()
-        threading.Thread(target=self.loop, daemon=True).start()
+        self.running = True
+        self.stop_evt = evt = threading.Event()              # each run gets its own stop flag: a quick Pause/Start can't leave two loops
+        threading.Thread(target=self.loop, args=(evt,), daemon=True).start()
 
     def stop(self):
         self.running = False; self.stop_evt.set()
         for b in self.books.values(): b.s["status"] = "paused"
 
-    def loop(self):
-        while not self.stop_evt.is_set():
-            for b in self.books.values():
+    def loop(self, evt):
+        while not evt.is_set():
+            for b in list(self.books.values()):
+                if evt.is_set(): break
                 try: b.poll(); b.s["error"] = None
                 except Exception as ex: b.s["error"] = "%s (retrying)" % ex
-            self.stop_evt.wait(30)
+                if evt.is_set(): b.s["status"] = "paused"
+            evt.wait(30)
 
     def replay(self):
         for b in self.books.values():

@@ -6,17 +6,17 @@
 header{position:sticky;top:0;z-index:5;background:#0d1116ee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 header h1{font-size:17px;margin:0 10px 0 0}.sep{flex:1}
 main{padding:14px 16px 60px;max-width:1500px;margin:0 auto}
-button{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:7px 13px;font-weight:600;cursor:pointer;font-size:13px}button.sec{background:#222c38;color:var(--ink)}button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line)}button.red{background:var(--bad);color:#fff}button:disabled{opacity:.45;cursor:default}
-.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:#222c38;color:var(--mute)}.pill.on{background:#123524;color:var(--good)}.pill.off{background:#3a1a18;color:var(--bad)}
+button{background:var(--acc);color:#04121f;border:0;border-radius:6px;padding:7px 13px;font-weight:600;cursor:pointer;font-size:13px}button.sec{background:var(--card2);color:var(--ink);border:1px solid var(--line)}button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line)}button.red{background:var(--bad);color:#fff}button:disabled{opacity:.45;cursor:default}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;background:var(--card2);color:var(--mute);border:1px solid var(--line)}.pill.on{background:#123524;color:var(--good)}.pill.off{background:#3a1a18;color:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 h2{font-size:14px;margin:0}h3{font-size:12px;margin:14px 0 6px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
 .mute{color:var(--mute)}.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
 .tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}.tile{background:var(--card2);border-radius:8px;padding:8px 10px}.tile span{display:block;font-size:11px;color:var(--mute)}.tile b{font-size:15px}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:5px 7px;border-bottom:1px solid var(--line);font-size:12.5px}th{color:var(--mute);font-weight:500}
-details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:#0a0e13;border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11.5px;white-space:pre-wrap;margin:0}
+details summary{cursor:pointer;color:var(--mute);margin-top:10px}pre{background:var(--card2);color:var(--ink);border-radius:8px;padding:10px;max-height:220px;overflow:auto;font-size:11.5px;white-space:pre-wrap;margin:0}
 .chk{display:flex;gap:8px;align-items:center;padding:3px 0}.dot{width:9px;height:9px;border-radius:50%}
-.tip{position:absolute;background:#0a0e13;border:1px solid #2b3644;border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
+.tip{position:absolute;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 button.top{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px}button.top:hover{border-color:var(--acc)}
 button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall:hover{background:#ff9b95}
@@ -29,41 +29,25 @@ button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall
 <span id="run" class="pill">paused</span><span class="sep"></span><span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
 </header>
 <div id="modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeM()"><div class="card" style="width:min(720px,94vw);max-height:86vh;overflow:auto" id="modalBox"></div></div>
-<div id="guideSrc" class="guide" style="display:none"><h3>What it is
-Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFundedFutures Builder 25K accounts, learns from every trade, improves its strategies, and only unlocks a Live section once a book has proven itself on paper. <b>It never sends real orders.</b></h3>
-<h3>Quick start
-1. Open Prop Pimpin' (Desktop icon). The first launch can say "Starting the engine" for up to a minute.
-2. Press <b>Start paper trading</b>. The books watch NQ from 9:30 to 16:00 ET on free, delayed quotes.
-3. Leave it running on market days. Trades, balances and equity curves fill in as setups trigger.
-4. Press <b>Replay session</b> any time to run today's (or the last) session through every book without counting it. Good for checking that everything works.</h3>
-<h3>The four books
-| Book | Strategy |
-|---|---|
-| FVG 5m | Fair value gap retest on 5-minute bars |
-| FVG 1m | Fair value gap retest on 1-minute bars |
-| Supertrend 5m | Supertrend flip, stop rides the band |
-| Order Block 5m | Last opposite candle before a displacement move, retest entry |</h3>
+<div id="guideSrc" class="guide" style="display:none"><h3>What it is</h3>
+<p>Prop Pimpin' paper-trades NQ with four strategy "books" against simulated MyFundedFutures Builder 25K accounts, learns from every trade, improves its strategies, and only unlocks a Live section once a book has proven itself on paper. <b>It never sends real orders.</b></p>
+<h3>Quick start</h3>
+<ol style='padding-left:18px'><li>Open Prop Pimpin' (Desktop icon). The first launch can say "Starting the engine" for up to a minute.</li><li>Press <b>Start paper trading</b>. The books watch NQ from 9:30 to 16:00 ET on free, delayed quotes.</li><li>Leave it running on market days. Trades, balances and equity curves fill in as setups trigger.</li><li>Press <b>Replay session</b> any time to run today's (or the last) session through every book without counting it. Good for checking that everything works.</li></ol>
+<h3>The four books</h3>
+<table><tr><th>Book</th><th>Strategy</th></tr><tr><td>FVG 5m</td><td>Fair value gap retest on 5-minute bars</td></tr><tr><td>FVG 1m</td><td>Fair value gap retest on 1-minute bars</td></tr><tr><td>Supertrend 5m</td><td>Supertrend flip, stop rides the band</td></tr><tr><td>Order Block 5m</td><td>Last opposite candle before a displacement move, retest entry</td></tr></table>
 <p>Each book has its own simulated account: <b>Balance</b>, <b>Trailing floor</b> ($1,000 end-of-day trailing drawdown, locks at +$100), <b>To $1,500 target</b>, trades, open trade, and an equity curve. Fees and slippage are included (change them in Settings).</p>
-<h3>Learning from every trade
-Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. <b>What it learned</b> (inside each book) shows the stats. A condition is blocked only after 20+ trades there <b>and</b> losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.</h3>
-<h3>Improving the strategies
-- <b>Improve strategy</b> (each book): searches 9 years of NQ history for that strategy family and shows the best version next to the current one, including how it did on data the search never saw. <b>Adopt</b> switches to it (its paper record starts fresh).
-- <b>After each close</b> (Settings): at 4:15 pm ET on weekdays it improves every book and switches only when the new version is clearly better on unseen data.</h3>
-<h3>Live trading
-Locked until a book passes every check on paper: 30+ trades over 10+ days, net profit after costs, profit factor >= 1.3, worst drawdown under $600, account never blown. Connecting a broker (Tradovate for MyFundedFutures/Topstep) is a later step that needs your broker login and a demo test first. <b>STOP All</b> pauses all paper trading and turns the Live kill switch on.</h3>
-<h3>Top bar
-- <b>Connections</b>: green dot when the engine and price feed are working. Click for details on the engine, the price feed, GitHub and the broker.
-- <b>Backups</b>: save your paper records, learned rules, adopted strategies and settings; restore any backup (your current state is backed up first).
-- <b>Guide</b>: this guide.
-- <b>Themes</b>: Dark, Midnight, Carbon, Light.
-- <b>Settings</b> (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, GitHub key, version.
-- <b>Check for Updates</b>: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. The very first time it asks for a GitHub key (once, ever).
-- <b>STOP All</b>: pauses everything and turns the Live kill switch on.
-- <b>Browser</b>: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)</h3>
-<h3>Bugs
-Use <b>Report a bug</b> at the bottom of the dashboard. Reports (and automatic crash reports) go to your GitHub repo. A scheduled Claude agent reads them every evening (7:41 pm ET / 4:41 pm Pacific), fixes the code, checks it on a Windows test machine and replies. Then press <b>Check for Updates</b>.</h3>
-<h3>Where things are kept
-In the app folder (<code>%LOCALAPPDATA%\Programs\TradeDesk</code>): <code>desk_state</code> (records, rules, settings), <code>backups</code>, <code>browser_profile</code> (logins), <code>trade-desk-error.log</code> (errors), <code>update_token.txt</code> (GitHub key).</h3></div>
+<h3>Learning from every trade</h3>
+<p>Every paper trade is journaled with its half-hour, side, whether it went with the daily trend and the day type. <b>What it learned</b> (inside each book) shows the stats. A condition is blocked only after 20+ trades there <b>and</b> losses beyond chance (t <= -2). Blocked trades keep being tracked, so a rule that turns out wrong gets lifted. Switch this per book in Settings.</p>
+<h3>Improving the strategies</h3>
+<ul style='padding-left:18px'><li><b>Improve strategy</b> (each book): searches 9 years of NQ history for that strategy family and shows the best version next to the current one, including how it did on data the search never saw. <b>Adopt</b> switches to it (its paper record starts fresh).</li><li><b>After each close</b> (Settings): at 4:15 pm ET on weekdays it improves every book and switches only when the new version is clearly better on unseen data.</li></ul>
+<h3>Live trading</h3>
+<p>Locked until a book passes every check on paper: 30+ trades over 10+ days, net profit after costs, profit factor >= 1.3, worst drawdown under $600, account never blown. Connecting a broker (Tradovate for MyFundedFutures/Topstep) is a later step that needs your broker login and a demo test first. <b>STOP All</b> pauses all paper trading and turns the Live kill switch on.</p>
+<h3>Top bar</h3>
+<ul style='padding-left:18px'><li><b>Connections</b>: green dot when the engine and price feed are working. Click for details on the engine, the price feed, GitHub and the broker.</li><li><b>Backups</b>: save your paper records, learned rules, adopted strategies and settings; restore any backup (your current state is backed up first).</li><li><b>Guide</b>: this guide.</li><li><b>Themes</b>: Dark, Midnight, Carbon, Light.</li><li><b>Settings</b> (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, GitHub key, version.</li><li><b>Check for Updates</b>: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. The very first time it asks for a GitHub key (once, ever).</li><li><b>STOP All</b>: pauses everything and turns the Live kill switch on.</li><li><b>Browser</b>: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)</li></ul>
+<h3>Bugs</h3>
+<p>Use <b>Report a bug</b> at the bottom of the dashboard. Reports (and automatic crash reports) go to your GitHub repo. A scheduled Claude agent reads them every evening (7:41 pm ET / 4:41 pm Pacific), fixes the code, checks it on a Windows test machine and replies. Then press <b>Check for Updates</b>.</p>
+<h3>Where things are kept</h3>
+<p>In the app folder (<code>%LOCALAPPDATA%\Programs\TradeDesk</code>): <code>desk_state</code> (records, rules, settings), <code>backups</code>, <code>browser_profile</code> (logins), <code>trade-desk-error.log</code> (errors), <code>update_token.txt</code> (GitHub key).</p></div>
 <main>
 <div class="mute" style="margin-bottom:12px">Paper only. Each book trades one strategy on delayed NQ quotes against its own simulated MFFU Builder 25K account (fees + slippage included), learns from its trades, and must clear the Live gate before the Live section unlocks.</div>
 <div class="grid" id="books"></div>
@@ -77,7 +61,7 @@ const site=n=>{if(window.pywebview&&pywebview.api)pywebview.api.open_site(n);els
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json()).then(()=>tick());
 const CH={},CACHE={};function setHTML(el,h){if(el&&CACHE[el.id]!==h){CACHE[el.id]=h;el.innerHTML=h}}
 function nice(mn,mx,n=4){const r=(mx-mn)||1,st=Math.pow(10,Math.floor(Math.log10(r/n))),m=[1,2,2.5,5,10].find(k=>r/(k*st)<=n)*st,lo=Math.floor(mn/m)*m,t=[];for(let v=lo;v<=mx+m*.5;v+=m)t.push(+v.toFixed(6));return t}
-function line(ys,o={}){if(!ys||ys.length<2)return'<div class="mute" style="padding:18px 0">No closed trades yet. The equity curve appears after the second one.</div>';
+function line(ys,o={}){if(!ys||ys.length<2)return`<div class="mute" style="padding:18px 0">${ys&&ys.length===1?'1 closed trade so far. The equity curve appears after the second one.':'No closed trades yet. The equity curve appears after the second one.'}</div>`;
 const hs=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)},id='c'+hs(JSON.stringify([o.key,ys.length,ys[ys.length-1]])),W=900,H=190,L=58,R=10,T=8,B=22,n=ys.length;
 let mn=Math.min(...ys,0),mx=Math.max(...ys,0);const tk=nice(mn,mx);mn=Math.min(mn,tk[0]);mx=Math.max(mx,tk[tk.length-1]);const rg=(mx-mn)||1;
 const x=i=>L+(W-L-R)*i/(n-1),y=v=>H-B-(H-B-T)*(v-mn)/rg;CH[id]={ys,o,x:ys.map((_,i)=>x(i)),y:ys.map(y),W};
@@ -93,13 +77,13 @@ v.setAttribute('x1',c.x[b]);v.setAttribute('x2',c.x[b]);d.setAttribute('cx',c.x[
 t.innerHTML=(c.o.labels?'<b>'+c.o.labels[b]+'</b><br>':'')+'Balance '+money(c.ys[b]);t.style.display='block';t.style.left=Math.min(c.x[b]/c.W*100,78)+'%';t.style.top='4px'}
 const slug=n=>n.replace(/\W/g,'');
 function book(b,imp){const a=b.acct||{},o=b.open_pos,g=b.gate,lr=b.learn||{},id=slug(b.name);const live=(b.trades||[]).filter(t=>!t.blocked);
-let h=`<div class="row"><h2>${b.name}</h2><span class="pill ${a.status==='ok'?'':'off'}">${a.status||'ok'}</span><span class="pill ${g.ready?'on':''}">${g.ready?'Live gate passed':'Live gate: not yet'}</span><span class="sep" style="flex:1"></span>
+let h=`<div class="row"><h2>${b.name}</h2><span class="pill ${!a.status||a.status==='ok'?'':String(a.status).startsWith('PASSED')?'on':'off'}">${a.status||'ok'}</span><span class="pill ${g.ready?'on':''}">${g.ready?'Live gate passed':'Live gate: not yet'}</span><span class="sep" style="flex:1"></span>
 <button class="sec" ${imp.running?'disabled':''} onclick="post('/api/improve',{name:'${b.name}',gens:15})">Improve strategy</button><button class="ghost" onclick="if(confirm('Erase this book\\'s paper trades?'))post('/api/book/reset',{name:'${b.name}'})">Reset</button></div>
 <div class="mute" style="margin-top:4px">${b.strategy}</div><div class="mute">History: train t ${f(b.seed.t_tr)}, validation t ${f(b.seed.t_va)} &middot; ${b.status||'idle'}${b.last_bar?' &middot; last closed bar '+b.last_bar+' ET':''}${b.price?' &middot; NQ '+f(b.price):''}${b.error?' &middot; <span class="warn">'+b.error+'</span>':''}</div>
-<div class="tiles"><div class="tile"><span>Balance${a.open_usd?' (incl. open)':''}</span><b class="${(a.total??a.balance)>=0?'good':'bad'}">${money(a.total??a.balance)}</b>${a.open_usd?`<span>closed ${money(a.balance)} &middot; open ${money(a.open_usd)}</span>`:''}</div><div class="tile"><span>Trailing floor</span><b>${money(a.floor)}</b></div><div class="tile"><span>To $1,500 target</span><b>${money(a.to_target)}</b></div><div class="tile"><span>Trades (blocked)</span><b>${live.length} (${b.n_shadow||0})</b></div><div class="tile"><span>Open trade</span><b style="font-size:12.5px">${o?o.side+' @ '+f(o.entry)+' '+money(o.unreal_usd):'none'}</b></div></div>`;
-h+=line(a.equity,{key:b.name,labels:live.map(t=>t.date.slice(5)+' '+t.time)});
+<div class="tiles"><div class="tile"><span>Balance${a.open_usd?' (incl. open)':''}</span><b class="${(a.total??a.balance)>=0?'good':'bad'}">${money(a.total??a.balance)}</b>${a.open_usd?`<span>closed ${money(a.balance)} &middot; open ${money(a.open_usd)}</span>`:''}</div><div class="tile"><span>Trailing floor</span><b>${money(a.floor)}</b></div><div class="tile"><span>To $1,500 target</span><b>${money(a.to_target)}</b></div><div class="tile"><span>Trades counted</span><b>${a.n_counted??live.length}</b>${(b.n_shadow||a.n_skipped)?`<span>${b.n_shadow||0} blocked by rules &middot; ${a.n_skipped||0} skipped</span>`:''}</div><div class="tile"><span>Open trade</span><b style="font-size:12.5px">${o?o.side+' @ '+f(o.entry)+' '+money(o.unreal_usd):'none'}</b></div></div>`;
+h+=line(a.equity,{key:b.name,labels:a.labels});
 if(b.replay){const r=b.replay;h+=`<h3>Replay of ${r.date} (${r.bars} bars, not counted)</h3>`+(r.trades.length?tbl(r.trades):'<div class="mute">No setups in that session.</div>')+`<div class="mute">Replay P&L ${money(r.usd)}</div>`}
-h+=`<details><summary>Trades (${(b.trades||[]).length})</summary>${tbl((b.trades||[]).slice().reverse().slice(0,40))}</details>`;
+h+=`<details><summary>Trades (${b.n_trades??(b.trades||[]).length}${(b.n_trades||0)>40?', newest 40 shown':''})</summary>${tbl((b.trades||[]).slice().reverse().slice(0,40))}</details>`;
 h+=`<details><summary>What it learned ${lr.rules&&lr.rules.length?'('+lr.rules.length+' rule'+(lr.rules.length>1?'s':'')+')':''}</summary><div class="row" style="margin:8px 0"><label class="mute"><input type="checkbox" ${lr.auto?'checked':''} onchange="post('/api/book/autolearn',{name:'${b.name}',on:this.checked})"> Apply learned rules automatically</label></div>
 <div class="mute">A rule blocks a condition only after 20+ trades there AND losses beyond chance (t &le; -2). Blocked trades keep being tracked as shadow trades, so a rule that was wrong gets lifted.</div>`+
 ((lr.rules||[]).length?'<table><tr><th>Rule</th><th>Trades</th><th>Avg $</th><th>t</th></tr>'+lr.rules.map(r=>`<tr><td>Skip ${r.feature.replace('_',' ')} = ${r.value}</td><td>${r.n}</td><td class="bad">${money(r.avg)}</td><td>${f(r.t)}</td></tr>`).join('')+'</table>':'<div class="mute" style="margin-top:6px">No rules yet.</div>')+
@@ -117,8 +101,8 @@ return `<div class="row"><h2>Live trading</h2><span class="pill ${ready&&!L.kill
 <p class="mute">Vest Markets is a crypto perpetuals venue: these NQ strategies cannot trade there. It is in the browser for your account, not for this bot.</p>`}
 function bugCard(s){const b=s.update.bug||{};return `<div class="row"><h2>Report a bug</h2></div>
 <p class="mute">Reports go to your GitHub repo as issues. A scheduled Claude agent reads them every day, fixes the code, checks the fix on a Windows test machine, and replies on the issue. Then press Update in Prop Pimpin'. Reports include the app's error log and recent activity, never your token or logins.</p>
-<input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
-<textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:#0a0e13;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
+<input id="bugT" placeholder="Short title, e.g. 'Topstep button does nothing'" style="width:100%;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px;margin-bottom:6px">
+<textarea id="bugN" rows="3" placeholder="What did you do, what happened, what did you expect?" style="width:100%;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"></textarea>
 <div class="row" style="margin-top:6px"><button ${b.sending||!s.update.has_token?'disabled':''} onclick="post('/api/bug',{title:$('bugT').value,note:$('bugN').value});$('bugT').value='';$('bugN').value=''">${b.sending?'Sending...':'Send report'}</button>${!s.update.has_token?'<span class="mute">Needs the one-time GitHub key (Check for Updates).</span>':''}${b.last?`<span class="good">Sent: ${b.last.split('/').pop()}</span>`:''}${b.error?`<span class="warn">${b.error}</span>`:''}</div>`}
 let MODAL=null;
 function openM(k){MODAL=k;$('modal').style.display='flex';CACHE.modalBox=null;tick()}
@@ -138,8 +122,8 @@ function keyBox(s){return mhead('Set up updates (one time)')+`<p>Your builds liv
 <div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>{closeM();openVer()})">Save</button></div>`}
 function setBox(s){const st=s.settings,u=s.update;const chk=(k,lab,sub)=>`<div class="set"><div>${lab}${sub?`<div class="mute" style="font-size:12px">${sub}</div>`:''}</div><input type="checkbox" ${st[k]?'checked':''} onchange="post('/api/settings',{${k}:this.checked})"></div>`;
 return mhead('&#9881; Settings')+`<h3>Paper trading</h3>${chk('auto_start','Start paper trading when the app opens')}
-<div class="set"><div>Fees per round turn ($)<div class="mute" style="font-size:12px">Commission + exchange fees on 1 MNQ</div></div><input type="number" step="0.1" min="0" value="${st.fee_usd}" onchange="post('/api/settings',{fee_usd:this.value})"></div>
-<div class="set"><div>Slippage (ticks)<div class="mute" style="font-size:12px">On stops, time stops, session close and market entries</div></div><input type="number" step="0.5" min="0" value="${st.slip_ticks}" onchange="post('/api/settings',{slip_ticks:this.value})"></div>
+<div class="set"><div>Fees per round turn ($)<div class="mute" style="font-size:12px">Commission + exchange fees on 1 MNQ</div></div><input type="number" step="0.1" min="0" value="${st.fee_usd}" onchange="post('/api/settings',{fee_usd:this.value}).then(()=>{CACHE.modalBox=null;this.blur();tick()})"></div>
+<div class="set"><div>Slippage (ticks)<div class="mute" style="font-size:12px">On stops, time stops, session close and market entries</div></div><input type="number" step="0.5" min="0" value="${st.slip_ticks}" onchange="post('/api/settings',{slip_ticks:this.value}).then(()=>{CACHE.modalBox=null;this.blur();tick()})"></div>
 <h3>Learning and self-improvement</h3>${chk('auto_improve','Improve every book after each close','4:15 pm ET weekdays; switches only when clearly better on unseen data')}
 ${s.books.map(b=>`<div class="set"><div>Apply learned rules: ${b.name}</div><input type="checkbox" ${b.learn.auto?'checked':''} onchange="post('/api/book/autolearn',{name:'${b.name}',on:this.checked})"></div>`).join('')}
 <h3>Browser</h3><div class="set"><div>Site the browser opens first<div class="mute" style="font-size:12px">Takes effect next time the app opens</div></div><select onchange="post('/api/settings',{home_site:this.value})">${s.sites.map(n=>`<option ${n===st.home_site?'selected':''}>${n}</option>`).join('')}</select></div>
