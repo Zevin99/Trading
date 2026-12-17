@@ -44,25 +44,39 @@ def latest(token=None):
     return best
 
 
-def install(token, here, log=print):
-    """Download the newest installer (public) and run it silently into this same folder. It replaces the program files
-    only: your paper records, learned rules, browser logins and data stay. The installer reopens the app when done."""
+def install(token, here, log=print, progress=None):
+    """Download the newest installer (public), then hand over to a small script that waits for the app to close,
+    installs silently into this same folder (program files only: records, rules, logins and data stay), and reopens
+    the app. Everything the script does is written to update.log next to the app."""
     lt = latest(token)
     if not lt: raise RuntimeError("no published build found")
     log("downloading build #%d (%.0f MB)..." % (lt["run"], lt["size"] / 1e6))
     stage = os.path.join(here, "_update")
     os.makedirs(stage, exist_ok=True)
     setup = os.path.join(stage, "TradeDesk-Setup.exe")
+    total, got = float(lt["size"] or 1), 0
     with _net.urlopen(urllib.request.Request(lt["url"], headers={"User-Agent": UA["User-Agent"]}), timeout=900) as r, open(setup, "wb") as f:
         while True:
             chunk = r.read(1 << 20)
             if not chunk: break
-            f.write(chunk)
-    if os.path.getsize(setup) < 1e6: raise RuntimeError("the download looks incomplete; try again")
+            f.write(chunk); got += len(chunk)
+            if progress: progress(min(0.999, got / total))
+    if os.path.getsize(setup) < 0.98 * total: raise RuntimeError("the download stopped early (%.0f of %.0f MB); try again" % (got / 1e6, total / 1e6))
+    exe = os.path.join(here, "TradeDesk.exe")
     bat = os.path.join(here, "apply_update.bat")
-    open(bat, "w").write('@echo off\ntimeout /t 4 /nobreak >nul\nrmdir /s /q "%%~dp0.numba_cache"\n"%s" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS "/DIR=%s"\n' % (setup, here))
-    log("update ready; the app will close, install and reopen")
-    subprocess.Popen(["cmd", "/c", bat], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    open(bat, "w").write(
+        '@echo off\r\n'
+        'cd /d "%~dp0"\r\n'
+        'echo %DATE% %TIME% update to build ' + str(lt["run"]) + ' starting >> "%~dp0update.log"\r\n'
+        'ping -n 6 127.0.0.1 >nul\r\n'                                   # wait ~5 s for the app to close (works without a console)
+        'taskkill /F /IM TradeDesk.exe >nul 2>&1\r\n'                     # make sure no old copy holds the files
+        'ping -n 2 127.0.0.1 >nul\r\n'
+        'if exist "%~dp0.numba_cache" rmdir /s /q "%~dp0.numba_cache"\r\n'
+        '"' + setup + '" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL "/DIR=' + here + '" "/LOG=' + os.path.join(here, "update-install.log") + '"\r\n'
+        'echo %DATE% %TIME% installer finished with code %ERRORLEVEL% >> "%~dp0update.log"\r\n')   # the installer reopens the app
+    log("update downloaded; the app will close, install and reopen")
+    if progress: progress(1.0)
+    subprocess.Popen(["cmd", "/c", bat], cwd=here, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | 0x00000008)  # DETACHED_PROCESS
     return lt
 
 

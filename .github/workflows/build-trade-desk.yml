@@ -93,6 +93,27 @@ jobs:
           try { Invoke-WebRequest http://127.0.0.1:8802/api/state -UseBasicParsing | Out-Null; Write-Host "engine answered" } catch { Write-Host "::error::engine did not answer"; exit 1 }
           Write-Host "window responding, engine up"
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+      - name: End-to-end update test (click Update inside the installed app; it must reopen on the downloaded build)
+        shell: pwsh
+        run: |
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:PORT = "8840"; Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue; Remove-Item Env:TD_SELFTEST -ErrorAction SilentlyContinue
+          $before = (Get-Content C:\tdtest\version.json -Raw | ConvertFrom-Json).run
+          Start-Process C:\tdtest\TradeDesk.exe | Out-Null
+          $up = $false; for ($i=0; $i -lt 40; $i++) { Start-Sleep 3; try { Invoke-WebRequest http://127.0.0.1:8840/api/ping -UseBasicParsing | Out-Null; $up = $true; break } catch {} }
+          if (-not $up) { Write-Host "::error::update test: app did not start"; exit 1 }
+          Invoke-WebRequest http://127.0.0.1:8840/api/update/install -Method POST -Body '{}' -UseBasicParsing | Out-Null
+          $t0 = Get-Date; $after = $before; $back = $false
+          for ($i=0; $i -lt 80; $i++) {
+            Start-Sleep 3
+            try { $after = (Get-Content C:\tdtest\version.json -Raw | ConvertFrom-Json).run } catch {}
+            if ($after -ne $before) { try { Invoke-WebRequest http://127.0.0.1:8840/api/ping -UseBasicParsing | Out-Null; $back = $true; break } catch {} }
+          }
+          $secs = [int]((Get-Date) - $t0).TotalSeconds
+          $log = if (Test-Path C:\tdtest\update.log) { (Get-Content C:\tdtest\update.log -Raw) -replace "`r?`n"," | " } else { "no update.log" }
+          Write-Host ("::notice::update test: build {0} -> {1}, app back={2}, {3}s. log: {4}" -f $before,$after,$back,$secs,$log)
+          Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (($after -eq $before) -or (-not $back)) { Write-Host "::error::the in-app update did not complete"; exit 1 }
       - uses: actions/upload-artifact@v4
         with: {name: TradeDesk-Setup, path: trade-desk/installer_out/TradeDesk-Setup.exe, compression-level: 0}
       - name: Publish the installer for the app's Update button (public release, no key needed)

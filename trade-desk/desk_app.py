@@ -28,7 +28,7 @@ SET_PATH = os.path.join(STATE_DIR, "settings.json")
 DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ")
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
-UPD = dict(checking=False, latest=None, error=None, installing=False)
+UPD = dict(checking=False, latest=None, error=None, installing=False, progress=0.0)
 TOKEN_PATH = os.path.join(HERE, "update_token.txt")
 
 
@@ -471,11 +471,13 @@ def check_update():
 
 
 def install_update():
-    UPD.update(installing=True, error=None)
+    UPD.update(installing=True, error=None, progress=0.0)
     try:
         if not FROZEN: raise RuntimeError("updates install into the .exe build, not when running from source")
-        updater.install(token(), HERE, log); time.sleep(1); os._exit(3)   # 3 tells the window to close too
-    except Exception as ex: UPD["error"] = str(ex)
+        updater.install(token(), HERE, log, progress=lambda f: UPD.__setitem__("progress", f))
+        time.sleep(1.5); os._exit(3)                         # 3 tells the window to close too
+    except Exception as ex:
+        UPD["error"] = str(ex); log("update failed:", ex)
     UPD["installing"] = False
 
 
