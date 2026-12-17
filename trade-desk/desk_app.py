@@ -350,6 +350,12 @@ def serve(port=None):
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])
     apply_costs()
+    def catch_up():                                        # bring every book's balance up to date on open
+        for b in BOOKS.values():
+            if b.t0:
+                try: b.poll(); b.s["error"] = None
+                except Exception as ex: b.s["error"] = "feed: %s" % ex
+    threading.Thread(target=catch_up, daemon=True).start()
     if SETTINGS.get("auto_start"): DESK.start(); log("paper trading started automatically (Settings)")
     log("engine ready")
     t0 = time.time()

@@ -96,6 +96,7 @@ class Book:
         st = json.load(open(self.path)) if os.path.exists(self.path) else {}
         self.trades, self.t0 = st.get("trades", []), st.get("t0")
         self.auto_learn = st.get("auto_learn", auto_learn)
+        self.s = {}
         self.s = dict(name=name, strategy=describe(genome), status="idle", error=None, open_pos=None, last_bar=None,
                       price=None, replay=None)
         self.refresh()
@@ -108,71 +109,96 @@ class Book:
         self.rules_learned = rules if self.auto_learn else []
         live = [t for t in self.trades if not t.get("blocked")]
         acct = account(live, self.rules)
+        op = self.s.get("open_pos") if hasattr(self, "s") else None
+        acct["open_usd"] = float(op["unreal_usd"]) if op and not op.get("blocked") else 0.0
+        acct["total"] = acct["balance"] + acct["open_usd"]
         self.s.update(acct=acct, learn=dict(tables=tables, rules=rules, auto=self.auto_learn), gate=gate(self.trades, acct),
                       n_shadow=sum(1 for t in self.trades if t.get("blocked")))
 
     def reset(self):
         self.trades, self.t0 = [], pd.Timestamp.now(tz=NY).isoformat(); self.save(); self.refresh()
 
-    def session(self, replay=False):
+    def bars(self):
+        """Regular-hours bars of every session the free feed still has (about a week), closed bars only."""
         now = pd.Timestamp.now(tz=NY)
-        df = fetch("1m", "2d") if self.tf == 1 else fetch("5m", "5d")
+        df = fetch("1m", "7d") if self.tf == 1 else fetch("5m", "5d")
         price = float(df.close.iloc[-1])
         mins = df.index.hour * 60 + df.index.minute
         df = df[(mins >= OPEN_MIN) & (mins < OPEN_MIN + self.slots * self.tf)]
-        if df.empty:
-            return None, price, now
-        date = df.index[-1].strftime("%Y-%m-%d")
-        df = df[df.index.strftime("%Y-%m-%d") == date]
         df = df[df.index + pd.Timedelta(minutes=self.tf) <= now]
-        return (df if len(df) >= 3 else None), price, now
+        return df, price, now
+
+    def run_day(self, day_df, trend, vr):
+        slot = ((day_df.index.hour * 60 + day_df.index.minute - OPEN_MIN) // self.tf).astype(int)
+        O, H, L, C = (np.full((1, self.slots), np.nan) for _ in range(4))
+        O[0, slot], H[0, slot], L[0, slot], C[0, slot] = day_df.open.values, day_df.high.values, day_df.low.values, day_df.close.values
+        data = dict(O=O, H=H, L=L, C=C, FL=np.full((1, self.slots), np.nan), trend=np.array([trend]), vr=np.array([vr]))
+        return sim.run(data, to_params(self.g, self.max_risk), full="detail"), C
+
+    def record(self, date, day_df, trend, vr, pnl, side, risk, mae, xx, i):
+        j, how = int(xx[i, 0]), int(xx[i, 2])
+        ets = day_df.index[0].normalize() + pd.Timedelta(minutes=OPEN_MIN + j * self.tf)
+        hh = ets.hour * 60 + ets.minute
+        rec = dict(date=date, slot=j, time=ets.strftime("%H:%M"), side="LONG" if side[i] == 1 else "SHORT",
+                   entry=float(xx[i, 3]), exit=float(xx[i, 4]), pts=float(pnl[i]), usd=float(pnl[i] * self.rules["usd_per_pt"]),
+                   risk_pts=float(risk[i]), mae_usd=float(mae[i] * self.rules["usd_per_pt"]),
+                   why=("trailing stop" if how == 0 and pnl[i] > 0 else ["stop", "target", "time stop", "session end"][how]),
+                   half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)),
+                   with_trend=("yes" if trend == side[i] else "no" if trend else "flat"),
+                   day_type={1.0: "after wide day", -1.0: "after narrow day"}.get(vr, "unknown"))
+        hit = blocked_by(rec, self.rules_learned)
+        if hit:
+            rec["blocked"] = "learned rule: %s = %s" % (hit[0]["feature"], hit[0]["value"])
+        return ets, how, rec
 
     def poll(self, replay=False):
-        df, price, now = self.session(replay)
+        df, price, now = self.bars()
         self.s["price"] = price
-        if df is None:
+        if df.empty:
             self.s["status"] = "waiting for the 09:30 ET open"; return
-        date = df.index[0].strftime("%Y-%m-%d")
-        slot = ((df.index.hour * 60 + df.index.minute - OPEN_MIN) // self.tf).astype(int)
-        O, H, L, C = (np.full((1, self.slots), np.nan) for _ in range(4))
-        O[0, slot], H[0, slot], L[0, slot], C[0, slot] = df.open.values, df.high.values, df.low.values, df.close.values
-        trend, vr = regime(date)
-        data = dict(O=O, H=H, L=L, C=C, FL=np.full((1, self.slots), np.nan), trend=np.array([trend]), vr=np.array([vr]))
-        pnl, day, risk, mae, side, conf, xx = sim.run(data, to_params(self.g, self.max_risk), full="detail")
-        over = replay or now.strftime("%H%M") >= "1600" or date != now.strftime("%Y-%m-%d")
-        t0 = pd.Timestamp(self.t0) if self.t0 else now
-        have = {(t["date"], t["slot"]) for t in self.trades}
-        rep, self.s["open_pos"] = [], (None if not replay else self.s["open_pos"])
-        for i in range(len(pnl)):
-            j, how = int(xx[i, 0]), int(xx[i, 2])
-            ets = df.index[0].normalize() + pd.Timedelta(minutes=OPEN_MIN + j * self.tf)
-            if ets < t0 and not replay:
-                continue
-            hh = ets.hour * 60 + ets.minute
-            rec = dict(date=date, slot=j, time=ets.strftime("%H:%M"), side="LONG" if side[i] == 1 else "SHORT",
-                       entry=float(xx[i, 3]), exit=float(xx[i, 4]), pts=float(pnl[i]), usd=float(pnl[i] * self.rules["usd_per_pt"]),
-                       risk_pts=float(risk[i]), mae_usd=float(mae[i] * self.rules["usd_per_pt"]),
-                       why=("trailing stop" if how == 0 and pnl[i] > 0 else ["stop", "target", "time stop", "session end"][how]),
-                       half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)),
-                       with_trend=("yes" if trend == side[i] else "no" if trend else "flat"),
-                       day_type={1.0: "after wide day", -1.0: "after narrow day"}.get(vr, "unknown"))
-            hit = blocked_by(rec, self.rules_learned)
-            if hit:
-                rec["blocked"] = "learned rule: %s = %s" % (hit[0]["feature"], hit[0]["value"])
-            if replay:
-                rep.append(rec)
-            elif how == 3 and not over:
-                rec["unreal_usd"] = float((side[i] * (float(C[0][np.isfinite(C[0])][-1]) - xx[i, 3]) - sim.FEE) * self.rules["usd_per_pt"])
-                self.s["open_pos"] = rec
-            elif (date, j) not in have:
-                self.trades.append(rec); have.add((date, j)); self.save(); self.refresh()
+        dates = sorted(set(df.index.strftime("%Y-%m-%d")))
         if replay:
+            dates = dates[-1:]
+        t0 = pd.Timestamp(self.t0) if self.t0 else now
+        today = now.strftime("%Y-%m-%d")
+        have = {(t["date"], t["slot"]) for t in self.trades}
+        open_pos, rep, added, last_df = None, [], 0, None
+        for date in dates:
+            if not replay and date < t0.strftime("%Y-%m-%d"):
+                continue                                     # never before you first pressed Start
+            day_df = df[df.index.strftime("%Y-%m-%d") == date]
+            if len(day_df) < 3:
+                continue
+            last_df = day_df
+            trend, vr = regime(date)
+            (pnl, day, risk, mae, side, conf, xx), C = self.run_day(day_df, trend, vr)
+            over = replay or date != today or now.strftime("%H%M") >= "1600"
+            for i in range(len(pnl)):
+                ets, how, rec = self.record(date, day_df, trend, vr, pnl, side, risk, mae, xx, i)
+                if replay:
+                    rep.append(rec); continue
+                if ets < t0:
+                    continue
+                if how == 3 and not over:                    # still open right now
+                    last_c = float(C[0][np.isfinite(C[0])][-1])
+                    rec["unreal_usd"] = float((side[i] * (last_c - xx[i, 3]) - sim.FEE - sim.SLIP) * self.rules["usd_per_pt"])
+                    open_pos = rec
+                elif (date, rec["slot"]) not in have:
+                    self.trades.append(rec); have.add((date, rec["slot"])); added += 1
+        if replay:
+            if last_df is None: self.s["status"] = "no session to replay"; return
             live = [t for t in rep if not t.get("blocked")]
-            self.s["replay"] = dict(date=date, bars=len(df), trades=rep, usd=float(sum(t["usd"] for t in live)))
+            self.s["replay"] = dict(date=dates[-1], bars=len(last_df), trades=rep, usd=float(sum(t["usd"] for t in live)))
             return
-        self.s["last_bar"] = df.index[-1].strftime("%H:%M")
-        self.s["status"] = "session closed, waiting for the next open" if over else "watching %s (trend %s)" % (date, {1: "up", -1: "down", 0: "flat"}[trend])
-
+        self.trades.sort(key=lambda t: (t["date"], t["slot"]))
+        if added:
+            self.save()
+        self.s["open_pos"] = open_pos
+        self.refresh()
+        if last_df is not None:
+            self.s["last_bar"] = last_df.index[-1].strftime("%m-%d %H:%M")
+        live_now = dates and dates[-1] == today and now.strftime("%H%M") < "1600"
+        self.s["status"] = ("watching today's session" if live_now else "market closed; waiting for the next open") + (" (caught up %d trade%s)" % (added, "s" if added != 1 else "") if added else "")
 
 class Desk:
     """Runs every book on one timer."""
