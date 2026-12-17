@@ -155,6 +155,47 @@ def where_to_buy(market="NAS100"):
     return dict(market=mk["name"], via=mk["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=[])
 
 
+from engine.scanlearn import ScanLearner
+SCANS = ScanLearner(os.path.join(STATE_DIR, "scan_obs.json"))
+EDGE_CACHE = dict(t=0.0, rows=[])
+
+
+def scan_market(key, call=None):
+    """One scan: the closed 1-minute bars and live zones the mascot reads -> a learning observation."""
+    import pandas as pd
+    lz = live_zones(key)
+    if not lz: return None
+    df = desk.fetch("1m", "1d", MARKETS[key]["sym"])
+    df = df[df.index + pd.Timedelta(minutes=1) <= pd.Timestamp.now(tz=desk.NY)]
+    if len(df) > 1: df = df.iloc[:-1]
+    if call is None:
+        s = lz.get("sig"); call = ("LONG" if s["side"] > 0 else "SHORT") if s and s.get("status") == "open" else "none"
+    SCANS.record(key, df.tail(400), lz["zones"], call)
+    return df
+
+
+def edges_cached():
+    if time.time() - EDGE_CACHE["t"] > 60:
+        EDGE_CACHE["rows"] = SCANS.edges(15); EDGE_CACHE["t"] = time.time()
+    return EDGE_CACHE["rows"]
+
+
+def scan_loop():
+    """Learns from every market every minute, even when Vest isn't open in the browser."""
+    import pandas as pd
+    for key in MARKETS:                                        # first: the last week of history, as if scanned
+        try:
+            df = desk.fetch("1m", "7d", MARKETS[key]["sym"])
+            df = df[df.index + pd.Timedelta(minutes=1) <= pd.Timestamp.now(tz=desk.NY)]
+            log("scan backfill %s: %d past bars" % (key, SCANS.backfill(key, df)))
+        except Exception as ex: log("scan backfill %s:" % key, ex)
+    while True:
+        for key in MARKETS:
+            try: scan_market(key)
+            except Exception as ex: log("scan %s:" % key, ex)
+        time.sleep(60)
+
+
 SIGNAL = dict(book=None, t=0.0, data=None)
 MJ_PATH = os.path.join(STATE_DIR, "mascot_journal.json")
 MJ = json.load(open(MJ_PATH)) if os.path.exists(MJ_PATH) else []
@@ -253,6 +294,21 @@ def mascot_lines(market="NAS100"):
             p = v["pos"]
             lines.append("<b>%s</b> is %s from %s (%s)" % (BOTS.meta[b.id]["label"], "LONG" if p["side"] > 0 else "SHORT", "{:,.2f}".format(p["entry"]), ("+$%.0f" if p["unreal_usd"] >= 0 else "-$%.0f") % abs(p["unreal_usd"])))
             lines.append("Its size: <b>%s %s</b>" % (("%.3f" % p["qty"]) if p.get("acct") == "vest" else p["qty"], "units on Vest" if p.get("acct") == "vest" else botmod.PLAN.get("contract", "MNQ")))
+    try:
+        sm = SCANS.summary(); E = edges_cached()
+        now = [o for o in SCANS.obs[-60:] if o["m"] == key]
+        if now:
+            f = now[-1]["f"]
+            for e in [e for e in E if e["market"] == key and e["verdict"] in ("EDGE", "watching") and f.get(e["feature"]) == e["value"]][:2]:
+                lines.append("%s: when %s = <b>%s</b>, %s moved <b>%s%.2f ATR</b> in 15 min on average (%d scans, %d%% up, t %.1f vs bar %.1f)%s"
+                             % ("<b style='color:#4ade80'>EDGE I found</b>" if e["verdict"] == "EDGE" else "<b style='color:#fbbf24'>Watching</b>",
+                                e["feature"].replace("_", " "), e["value"], mk["name"], "+" if e["avg_atr"] >= 0 else "", e["avg_atr"], e["n"], round(100 * e["up"]), e["t"], e["bar"],
+                                "" if e["verdict"] == "EDGE" else " &middot; not proven yet"))
+        ne = sum(1 for e in E if e["verdict"] == "EDGE")
+        lines.append("Learning from every scan: %d scans, %d scored. %s" % (sm["scans"], sm["resolved"],
+                     ("%d edge%s beat chance so far." % (ne, "" if ne == 1 else "s")) if ne else "No edge has beaten chance yet."))
+    except Exception:
+        pass
     lines.append("Paper trading only &middot; Live is locked")
     return lines
 
@@ -467,6 +523,76 @@ def adopt(name):
 
 
 JOURNAL_CSV = os.path.join(HERE, "trade_journal.csv")
+JOURNAL_DIR = os.path.join(HERE, "journal")              # one file per day: everything the mascot reads
+MREADS = dict(last={}, rows=[], lock=threading.Lock())
+READ_COLS = ["time", "market", "feed", "feed_price", "vest_price", "last_bar", "zones", "call", "plan", "leverage", "paper", "said"]
+
+
+def _strip(h):
+    import re, html as _h
+    return _h.unescape(re.sub(r"<[^>]+>", "", str(h or ""))).replace("\n", " ").strip()
+
+
+def _append_csv(name, cols, row):
+    import csv
+    os.makedirs(JOURNAL_DIR, exist_ok=True)
+    p = os.path.join(JOURNAL_DIR, name)
+    new = not os.path.exists(p)
+    with open(p, "a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        if new: w.writeheader()
+        w.writerow(row)
+
+
+def journal_tick(market, price):
+    """Every live Vest price the paper chart sends the mascot."""
+    try:
+        import pandas as pd
+        t = pd.Timestamp.now(tz=desk.NY)
+        _append_csv("vest_ticks_%s.csv" % t.strftime("%Y-%m-%d"), ["time", "market", "price"], dict(time=t.strftime("%H:%M:%S"), market=market, price=price))
+    except Exception as ex:
+        log("tick journal:", ex)
+
+
+def journal_read(mkt, sig, wtb, lines, paper):
+    """One row per mascot reading: the price it saw, the candle, the zones, its call, the plan and leverage, the paper
+    account and everything it said. Written when anything changes, and at least once a minute per market."""
+    try:
+        import pandas as pd
+        key = market_of(mkt); t = pd.Timestamp.now(tz=desk.NY); fmt = lambda v: "%.2f" % v if isinstance(v, (int, float)) else ""
+        vp = BOTS.vest_px.get(key)
+        row = dict(time=t.strftime("%Y-%m-%d %H:%M:%S"), market=MARKETS[key]["name"], feed=MARKETS[key]["via"],
+                   feed_price=fmt((wtb or {}).get("px")), vest_price=fmt(vp[0]) if vp and time.time() - vp[1] < 120 else "",
+                   last_bar=(lambda b: "%s O%s H%s L%s C%s" % tuple(b) if b else "")(((wtb or {}).get("bars") or [None])[-1]),
+                   zones="; ".join("%s %s-%s" % ("BUY" if z["side"] > 0 else "SELL", fmt(z["lo"]), fmt(z["hi"])) for z in (wtb or {}).get("zones", [])),
+                   call=("%s: %s" % (sig.get("side"), _strip(sig.get("html")))) if sig else "",
+                   plan=(lambda p: "%s %s entry %s stop %s target %s" % (p["kind"], "BUY" if p["side"] > 0 else "SELL", fmt(p["entry"]), fmt(p["stop"]), fmt(p["target"])) if p else "")((wtb or {}).get("plan")),
+                   leverage="", paper="", said=" | ".join(_strip(l) for l in (lines or [])))
+        p = (wtb or {}).get("plan")
+        if p:
+            v = botmod.trade_plan(p["side"], p["entry"], p["stop"], "Vest $500")
+            if v: row["leverage"] = "%.3f units = %.1fx on $%g (risk $%.2f)" % (v["contracts"], v["leverage"], v["acct_size"], v["risk_usd"])
+        if paper:
+            ps = paper.get("pos")
+            row["paper"] = "capital $%s, %s left%s" % (paper.get("capital"), paper.get("left"), (" | %s %s @ %s" % ("LONG" if ps["side"] > 0 else "SHORT", ps.get("qty"), ps.get("entry"))) if ps else "")
+        sigkey = tuple(row[k] for k in ("zones", "call", "plan", "paper"))
+        with MREADS["lock"]:
+            last = MREADS["last"].get(key)
+            if last and last[0] == sigkey and time.time() - last[1] < 60: return
+            MREADS["last"][key] = (sigkey, time.time())
+            MREADS["rows"].append(row); del MREADS["rows"][:-500]
+            _append_csv("mascot_reads_%s.csv" % t.strftime("%Y-%m-%d"), READ_COLS, row)
+    except Exception as ex:
+        log("mascot journal:", ex)
+
+
+def mascot_reads_today():
+    if MREADS["rows"]: return list(reversed(MREADS["rows"]))
+    import csv, glob
+    fs = sorted(glob.glob(os.path.join(JOURNAL_DIR, "mascot_reads_*.csv")))
+    if not fs: return []
+    try: return list(reversed(list(csv.DictReader(open(fs[-1], encoding="utf-8")))[-500:]))
+    except Exception: return []
 JSTATE = dict(sig=None, t=0.0)
 
 
@@ -547,7 +673,7 @@ def day_meter():
 def journal_view(q=""):
     rows = journal_rows()
     sources = sorted({r["source"] for r in rows})
-    return dict(rows=rows[:800], total=len(rows), sources=sources, file=JOURNAL_CSV)
+    return dict(rows=rows[:800], total=len(rows), sources=sources, file=JOURNAL_CSV, reads=mascot_reads_today()[:300], folder=JOURNAL_DIR)
 
 
 def state():
@@ -575,6 +701,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith("/api/edges"):
+            return self.send(json.dumps(clean(dict(summary=SCANS.summary(), edges=edges_cached()[:150]))))
         if self.path.startswith("/api/journal"):
             return self.send(json.dumps(clean(journal_view())))
         if self.path.startswith("/api/mascot"):
@@ -594,7 +722,12 @@ class H(BaseHTTPRequestHandler):
                 v = vb.view(BOTS.price_for(vb))
                 paper = dict(pos=v["pos"], capital=v["acct"].get("capital"), left=v["acct"].get("drawdown_left"), day=v["day"], status=v["acct"]["status"],
                              risk=float(SETTINGS.get("vest_risk_usd", 3)), stop_pts=float(vb.params.get("stop", 10)), target_pts=float(vb.params.get("target", 20)))
-            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig, chart=wtb, paper=paper))))
+            lines = mascot_lines(mkt) if on else []
+            if on:
+                journal_read(mkt, sig, wtb, lines, paper)
+                try: scan_market(market_of(mkt), (sig or {}).get("side") if sig and sig.get("side") in ("LONG", "SHORT") else None)
+                except Exception: pass
+            return self.send(json.dumps(clean(dict(enabled=on, lines=lines, signal=sig, chart=wtb, paper=paper))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
@@ -679,14 +812,15 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/journal/open":
             write_journal(force=True)
             try:
-                if hasattr(os, "startfile"): os.startfile(JOURNAL_CSV)
+                os.makedirs(JOURNAL_DIR, exist_ok=True)
+                if hasattr(os, "startfile"): os.startfile(JOURNAL_DIR if q.get("what") == "folder" else JOURNAL_CSV)
                 else: ok = False
             except Exception: ok = False
         elif p == "/api/vest/price":
             try:
                 vp = float(q["price"])
                 if not (math.isfinite(vp) and vp > 0): raise ValueError
-                BOTS.vest_tick(market_of(q.get("market")), vp)
+                BOTS.vest_tick(market_of(q.get("market")), vp); journal_tick(market_of(q.get("market")), vp)
             except Exception: ok = False
         elif p == "/api/stop_all":
             for b in BOTS.bots.values():
@@ -782,6 +916,7 @@ def serve(port=None):
     srv = ThreadingHTTPServer(("127.0.0.1", port), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
+    threading.Thread(target=scan_loop, daemon=True).start()
     threading.Thread(target=check_update, daemon=True).start()   # so the button can say Update right away
     threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),

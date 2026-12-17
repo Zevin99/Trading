@@ -54,3 +54,22 @@ Use **Report a bug** at the bottom of the dashboard. Reports (and automatic cras
 
 ## Where things are kept
 In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, rules, settings), `backups`, `browser_profile` (logins), `trade-desk-error.log` (errors), `update_token.txt` (GitHub key).
+
+## Journal and learning from every scan
+- **📓 Journal** (top bar) has three tabs:
+  - **Trades**: every paper trade, with a note on what went right or wrong.
+  - **Mascot reads**: everything the mascot read and said, at every change and at least once a minute.
+  - **Edges it found**
+- Files, all of which open in Excel:
+  - `trade_journal.csv`
+  - `journal\mascot_reads_DATE.csv`
+  - `journal\vest_ticks_DATE.csv` (every live Vest price)
+- **Learning from scans:**
+  - Every minute the mascot scans NAS100, BTC and Gold. It writes down the situation: time, trend, momentum, place in the range, FVG zone, and its call.
+  - 5, 15 and 30 minutes later it scores what price actually did.
+  - On first start it also learns from the last week of 1-minute bars.
+- **What counts as an edge:**
+  - It needs 30+ non-overlapping scans.
+  - It must beat the chance bar for the number of patterns tested.
+  - "Watching" means promising, but it could still be luck.
+  - An edge from a week of data is not proven. Paper only.
