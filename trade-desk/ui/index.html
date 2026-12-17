@@ -24,9 +24,9 @@ button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall
 .set input[type=number],.set select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 8px;width:110px}
 .guide h3{color:var(--acc)}.guide p,.guide li{color:var(--ink)}
 </style></head><body>
-<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1><span class="sep"></span><button class="top" onclick="openM('conn')"><span id="connDot" class="dot" style="display:inline-block;background:#3a4452;margin-right:6px"></span>Connections</button><button class="top" onclick="openM('backups')">Backups</button><button class="top" onclick="openM('guide')">Guide</button><button class="top" onclick="openM('themes')">Themes</button><button class="top" onclick="openM('settings')" title="Settings" style="font-size:15px;padding:5px 11px">&#9881;</button><button class="top" id="verBtn" onclick="openVer()">Check for Updates</button><button class="stopall" onclick="if(confirm('STOP ALL: pause all paper trading and turn the Live kill switch on?'))post('/api/stop_all')">STOP All</button>
+<header><img src="/icon.png" style="width:30px;height:30px;border-radius:7px"><h1>Prop Pimpin'</h1><span class="sep"></span><button class="top" onclick="openM('conn')"><span id="connDot" class="dot" style="display:inline-block;background:#3a4452;margin-right:6px"></span>Connections</button><button class="top" onclick="openM('backups')">Backups</button><button class="top" onclick="openM('guide')">Guide</button><button class="top" onclick="openM('themes')">Themes</button><button class="top" onclick="openM('settings')" title="Settings" style="font-size:15px;padding:5px 11px">&#9881;</button><button class="top" id="verBtn" onclick="openVer()">Check for update</button><button class="stopall" onclick="if(confirm('STOP ALL: pause all paper trading and turn the Live kill switch on?'))post('/api/stop_all')">STOP All</button>
 <div style="flex-basis:100%;height:0"></div><button id="bStart" onclick="post('/api/desk/start')">Start paper trading</button><button class="sec" onclick="post('/api/desk/stop')">Pause</button><button class="sec" onclick="post('/api/desk/replay')" title="Run today's (or the last) session through every book, to check the feed and strategies">Replay session</button>
-<span id="run" class="pill">paused</span><span class="sep"></span><span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button>
+<span id="run" class="pill">paused</span><span class="sep"></span><span class="mute">Browser:</span><span id="sites"></span><button class="ghost" onclick="nav('back')">&larr;</button><button class="ghost" onclick="nav('forward')">&rarr;</button><button class="ghost" onclick="nav('reload')">&#x21bb;</button><button class="ghost" id="bToggle" onclick="toggleBrowser()" style="display:none">Hide / show browser</button>
 </header>
 <div id="modal" style="display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center" onclick="if(event.target===this)closeM()"><div class="card" style="width:min(720px,94vw);max-height:86vh;overflow:auto" id="modalBox"></div></div>
 <div id="guideSrc" class="guide" style="display:none"><h3>What it is</h3>
@@ -57,7 +57,7 @@ button.stopall{background:#f08a84;color:#2a0705;border-radius:8px}button.stopall
 </main>
 <script>
 const $=id=>document.getElementById(id),f=(x,d=2)=>x==null?'-':(+x).toFixed(d),money=x=>x==null?'-':(x<0?'-$':'$')+Math.abs(+x).toFixed(0);
-const site=n=>{if(window.pywebview&&pywebview.api)pywebview.api.open_site(n);else alert('The browser panel is part of the desktop app.')},nav=c=>{if(window.pywebview&&pywebview.api)pywebview.api.nav(c)};
+const HOST=()=>window.chrome&&window.chrome.webview;const site=n=>{if(HOST())chrome.webview.postMessage('site:'+n);else if(window.pywebview&&pywebview.api)pywebview.api.open_site(n);else alert('The browser is part of the desktop app.')},nav=c=>{if(HOST())chrome.webview.postMessage('nav:'+c);else if(window.pywebview&&pywebview.api)pywebview.api.nav(c)},toggleBrowser=()=>{if(HOST())chrome.webview.postMessage('browser:toggle')};
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b||{})}).then(r=>r.json()).then(()=>tick());
 const CH={},CACHE={};function setHTML(el,h){if(el&&CACHE[el.id]!==h){CACHE[el.id]=h;el.innerHTML=h}}
 function nice(mn,mx,n=4){const r=(mx-mn)||1,st=Math.pow(10,Math.floor(Math.log10(r/n))),m=[1,2,2.5,5,10].find(k=>r/(k*st)<=n)*st,lo=Math.floor(mn/m)*m,t=[];for(let v=lo;v<=mx+m*.5;v+=m)t.push(+v.toFixed(6));return t}
@@ -108,15 +108,18 @@ let MODAL=null;
 function openM(k){MODAL=k;$('modal').style.display='flex';CACHE.modalBox=null;tick()}
 function closeM(){MODAL=null;$('modal').style.display='none'}
 const mhead=t=>`<div class="row" style="margin-bottom:8px"><h2 style="font-size:16px">${t}</h2><span style="flex:1"></span><button class="ghost" onclick="closeM()">Close</button></div>`;
+let UPD_STATE='check';
+function setVer(t,cls,dis){const b=$('verBtn');b.textContent=t;b.className=cls||'top';b.disabled=!!dis}
 async function openVer(){let s=await (await fetch('/api/state')).json();
+if(UPD_STATE==='update'){setVer('Updating...','top',true);await post('/api/update/install');UPD_STATE='updating';return}
 if(!s.update.has_token){openM('key');return}
-$('verBtn').disabled=true;$('verBtn').textContent='Checking...';
+setVer('Checking...','top',true);
 await fetch('/api/update/check',{method:'POST',body:'{}'});
 for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,700));s=await (await fetch('/api/state')).json();if(!s.update.checking)break}
-$('verBtn').disabled=false;$('verBtn').textContent='Check for Updates';const u=s.update,l=u.latest;tick();
-if(u.error){alert('Could not check for updates:\n'+u.error);return}
-if(l&&l.run>u.current.run){if(confirm('A new version is available: build #'+l.run+' (you have build #'+u.current.run+').\n\nUpdate now? The app will close, update and reopen. Your paper records, learned rules and logins are kept.')){await post('/api/update/install');alert("Updating... Prop Pimpin' will close and reopen by itself in a minute.")}}
-else alert("You're up to date (build #"+u.current.run+").")}
+const u=s.update,l=u.latest;
+if(u.error){setVer('Check for update');alert('Could not check for updates:\n'+u.error);return}
+if(l&&l.run>u.current.run){UPD_STATE='update';setVer('Update','',false)}
+else{UPD_STATE='check';setVer('Up to date','top',false);setTimeout(()=>{if(UPD_STATE==='check')setVer('Check for update')},8000)}}
 function keyBox(s){return mhead('Set up updates (one time)')+`<p>Your builds live in your private GitHub repo, so the app needs a key to download them. You do this <b>once</b>; the key is saved on this computer and kept through every update.</p>
 <ol style="padding-left:18px"><li>Click <b>Open GitHub</b> and log in.</li><li><b>Repository access</b> &rarr; <b>Only select repositories</b> &rarr; <b>Zevin99/Trading</b>. Check <b>Actions</b> = Read-only and <b>Issues</b> = Read and write.</li><li><b>Generate token</b>, copy it, paste it below, press <b>Save</b>.</li></ol>
 <div class="row"><button class="sec" onclick="post('/api/open_key_page')">Open GitHub</button></div><div class="row" style="margin-top:10px"><input id="tok2" type="password" placeholder="github_pat_..." style="flex:1;background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 9px"><button onclick="post('/api/update/token',{token:$('tok2').value}).then(()=>{closeM();openVer()})">Save</button></div>`}
@@ -139,7 +142,7 @@ function applyTheme(n){const t=THEMES[n]||THEMES.Dark;for(const k in t)document.
 function themeBox(){return mhead('Themes')+'<div class="row">'+Object.entries(THEMES).map(([n,t])=>`<button class="top" style="padding:10px 14px;${(localStorage.theme||'Dark')===n?'border-color:var(--acc)':''}" onclick="applyTheme('${n}');CACHE.modalBox=null;tick()"><span style="display:inline-block;width:14px;height:14px;border-radius:4px;background:${t.bg};border:2px solid ${t.acc};vertical-align:-2px;margin-right:6px"></span>${n}</button>`).join('')+'</div>'}
 function guideBox(){return mhead("Prop Pimpin' guide")+$('guideSrc').innerHTML}
 async function tick(){let s;try{s=await (await fetch('/api/state')).json()}catch(e){return}
-{const u=s.update;if(u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled)$('verBtn').innerHTML='Update available';}
+{const u=s.update;if(u.installing&&UPD_STATE!=='updating'){UPD_STATE='updating';setVer('Updating...','top',true)}else if(UPD_STATE==='check'&&u.latest&&u.latest.run>u.current.run&&!$('verBtn').disabled){UPD_STATE='update';setVer('Update','',false)}}
 if(MODAL&&!(document.activeElement&&['tok2'].includes(document.activeElement.id))&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#modalBox')&&document.activeElement.tagName==='INPUT'&&document.activeElement.type==='number'))setHTML($('modalBox'),{key:keyBox,settings:setBox,conn:connBox,backups:backBox,themes:themeBox,guide:guideBox}[MODAL](s));
 {const c=s.conn;$('connDot').style.background=(c.feed==='error'||c.github==='error')?'var(--bad)':(c.feed==='ok'?'var(--good)':'var(--warn)')}
 $('run').textContent=s.running?'paper trading on':'paused';$('run').className='pill '+(s.running?'on':'');$('bStart').disabled=s.running;
@@ -147,7 +150,7 @@ setHTML($('sites'),s.sites.map(n=>`<button class="ghost" onclick="site('${n}')">
 const g=$('books');s.books.forEach(b=>{const id='bk'+slug(b.name);let el=$(id);if(!el){el=document.createElement('div');el.className='card';el.id=id;g.appendChild(el)}
 const open=[...el.querySelectorAll('details')].map(d=>d.open);setHTML(el,book(b,s.improve));[...el.querySelectorAll('details')].forEach((d,i)=>{if(open[i])d.open=true})});
 setHTML($('liveCard'),liveCard(s));if(!document.activeElement||!['tok','bugT','bugN'].includes(document.activeElement.id)){setHTML($('bugCard'),bugCard(s));}$('log').textContent=s.log.join('\n')}
-if(localStorage.theme)applyTheme(localStorage.theme);setInterval(tick,2000);tick();
+if(HOST())$('bToggle').style.display='';if(localStorage.theme)applyTheme(localStorage.theme);setInterval(tick,2000);tick();
 
 
 </script></body></html>

@@ -133,6 +133,22 @@ def gui():
     else:
         args = [sys.executable, "--server"] if FROZEN else [sys.executable, os.path.abspath(__file__), "--server"]
         eng = subprocess.Popen(args, cwd=HERE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    # 1) one window with the browser built in (Windows Forms + WebView2); 2) fall back to the two-window layout
+    if sys.platform == "win32" and not os.environ.get("TD_TWO_WINDOWS"):
+        try:
+            import host
+            home = "MyFundedFutures"
+            try:
+                import json as _j
+                home = _j.load(open(os.path.join(HERE, "desk_state", "settings.json"))).get("home_site", home)
+            except Exception: pass
+            close_splash()
+            host.run(URL, SITES, home, os.path.join(HERE, "browser_profile"), os.path.join(RES, "assets", "icon.ico"),
+                     engine_up, eng, LOADING, LOG, os.path.join(HERE, "selftest.txt") if os.environ.get("TD_SELFTEST") else None)
+            if eng.poll() is None: eng.terminate()
+            return
+        except Exception:
+            save_error("built-in browser window failed, using two windows instead:\n" + traceback.format_exc())
     try:
         import webview
     except Exception:
