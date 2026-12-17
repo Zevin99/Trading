@@ -464,6 +464,64 @@ def adopt(name):
     return True
 
 
+JOURNAL_CSV = os.path.join(HERE, "trade_journal.csv")
+JSTATE = dict(sig=None, t=0.0)
+
+
+def _with_lessons(trades):
+    st = desk.bucket_stats(trades)
+    for t in trades:
+        if not t.get("lesson"): t = dict(t, lesson=desk.review(t, st))
+        yield t
+
+
+def journal_rows():
+    """Every paper trade the app has: bots, strategy books (incl. trades a learned rule skipped, as shadows) and the
+    mascot's BUY/SELL calls. Newest first."""
+    rows = []
+    for bid, b in BOTS.bots.items():
+        acct = "Vest $500" if b.vest() else "MFFU 25K"
+        for t in _with_lessons(b.trades):
+            rows.append(dict(date=t["date"], time=t.get("time", ""), source=BOTS.meta[bid]["label"], kind="bot", account=acct,
+                             market=(b.pos or {}).get("market", "NAS100") if False else ("NAS100" if b.kind != "manual" or not b.vest() else t.get("market", "NAS100")),
+                             side=t["side"], qty=t.get("qty", ""), entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
+                             result=t.get("why", ""), counted="no: " + t["blocked"] if t.get("blocked") else "yes",
+                             half_hour=t.get("half_hour", ""), with_trend=t.get("with_trend", ""), day_type=t.get("day_type", ""), slot=t.get("slot", 0),
+                             lesson=t.get("lesson", ""), mfe=t.get("mfe", ""), mae=t.get("mae", ""), mins=t.get("mins", "")))
+    for n, bk in BOOKS.items():
+        for t in _with_lessons(bk.trades):
+            rows.append(dict(date=t["date"], time=t.get("time", ""), source=n, kind="strategy book", account="MFFU 25K", market="NAS100",
+                             side=t["side"], qty=1, entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
+                             result=t.get("why", ""), counted="no: " + t["blocked"] if t.get("blocked") else "yes",
+                             half_hour=t.get("half_hour", ""), with_trend=t.get("with_trend", ""), day_type=t.get("day_type", ""), slot=t.get("slot", 0),
+                             lesson=t.get("lesson", ""), mfe=t.get("mfe", ""), mae=t.get("mae", ""), mins=t.get("mins", "")))
+    for j in MJ:
+        rows.append(dict(date=j.get("date", ""), time="", source="Mascot call", kind="signal", account="-", market=j.get("market", ""),
+                         side=j.get("side", ""), qty="", entry=None, exit=None, pts=None, usd=j.get("usd"), result=j.get("result", "") + " (in R)",
+                         counted="call", half_hour=j.get("half_hour", ""), with_trend="", day_type="", slot=j.get("slot", 0),
+                         lesson=("RIGHT: the call reached its target. Kept." if j.get("usd", 0) > 0 else "WRONG: price hit the stop before the target%s." % (
+                             "; %s calls in the %s half hour keep losing" % (j.get("market", ""), j.get("half_hour", "")) if sum(1 for k in MJ if k.get("market") == j.get("market") and k.get("half_hour") == j.get("half_hour") and k.get("usd", 0) <= 0) >= 3 else ""))))
+    rows.sort(key=lambda r: (r["date"], r.get("time") or "", r.get("slot") or 0), reverse=True)
+    return rows
+
+
+def write_journal(force=False):
+    """Keep trade_journal.csv (next to the app) in step with the in-app journal."""
+    if not force and time.time() - JSTATE["t"] < 20: return
+    JSTATE["t"] = time.time()
+    rows = journal_rows()
+    sig = (len(rows), rows[0]["date"] + str(rows[0].get("slot")) if rows else "")
+    if sig == JSTATE["sig"] and not force: return
+    import csv
+    cols = ["date", "time", "source", "kind", "account", "market", "side", "qty", "entry", "exit", "pts", "usd", "result", "counted", "lesson", "mfe", "mae", "mins", "half_hour", "with_trend", "day_type"]
+    try:
+        with open(JOURNAL_CSV, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore"); w.writeheader(); w.writerows(rows)
+        JSTATE["sig"] = sig
+    except Exception as ex:
+        log("journal file not written:", ex)
+
+
 def day_meter():
     """Every paper trade taken today, across all bots and strategy books."""
     import pandas as pd
@@ -484,6 +542,12 @@ def day_meter():
                 rows=sorted(rows, key=lambda r: -r["trades"]), calls=len(calls), calls_won=sum(1 for j in calls if j["usd"] > 0))
 
 
+def journal_view(q=""):
+    rows = journal_rows()
+    sources = sorted({r["source"] for r in rows})
+    return dict(rows=rows[:800], total=len(rows), sources=sources, file=JOURNAL_CSV)
+
+
 def state():
     books = []
     for n, b in BOOKS.items():
@@ -495,6 +559,7 @@ def state():
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
     upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
+    write_journal()
     return clean(dict(meter=day_meter(), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
@@ -508,6 +573,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith("/api/journal"):
+            return self.send(json.dumps(clean(journal_view())))
         if self.path.startswith("/api/mascot"):
             on = bool(SETTINGS.get("mascot", True))
             sig = None
@@ -602,6 +669,12 @@ class H(BaseHTTPRequestHandler):
             elif act == "selftest": b.self_test(BOTS.price or BOTS.quote())
             elif act == "live": ok = False                 # Live is locked: no broker connection exists
             else: ok = False
+        elif p == "/api/journal/open":
+            write_journal(force=True)
+            try:
+                if hasattr(os, "startfile"): os.startfile(JOURNAL_CSV)
+                else: ok = False
+            except Exception: ok = False
         elif p == "/api/vest/price":
             try: BOTS.vest_tick(market_of(q.get("market")), float(q["price"]))
             except Exception: ok = False

@@ -278,7 +278,9 @@ class Engine:
         looks good (best t < min_t)."""
         seen, cands = set(), []
         for r in sorted(self.led.rows, key=lambda r: -r.get("t_tr", -9)):
-            if r["n_tr"] >= MIN_TRAIN_TRADES and r["k"] not in seen and not (r["g"]["flm"] and not self.has_flow):
+            bk = (r.get("n_tr"), round(r.get("m_raw_tr", r.get("m_tr", 0)), 6), r.get("n_va"))   # same trades = same strategy
+            if r["n_tr"] >= MIN_TRAIN_TRADES and r["k"] not in seen and bk not in seen and not (r["g"]["flm"] and not self.has_flow):
+                seen.add(bk)
                 seen.add(r["k"]); cands.append(r["g"])
             if len(cands) >= top: break
         if len(cands) < 5: return None
@@ -318,8 +320,10 @@ class Engine:
         self.state["phase"] = "validating"
         seen, fin = set(), []
         for r in sorted(self.led.rows, key=lambda r: -r.get("t_tr", -9)):
-            if r["n_tr"] >= MIN_TRAIN_TRADES and r["m_tr"] > 0 and r["k"] not in seen \
+            bk = (r.get("n_tr"), round(r.get("m_raw_tr", r.get("m_tr", 0)), 6), r.get("n_va"))   # same trades = same strategy
+            if r["n_tr"] >= MIN_TRAIN_TRADES and r["m_tr"] > 0 and r["k"] not in seen and bk not in seen \
                     and not (r["g"]["flm"] and not self.has_flow):
+                seen.add(bk)
                 seen.add(r["k"]); fin.append(r["g"])
             if len(fin) >= k:
                 break

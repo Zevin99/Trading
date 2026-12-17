@@ -7,7 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime
+from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime, keeps as keep_rules, review, bucket_stats
 
 KINDS = {
     "scalper": dict(name="Scalper", params=dict(auto_learn=True, acct="MFFU 25K", lookback=15, stop=16.0, target=24.0, max_trades=1, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
@@ -161,7 +161,7 @@ class Bot:
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
                     log=list(reversed(self.log[-60:])), day=self.day_stats(),
-                    learn=(lambda L: dict(tables=L[0], rules=L[1], active=L[2], auto=bool(self.params.get("auto_learn")), shadows=sum(1 for t in self.trades if t.get("blocked"))))(self.learned()))
+                    learn=(lambda L: dict(tables=L[0], rules=L[1], active=L[2], keeps=keep_rules(self.trades), auto=bool(self.params.get("auto_learn")), shadows=sum(1 for t in self.trades if t.get("blocked"))))(self.learned()))
 
     # ---------------------------------------------------------------- trading primitives
     def note(self, kind, text, ts=None):
@@ -201,7 +201,7 @@ class Bot:
             return False
         feat = self.features(side, ts, why)
         _, _, active = self.learned()
-        hit = blocked_by(feat, active)
+        hit = blocked_by(feat, active, keep_rules(self.trades))
         if hit:
             sn["skipped"] += 1
             r = hit[0]
@@ -266,6 +266,12 @@ class Bot:
                    side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
                    pts=round(pts, 2), usd=round(usd, 2), qty=ps["qty"], why="%s (%s)" % (why, ps.get("why", "")))
         rec.update({k: v for k, v in (ps.get("feat") or {}).items() if k != "side"})
+        try: mins = int((t - pd.Timestamp(ps["ts"])).total_seconds() // 60)
+        except Exception: mins = None
+        rec.update(mfe=round(max(ps.get("mfe", 0.0), ps["side"] * (exitp - ps["entry"])), 2), mae=round(min(max(ps.get("mae", 0.0), -ps["side"] * (exitp - ps["entry"])), abs(exitp - ps["entry"]) if why == "stop" else 1e9), 2), mins=mins,
+                   stop_pts=abs(ps["entry"] - ps["stop"]) if ps.get("stop") is not None else None,
+                   target_pts=abs(ps["target"] - ps["entry"]) if ps.get("target") is not None else None)
+        rec["lesson"] = review(rec, bucket_stats(self.trades))
         if ps.get("shadow"):
             rec["blocked"] = "learned rule (shadow trade)"
             self.trades.append(rec); self.pos = None
@@ -273,13 +279,22 @@ class Bot:
             return
         self.trades.append(rec)
         self.note("EXIT", "%s closed at %.2f (%s): %s$%.2f" % ("LONG" if ps["side"] == 1 else "SHORT", exitp, why, "+" if self.trades[-1]["usd"] >= 0 else "-", abs(self.trades[-1]["usd"])), ts)
+        self.note("LESSON", rec["lesson"], ts)
         self.pos = None
+
+    @staticmethod
+    def track(ps, hi, lo):
+        """Best (MFE) and worst (MAE) points the open trade has seen: used to explain how it played out."""
+        s, e = ps["side"], ps["entry"]
+        ps["mfe"] = max(ps.get("mfe", 0.0), s * ((hi if s == 1 else lo) - e))
+        ps["mae"] = max(ps.get("mae", 0.0), -s * ((lo if s == 1 else hi) - e))
 
     def _manage(self, bar_ts, o, h, l, c):
         ps = self.pos
         if not ps or str(bar_ts) <= ps["ts"]:
             return
         s = ps["side"]
+        self.track(ps, h, l)
         if ps["stop"] is not None and ((s == 1 and l <= ps["stop"]) or (s == -1 and h >= ps["stop"])):
             px = o if ((s == 1 and o < ps["stop"]) or (s == -1 and o > ps["stop"])) else ps["stop"]
             self._close(px, bar_ts, "stop")
@@ -537,7 +552,7 @@ class Bots:
             ps = b.pos
             if not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
             with b._lock:
-                s = ps["side"]; px = float(price)
+                s = ps["side"]; px = float(price); b.track(ps, px, px)
                 if ps.get("stop") is not None and ((s == 1 and px <= ps["stop"]) or (s == -1 and px >= ps["stop"])):
                     b._close(ps["stop"], pd.Timestamp.now(tz=NY), "stop", slip=True); b.save()
                 elif ps.get("target") is not None and ((s == 1 and px >= ps["target"]) or (s == -1 and px <= ps["target"])):

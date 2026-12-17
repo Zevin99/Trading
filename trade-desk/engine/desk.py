@@ -58,8 +58,74 @@ def learn(trades, min_n=20, t_block=-2.0):
     return tables, rules
 
 
-def blocked_by(rec, rules):
+def keeps(trades, min_n=20, t_keep=2.0):
+    """The flip side of learn(): conditions that have MADE money by more than chance would explain. A trade in a kept
+    condition is never skipped by a learned rule, so the bot keeps doing what it does right."""
+    tables, _ = learn(trades, min_n=10 ** 9)
+    return [dict(feature=f, value=r["value"], n=r["n"], avg=r["avg"], t=r["t"])
+            for f, tab in tables.items() for r in tab if r["n"] >= min_n and r["t"] >= t_keep and r["value"] not in ("unknown", "None")]
+
+
+def blocked_by(rec, rules, keep=()):
+    if any(str(rec.get(k["feature"])) == k["value"] for k in keep):
+        return []                                          # proven winner: never blocked
     return [r for r in rules if str(rec.get(r["feature"])) == r["value"]]
+
+
+def bucket_stats(trades):
+    """{(feature, value): (n, avg $, losers)} over counted trades: used to explain a trade."""
+    out = {}
+    for t in trades:
+        if t.get("blocked"): continue
+        for f in ("half_hour", "side", "with_trend", "day_type", "setup"):
+            v = t.get(f)
+            if v in (None, "", "unknown"): continue
+            n, s, lo = out.get((f, str(v)), (0, 0.0, 0))
+            out[(f, str(v))] = (n + 1, s + float(t["usd"]), lo + (t["usd"] <= 0))
+    return {k: (n, s / n, lo) for k, (n, s, lo) in out.items()}
+
+
+NAMES = dict(half_hour="the %s half hour", side="%s trades", with_trend="with-trend = %s", day_type="%s days", setup="the %s setup")
+
+
+def review(t, stats=None):
+    """Plain-English post-mortem of one closed trade. Losers: exactly what went wrong. Winners: what went right (kept)."""
+    stats = stats or {}
+    usd, why = float(t.get("usd") or 0), str(t.get("why", ""))
+    mfe, mae, mins = t.get("mfe"), t.get("mae"), t.get("mins")
+    tgt, stp = t.get("target_pts"), t.get("stop_pts")
+    bad = [k for k in ("half_hour", "day_type", "side", "setup") if stats.get((k, str(t.get(k))), (0, 0, 0))[0] >= 5
+           and stats[(k, str(t.get(k)))][1] < 0]
+    good = [k for k in ("half_hour", "day_type", "side", "setup") if stats.get((k, str(t.get(k))), (0, 0, 0))[0] >= 5
+            and stats[(k, str(t.get(k)))][1] > 0]
+    def bucket(k):
+        n, avg, lo = stats[(k, str(t.get(k)))]
+        return "%s: %d trades, %d lost, avg %s$%.2f" % (NAMES[k] % t.get(k), n, lo, "+" if avg >= 0 else "-", abs(avg))
+    if usd > 0:
+        out = []
+        if why.startswith("target"): out.append("hit its target")
+        elif "trailing" in why: out.append("trailed the stop and locked profit")
+        if t.get("with_trend") == "yes": out.append("traded with the day's trend")
+        if mins is not None and mins <= 5 and why.startswith("target"): out.append("worked right away (%d min)" % mins)
+        if mae is not None and mae <= 1: out.append("never went against it")
+        out += [bucket(k) for k in good[:2]]
+        return "RIGHT: " + ("; ".join(out) if out else "the plan worked") + ". Kept."
+    out = []
+    raw = t.get("pts")
+    if raw is not None and t.get("entry") is not None and t.get("exit") is not None:
+        gross = (1 if t.get("side") == "LONG" else -1) * (float(t["exit"]) - float(t["entry"]))
+        if gross > 0: out.append("right direction, but fees and slippage turned it into a loss")
+    if t.get("with_trend") == "no": out.append("traded AGAINST the day's trend")
+    if mfe is not None:
+        if mfe <= 1: out.append("never went its way (best +%.1f pts): wrong side or bad entry from the start" % mfe)
+        elif tgt and mfe >= 0.5 * tgt: out.append("was up +%.1f pts (%d%% of the way to target) and gave it all back: a break-even stop or a closer target would have saved it" % (mfe, round(100 * mfe / tgt)))
+        else: out.append("went +%.1f pts its way, then reversed" % mfe)
+    if mins is not None and why.startswith("stop") and mins <= 3: out.append("stopped out in %d min: chased the move / entered into a reversal" % mins)
+    if why.startswith("stop") and stp and stp < 8: out.append("stop was tight (%g pts), inside normal noise" % stp)
+    if why.startswith(("time stop", "session end")): out.append("ran out of time without reaching target or stop")
+    out += ["losing condition, " + bucket(k) for k in bad[:2]]
+    if not out: out.append("normal loss: the setup failed and the stop did its job")
+    return "WRONG: " + "; ".join(out) + "."
 
 
 # ------------------------------------------------------------------ live gate
@@ -119,7 +185,7 @@ class Book:
         op = self.s.get("open_pos") if hasattr(self, "s") else None
         acct["open_usd"] = float(op["unreal_usd"]) if op and not op.get("blocked") else 0.0
         acct["total"] = acct["balance"] + acct["open_usd"]
-        self.s.update(acct=acct, learn=dict(tables=tables, rules=rules, auto=self.auto_learn), gate=gate(self.trades, acct),
+        self.s.update(acct=acct, learn=dict(tables=tables, rules=rules, keeps=keeps(self.trades), auto=self.auto_learn), gate=gate(self.trades, acct),
                       n_shadow=sum(1 for t in self.trades if t.get("blocked")))
 
     def reset(self):
@@ -155,7 +221,8 @@ class Book:
                    half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)),
                    with_trend=("yes" if trend == side[i] else "no" if trend else "flat"),
                    day_type={1.0: "after wide day", -1.0: "after narrow day"}.get(vr, "unknown"))
-        hit = blocked_by(rec, self.rules_learned)
+        hit = blocked_by(rec, self.rules_learned, keeps(self.trades))
+        rec["lesson"] = review(rec, bucket_stats(self.trades))
         if hit:
             rec["blocked"] = "learned rule: %s = %s" % (hit[0]["feature"], hit[0]["value"])
         return ets, how, rec
