@@ -6,3 +6,4 @@ update_token.txt
 _update/
 apply_update.bat
 installer_out/
+backups/
