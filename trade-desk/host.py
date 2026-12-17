@@ -97,7 +97,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             mini.FormBorderStyle = WF.FormBorderStyle.SizableToolWindow
             mini.ShowInTaskbar = False
             mini.StartPosition = WF.FormStartPosition.Manual
-            mini.ClientSize = Size(S(360), S(250)); mini.MinimumSize = Size(S(300), S(220))
+            mini.ClientSize = Size(S(380), S(560)); mini.MinimumSize = Size(S(320), S(300))
             mini.BackColor = dark
             miniview = wv(WF.DockStyle.Fill)
             mini.Controls.Add(miniview)

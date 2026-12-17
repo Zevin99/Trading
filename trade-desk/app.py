@@ -124,7 +124,21 @@ def window_open_elsewhere():
         return False
 
 
+def dpi_aware():
+    """Render sharply on high-resolution screens (otherwise Windows stretches the window and it looks pixelated)."""
+    try:
+        import ctypes
+        if not ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):   # per-monitor v2
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception:
+        try:
+            import ctypes; ctypes.windll.user32.SetProcessDPIAware()
+        except Exception:
+            pass
+
+
 def gui():
+    dpi_aware()
     if engine_up():
         if window_open_elsewhere():
             message("Prop Pimpin' is already open. Look for its window (or its icon on the taskbar).")
