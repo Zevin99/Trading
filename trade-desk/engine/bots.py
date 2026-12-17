@@ -10,12 +10,12 @@ from .paper import account, NY
 from .desk import fetch, gate, Book
 
 KINDS = {
-    "scalper": dict(name="Scalper", params=dict(lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True)),
-    "trigger": dict(name="Trigger", params=dict(price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1)),
-    "coinflip": dict(name="Coin flip", params=dict(every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True)),
+    "scalper": dict(name="Scalper", params=dict(lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
+    "trigger": dict(name="Trigger", params=dict(price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
+    "coinflip": dict(name="Coin flip", params=dict(every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
     "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
-    "manual": dict(name="Manual", params=dict(qty=1, stop=10.0, target=20.0)),
-    "zonekiller": dict(name="FVG Zone Killer", params=dict(qty=1)),
+    "manual": dict(name="Manual", params=dict(qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
+    "zonekiller": dict(name="FVG Zone Killer", params=dict(qty=1, daily_target=0.0, daily_loss=0.0)),
 }
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars; tight stop and target. Not validated on history yet.",
@@ -72,13 +72,17 @@ class Bot:
         self.last_ts = st.get("last_ts")             # last bar this bot looked at
         self.armed = st.get("armed", True)
         self.next_flip = st.get("next_flip")
+        self.log = st.get("log", [])[-80:]           # what the bot is thinking: newest last
+        self.seen = st.get("seen", {})              # setups seen / skipped per day
+        self._last_watch = None
         self.status, self.error = "idle", None
         self._lock = threading.RLock()
 
     # ---------------------------------------------------------------- persistence / view
     def save(self):
         json.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
-                       started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip),
+                       started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip,
+                       log=self.log[-80:], seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
                   open(self.path, "w"))
 
     def view(self, price=None):
@@ -93,9 +97,68 @@ class Bot:
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
                     strategy=describe(self.book.g) if self.book else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
-                    trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper")
+                    trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
+                    log=list(reversed(self.log[-60:])), day=self.day_stats())
 
     # ---------------------------------------------------------------- trading primitives
+    def note(self, kind, text, ts=None):
+        t = pd.Timestamp(ts) if ts is not None else pd.Timestamp.now(tz=NY)
+        self.log.append(dict(t=t.strftime("%m-%d %H:%M"), k=kind, m=text)); del self.log[:-80]
+
+    def day_stats(self, d=None):
+        d = d or pd.Timestamp.now(tz=NY).strftime("%Y-%m-%d")
+        tt = [t for t in self.trades if t["date"] == d]
+        streak, sgn = 0, 0
+        for t in reversed(self.trades):
+            s = 1 if t["usd"] > 0 else -1 if t["usd"] < 0 else 0
+            if s == 0: break
+            if sgn == 0: sgn = s
+            if s != sgn: break
+            streak += 1
+        sn = self.seen.get(d, {})
+        return dict(pl=round(sum(t["usd"] for t in tt), 2), trades=len(tt), max=int(self.params.get("max_trades", 0) or 0),
+                    streak=("%dW" % streak if sgn > 0 else "%dL" % streak if sgn < 0 else "-"),
+                    setups=sn.get("seen", 0), skipped=sn.get("skipped", 0))
+
+    def _limit_reason(self, d):
+        p, st = self.params, self.day_stats(d)
+        if float(p.get("daily_loss", 0) or 0) > 0 and st["pl"] <= -float(p["daily_loss"]): return "daily loss limit hit ($%.0f)" % float(p["daily_loss"])
+        if float(p.get("daily_target", 0) or 0) > 0 and st["pl"] >= float(p["daily_target"]): return "daily profit target reached ($%.0f)" % float(p["daily_target"])
+        if st["max"] and st["trades"] >= st["max"]: return "max %d trades today" % st["max"]
+        if self.blown(): return "account blown"
+        return None
+
+    def _try_open(self, side, price, ts, why):
+        d = pd.Timestamp(ts).strftime("%Y-%m-%d")
+        sn = self.seen.setdefault(d, {"seen": 0, "skipped": 0}); sn["seen"] += 1
+        why_not = self._limit_reason(d)
+        if why_not:
+            sn["skipped"] += 1
+            self.note("SKIP", "%s %s setup at %.2f skipped: %s" % ("LONG" if side == 1 else "SHORT", why, price, why_not), ts)
+            return False
+        self._open(side, price, ts, why)
+        pl = trade_plan(side, self.pos["entry"], self.pos.get("stop"))
+        self.note("ENTER", "%s %d @ %.2f (%s)%s%s" % ("LONG" if side == 1 else "SHORT", self.pos["qty"], self.pos["entry"], why,
+                  (", stop %.2f" % self.pos["stop"]) if self.pos.get("stop") else "", (", plan: %d %s, %.1fx leverage" % (pl["contracts"], pl["contract"], pl["leverage"])) if pl and not pl["too_wide"] else ""), ts)
+        return True
+
+    def self_test(self, price):
+        """Dry run: what order would this bot send right now. Nothing is sent anywhere."""
+        p = self.params
+        side = {"long": 1, "short": -1}.get(p.get("side"), 1)
+        stop_pts = float(p.get("stop", 0) or 0) or 10.0
+        if self.book and self.book.g:
+            stop_pts = float(self.book.g.get("min_risk", 10))
+        entry = (price or 0) + side * sim.SLIP
+        pl = trade_plan(side, entry, entry - side * stop_pts)
+        msg = ("SELF-TEST (dry run, nothing sent): %s %d %s @ %.2f, stop %.2f (%.1f pts, $%.0f each), risk $%.0f, $%s = %.1fx leverage on $%s; fees $%.2f/round turn, slippage %.2f pts"
+               % (pl["side"], pl["contracts"], pl["contract"], pl["entry"], pl["stop"], pl["risk_pts"], pl["risk_per_contract"], pl["risk_usd"],
+                  "{:,.0f}".format(pl["notional"]), pl["leverage"], "{:,.0f}".format(pl["acct_size"]), sim.FEE * self.rules["usd_per_pt"], sim.SLIP)) if pl and price else "SELF-TEST: no price yet (feed not reachable)"
+        why_not = self._limit_reason(pd.Timestamp.now(tz=NY).strftime("%Y-%m-%d"))
+        if why_not: msg += "; it would be SKIPPED now: " + why_not
+        self.note("TEST", msg); self.save()
+        return msg
+
     def _today_trades(self, d):
         return sum(1 for t in self.trades if t["date"] == d)
 
@@ -114,6 +177,7 @@ class Bot:
         self.trades.append(dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
                                 side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
                                 pts=round(pts, 2), usd=round(pts * self.rules["usd_per_pt"] * ps["qty"], 2), why="%s (%s)" % (why, ps.get("why", ""))))
+        self.note("EXIT", "%s closed at %.2f (%s): %s$%.2f" % ("LONG" if ps["side"] == 1 else "SHORT", exitp, why, "+" if self.trades[-1]["usd"] >= 0 else "-", abs(self.trades[-1]["usd"])), ts)
         self.pos = None
 
     def _manage(self, bar_ts, o, h, l, c):
@@ -162,23 +226,28 @@ class Bot:
             return
         if self.kind == "scalper":
             if p.get("rth_only") and not self._rth(ts): return
-            if self._today_trades(d) >= int(p["max_trades"]): return
             n = int(p["lookback"])
             prev = df[df.index < ts].tail(n)
             if len(prev) < n: return
-            if r.close > prev.high.max(): self._open(1, r.close, ts, "breakout up")
-            elif r.close < prev.low.min(): self._open(-1, r.close, ts, "breakout down")
+            hi_, lo_ = prev.high.max(), prev.low.min()
+            if r.close > hi_: self._try_open(1, r.close, ts, "breakout up")
+            elif r.close < lo_: self._try_open(-1, r.close, ts, "breakout down")
+            elif self._last_watch is None or ts - self._last_watch >= pd.Timedelta(minutes=5):
+                self._last_watch = ts
+                self.note("WATCH", "breakout above %.2f (%.1f away) or below %.2f (%.1f away)" % (hi_, hi_ - r.close, lo_, r.close - lo_), ts)
         elif self.kind == "trigger":
             if not self.armed or float(p["price"]) <= 0: return
             hit = r.close > float(p["price"]) if p["when"] == "above" else r.close < float(p["price"])
             if hit:
-                self._open(1 if p["side"] == "long" else -1, r.close, ts, "trigger %s %g" % (p["when"], float(p["price"])))
-                self.armed = False
+                if self._try_open(1 if p["side"] == "long" else -1, r.close, ts, "trigger %s %g" % (p["when"], float(p["price"]))):
+                    self.armed = False
+            elif self._last_watch is None or ts - self._last_watch >= pd.Timedelta(minutes=5):
+                self._last_watch = ts
+                self.note("WATCH", "waiting for a close %s %.2f (now %.2f, %.1f away)" % (p["when"], float(p["price"]), r.close, abs(float(p["price"]) - r.close)), ts)
         elif self.kind == "coinflip":
             if p.get("rth_only") and not self._rth(ts): return
-            if self._today_trades(d) >= int(p["max_trades"]): return
             if self.next_flip and ts < pd.Timestamp(self.next_flip): return
-            self._open(random.choice((1, -1)), r.close, ts, "coin flip")
+            self._try_open(random.choice((1, -1)), r.close, ts, "coin flip")
             self.next_flip = str(ts + pd.Timedelta(minutes=int(p["every_min"])))
 
     def _zone_killer(self):
@@ -191,7 +260,13 @@ class Bot:
             self.book.t0 = self.started; self.book.save()
         self.book.poll()
         q = max(1, int(self.params.get("qty", 1)))
+        before = {(t["date"], t["slot"]) for t in self.trades}
         self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
+        for t in self.trades:
+            if (t["date"], t["slot"]) not in before:
+                self.note("TRADE", "%s %s %s @ %.2f -> %.2f (%s): %s$%.2f" % (t["date"][5:], t["time"], t["side"], t["entry"], t["exit"], t["why"], "+" if t["usd"] >= 0 else "-", abs(t["usd"])))
+        if not self.log or self.log[-1]["m"] != "status: " + self.book.s.get("status", ""):
+            self.note("WATCH", "status: " + self.book.s.get("status", ""))
         op = self.book.s.get("open_pos")
         if op and not op.get("blocked"):
             sd = 1 if op["side"] == "LONG" else -1
@@ -222,6 +297,7 @@ class Bot:
     # ---------------------------------------------------------------- user actions
     def start(self):
         with self._lock:
+            self.note("START", "started (paper)")
             self.running, self.error = True, None
             self.started = pd.Timestamp.now(tz=NY).isoformat()
             if self.kind == "trigger": self.armed = True
@@ -229,6 +305,7 @@ class Bot:
 
     def stop(self, price=None):
         with self._lock:
+            self.note("STOP", "stopped")
             self.running = False
             if self.kind == "zonekiller": self.pos = None      # its open simulated trade is not counted
             elif self.pos and price: self._close(price, pd.Timestamp.now(tz=NY), "stopped by you")
@@ -244,8 +321,8 @@ class Bot:
                 if self.pos and self.pos["side"] != side: self._close(price, now, "reversed")
                 if not self.pos:
                     if self.blown(): self.error = "account blown: reset it first"; return
-                    self._open(side, price, now, "manual " + action)
-                    self.pos["ts"] = str(now.floor("min"))
+                    if self._try_open(side, price, now, "manual " + action):
+                        self.pos["ts"] = str(now.floor("min"))
             self.status = ("in a %s position" % ("long" if self.pos["side"] == 1 else "short")) if self.pos else "flat"
             self.save()
 

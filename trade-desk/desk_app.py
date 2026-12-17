@@ -395,6 +395,7 @@ class H(BaseHTTPRequestHandler):
                 px = BOTS.quote()
                 if px is None: ok = False
                 else: b.manual(str(q.get("action")), px)
+            elif act == "selftest": b.self_test(BOTS.price or BOTS.quote())
             elif act == "live": ok = False                 # Live is locked: no broker connection exists
             else: ok = False
         elif p == "/api/stop_all":
