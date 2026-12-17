@@ -122,7 +122,36 @@ def live_zones(key):
                         z["alive"] = False
                     elif z["touches"] >= tries: z["alive"] = False
     live = [z for z in zones if z["alive"]]
-    return dict(px=px, zones=live, sig=sig, rr=rr, last=df.index[-1])
+    return dict(px=px, zones=live, sig=sig, rr=rr, last=df.index[-1], bars=df.tail(90))
+
+
+def where_to_buy(market="NAS100"):
+    """Data for the mascot's 'where to buy' chart: recent 1-minute candles, live zones, and the entry/stop/target."""
+    key = market_of(market); mk = MARKETS[key]
+    lz = live_zones(key)
+    if not lz: return None
+    b = lz["bars"]
+    bars = [[t.strftime("%H:%M"), round(float(r.open), 2), round(float(r.high), 2), round(float(r.low), 2), round(float(r.close), 2)] for t, r in b.iterrows()]
+    lo, hi = float(b.low.min()), float(b.high.max())
+    zones = [dict(side=z["side"], lo=z["lo"], hi=z["hi"]) for z in lz["zones"] if z["hi"] >= lo - (hi - lo) * 0.3 and z["lo"] <= hi + (hi - lo) * 0.3]
+    plan = None
+    s = lz["sig"]
+    if s and s["status"] == "open":
+        plan = dict(kind="signal", side=s["side"], entry=s["entry"], stop=s["stop"], target=s["target"])
+    else:                                                       # nearest zone: where a buy (or sell) would be taken
+        g = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
+        pad = lz["px"] * float(g.get("pad", 0.5)) / 26800.0
+        below = [z for z in lz["zones"] if z["side"] == 1 and z["hi"] <= lz["px"]]
+        above = [z for z in lz["zones"] if z["side"] == -1 and z["lo"] >= lz["px"]]
+        cand = []
+        if below: z = max(below, key=lambda z: z["hi"]); cand.append((lz["px"] - z["hi"], dict(kind="plan", side=1, entry=z["hi"], stop=z["lo"] - pad, target=z["hi"] + lz["rr"] * (z["hi"] - z["lo"] + pad))))
+        if above: z = min(above, key=lambda z: z["lo"]); cand.append((z["lo"] - lz["px"], dict(kind="plan", side=-1, entry=z["lo"], stop=z["hi"] + pad, target=z["lo"] - lz["rr"] * (z["hi"] - z["lo"] + pad))))
+        if cand:
+            cand.sort(key=lambda c: c[0])
+            plan = cand[0][1]
+            others = [c[1] for c in cand[1:]]
+            return dict(market=mk["name"], via=mk["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=others)
+    return dict(market=mk["name"], via=mk["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=[])
 
 
 SIGNAL = dict(book=None, t=0.0, data=None)
@@ -441,7 +470,11 @@ class H(BaseHTTPRequestHandler):
                 mkt = self.path.split("m=")[1].split("&")[0] if "m=" in self.path else "NAS100"
                 try: sig = mascot_signal(mkt)
                 except Exception: sig = None
-            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig))))
+            wtb = None
+            if on:
+                try: wtb = where_to_buy(mkt)
+                except Exception: wtb = None
+            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig, chart=wtb))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
