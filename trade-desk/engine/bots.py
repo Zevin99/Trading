@@ -27,6 +27,29 @@ NOTES = {
 }
 
 
+PLAN = dict(acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ")   # set from Settings
+
+
+def trade_plan(side, entry, stop):
+    """Leverage and size for a trade: contracts so the stop costs at most the max risk, capped by max contracts;
+    notional and leverage against the account size."""
+    if entry is None or stop is None:
+        return None
+    usd_pt = 20.0 if PLAN.get("contract") == "NQ" else 2.0
+    risk_pts = abs(entry - stop)
+    if risk_pts <= 0:
+        return None
+    per_ct = risk_pts * usd_pt
+    by_risk = int(PLAN["max_risk_usd"] // per_ct)
+    qty = max(0, min(int(PLAN["max_contracts"]), by_risk))
+    notional_1 = entry * usd_pt
+    return dict(side="LONG" if side == 1 else "SHORT", entry=round(entry, 2), stop=round(stop, 2), risk_pts=round(risk_pts, 2),
+                risk_per_contract=round(per_ct, 2), contract=PLAN.get("contract", "MNQ"), contracts=qty,
+                capped=qty < by_risk, too_wide=by_risk == 0, risk_usd=round(per_ct * qty, 2),
+                notional=round(notional_1 * qty, 0), leverage=round(notional_1 * qty / max(1.0, PLAN["acct_size"]), 2),
+                leverage_1=round(notional_1 / max(1.0, PLAN["acct_size"]), 2), acct_size=PLAN["acct_size"])
+
+
 def _bars():
     """Closed 1-minute NQ bars of the last two days (the newest, possibly forming bar dropped)."""
     df = fetch("1m", "2d")
@@ -64,6 +87,7 @@ class Bot:
         if self.pos and price:
             op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * self.rules["usd_per_pt"] * self.pos["qty"])
         acct["open_usd"] = op["unreal_usd"] if op else 0.0
+        if op: op["plan"] = trade_plan(op["side"], op["entry"], op.get("stop"))
         acct["total"] = acct["balance"] + acct["open_usd"]
         from .search import describe
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
@@ -169,7 +193,11 @@ class Bot:
         q = max(1, int(self.params.get("qty", 1)))
         self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
         op = self.book.s.get("open_pos")
-        self.pos = dict(side=1 if op["side"] == "LONG" else -1, entry=op["entry"], stop=None, target=None, qty=q, ts=op["date"] + " " + op["time"], why="zone") if op and not op.get("blocked") else None
+        if op and not op.get("blocked"):
+            sd = 1 if op["side"] == "LONG" else -1
+            self.pos = dict(side=sd, entry=op["entry"], stop=op["entry"] - sd * op.get("risk_pts", 0), target=None, qty=q, ts=op["date"] + " " + op["time"], why="zone")
+        else:
+            self.pos = None
         self.status = self.book.s.get("status", "")
         self.error = self.book.s.get("error")
         self.save()

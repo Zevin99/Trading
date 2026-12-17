@@ -22,6 +22,18 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     from Microsoft.Web.WebView2.WinForms import WebView2, CoreWebView2CreationProperties
 
     ready, done = threading.Event(), {}
+    mjs_path = os.path.join(os.path.dirname(os.path.dirname(ico)), "ui", "mascot.js")
+    mascot_js = open(mjs_path, encoding="utf-8").read() if os.path.exists(mjs_path) else ""
+    mascot = {"json": None}
+
+    def poll_mascot():                                         # the assistant's lines, fetched off the UI thread
+        import urllib.request
+        while True:
+            if ready.is_set():
+                try: mascot["json"] = urllib.request.urlopen(url + "/api/mascot", timeout=20).read().decode("utf-8")
+                except Exception: pass
+            time.sleep(8)
+    threading.Thread(target=poll_mascot, daemon=True).start()
 
     def watch_engine():                                        # off the UI thread: never freezes the window
         t0 = time.time()
@@ -94,6 +106,22 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 e.Cancel = True; mini.Hide()
             mini.FormClosing += mini_closing
 
+            # dialogs (Settings, Backups, Guide, Connections, Themes, ...) open in their own window
+            dlg = WF.Form()
+            dlg.Text = "Prop Pimpin'"
+            dlg.FormBorderStyle = WF.FormBorderStyle.SizableToolWindow
+            dlg.ShowInTaskbar = False
+            dlg.StartPosition = WF.FormStartPosition.Manual
+            dlg.ClientSize = Size(S(780), S(680))
+            dlg.BackColor = dark
+            dlgview = wv(WF.DockStyle.Fill)
+            dlg.Controls.Add(dlgview)
+            dlgview.Source = Uri(_data_url("<body style='background:#0b0e13'></body>"))
+
+            def dlg_closing(s, e):
+                e.Cancel = True; dlg.Hide()
+            dlg.FormClosing += dlg_closing
+
             loading = Uri(_data_url(loading_html % "Starting the engine... (the first launch can take up to a minute)"))
             dash.Source = loading; dash.Visible = True; browser.Visible = False; navstrip.Visible = False
             for c in (header, sidebar, navstrip, miniview):
@@ -163,12 +191,22 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m == "nav:reload": browser.Reload()
                 elif m in ("view:browser", "view:dashboard"): show(m[5:])
                 elif m == "browser:toggle": show("dashboard" if browser.Visible else "browser")
-                elif m.startswith("modal:"): show("dashboard"); post(dash, m)
+                elif m == "modal:close": dlg.Hide()
+                elif m.startswith("modal:"):
+                    titles = {"settings": "Settings", "backups": "Backups", "guide": "Guide", "conn": "Connections", "themes": "Themes", "key": "GitHub key"}
+                    k_ = m[6:]
+                    dlg.Text = "Prop Pimpin' - " + titles.get(k_, k_)
+                    dlgview.Source = Uri(url + "/?view=modal&m=" + k_)
+                    if not dlg.Visible:
+                        b_ = form.Bounds
+                        dlg.Location = Point(b_.X + (b_.Width - dlg.Width) // 2, b_.Y + S(90))
+                        dlg.Show(form)
+                    dlg.Activate()
                 elif m.startswith("focus:"): show("dashboard"); post(dash, m)
                 elif m.startswith("toast:"): show_toast(m[6:])
                 elif m.startswith("zoom:"):
                     z = min(2.0, max(0.6, float(m[5:])))
-                    for c in (header, sidebar, navstrip, dash, miniview): c.ZoomFactor = z
+                    for c in (header, sidebar, navstrip, dash, miniview, dlgview): c.ZoomFactor = z
                 elif m == "mini:hide": mini.Hide()
                 elif m.startswith("mini:"): show_mini(m[5:])
 
@@ -181,7 +219,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     handle(m)
                 except Exception:
                     open(log_path, "a").write(traceback.format_exc())
-            for c in (header, sidebar, navstrip, dash, miniview):
+            for c in (header, sidebar, navstrip, dash, miniview, dlgview):
                 c.WebMessageReceived += message
 
             st = {"loaded": False, "shown_err": False, "t": 0}
@@ -197,9 +235,16 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     miniview.Source = Uri(url + "/?view=mini")
                     dash.Source = Uri(url + "/?view=full&embedded=1")
                     show("browser")
-                    for c in (header, sidebar, navstrip, dash, miniview):
+                    for c in (header, sidebar, navstrip, dash, miniview, dlgview):
                         try: c.ZoomFactor = zoom
                         except Exception: pass
+                if st["loaded"] and mascot_js and browser.CoreWebView2 is not None:
+                    if not st.get("mjs"):
+                        st["mjs"] = True
+                        browser.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(mascot_js)   # every page; it only wakes on Vest
+                        browser.CoreWebView2.ExecuteScriptAsync(mascot_js)
+                    if mascot["json"] and st["t"] % 4 == 0:
+                        browser.CoreWebView2.ExecuteScriptAsync("window.__ppMascot && window.__ppMascot(" + mascot["json"] + ")")
                 if done.get("slow") and not st["loaded"] and not st["shown_err"]:
                     st["shown_err"] = True
                     dash.Source = Uri(_data_url(loading_html % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log."))
@@ -222,6 +267,23 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             handle("mini:scalper"); r.append("bot window shown=%s" % mini.Visible)
                             handle('toast:{"t":"You\'re up to date","s":"selftest","k":"ok"}'); r.append("toast shown=%s" % (len(toasts) == 1 and toasts[0].Visible))
                             r.append("panels: header=%s sidebar=%s" % (str(header.Source.AbsoluteUri)[-12:], str(sidebar.Source.AbsoluteUri)[-13:]))
+                            header.CoreWebView2.ExecuteScriptAsync("topM('settings')")
+                            st["r"] = r
+                        elif k == 24:
+                            r = st["r"]; r.append("settings click -> dialog shown=%s title=%s" % (dlg.Visible, dlg.Text))
+                            st["task"] = dlgview.CoreWebView2.ExecuteScriptAsync("document.getElementById('modalBox').innerText.length")
+                        elif k == 27:
+                            r = st["r"]
+                            try: r.append("settings dialog content chars=%s" % str(st["task"].Result))
+                            except Exception as ex_: r.append("settings dialog content: ERROR %r" % ex_)
+                            handle("modal:close"); handle("site:Vest Markets")
+                        elif k == 45:
+                            st["task2"] = browser.CoreWebView2.ExecuteScriptAsync("JSON.stringify({host:location.host,mascot:!!document.getElementById('ppm'),bubble:(document.getElementById('ppmb')||{}).innerHTML||''})")
+                        elif k == 48:
+                            r = st["r"]
+                            try: r.append("vest mascot: %s" % str(st["task2"].Result)[:220])
+                            except Exception as ex_: r.append("vest mascot: ERROR %r" % ex_)
+                            r.append("mascot data from app: %s" % (mascot["json"] or "none")[:200])
                             open(selftest_path, "w").write("\n".join(r) + "\n")
                     except Exception:
                         open(selftest_path, "w").write("window selftest ERROR " + traceback.format_exc().replace("\n", " | "))

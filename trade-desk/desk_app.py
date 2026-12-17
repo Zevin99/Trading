@@ -25,7 +25,7 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0)
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ")
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False)
@@ -38,6 +38,74 @@ def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
 def apply_costs():
     sim.FEE = float(SETTINGS["fee_usd"]) / prop.RULES["usd_per_pt"]
     sim.SLIP = float(SETTINGS["slip_ticks"]) * 0.25
+    botmod.PLAN.update(acct_size=float(SETTINGS.get("acct_size", 25000)), max_risk_usd=float(SETTINGS.get("max_risk_usd", 250)),
+                       max_contracts=int(SETTINGS.get("max_contracts", 3)), contract=SETTINGS.get("contract", "MNQ"))
+
+
+def fvg_zones(df, min_gap=4.0):
+    """Live 5-minute fair value gap zones of the latest session (not yet closed through)."""
+    zones = []
+    o, h, l, c = df.open.values, df.high.values, df.low.values, df.close.values
+    for i in range(2, len(df)):
+        if l[i] - h[i - 2] >= min_gap: zones.append(dict(side=1, lo=h[i - 2], hi=l[i], i=i))
+        elif l[i - 2] - h[i] >= min_gap: zones.append(dict(side=-1, lo=h[i], hi=l[i - 2], i=i))
+    live = []
+    for z in zones:
+        later = c[z["i"] + 1:]
+        if z["side"] == 1 and (later < z["lo"]).any(): continue
+        if z["side"] == -1 and (later > z["hi"]).any(): continue
+        live.append(z)
+    return live
+
+
+def mascot_lines():
+    """What the orange assistant says on the Vest chart: real numbers from the app, never made up."""
+    lines = []
+    try:
+        df = desk.fetch("5m", "5d")
+        px = float(df.close.iloc[-1])
+        day = df.index[-1].strftime("%Y-%m-%d")
+        sess = df[df.index.strftime("%Y-%m-%d") == day]
+        tr, _ = desk.regime(day)
+        lines.append("<b>NQ %s</b> &middot; daily trend <b>%s</b>" % ("{:,.2f}".format(px), {1: "up", -1: "down", 0: "flat"}[tr]))
+        zk = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
+        zs = fvg_zones(sess, float(zk.get("min_gap", 4)))
+        below = [z for z in zs if z["side"] == 1 and z["hi"] <= px]
+        above = [z for z in zs if z["side"] == -1 and z["lo"] >= px]
+        if below:
+            z = max(below, key=lambda z: z["hi"])
+            pl = botmod.trade_plan(1, z["hi"], z["lo"] - float(zk.get("pad", 0.5)))
+            lines.append("Bullish FVG zone below: <b>%s&ndash;%s</b> (%.0f pts away)" % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), px - z["hi"]))
+            if pl: lines.append(plan_text("If it rejects that zone", pl))
+        if above:
+            z = min(above, key=lambda z: z["lo"])
+            pl = botmod.trade_plan(-1, z["lo"], z["hi"] + float(zk.get("pad", 0.5)))
+            lines.append("Bearish FVG zone above: <b>%s&ndash;%s</b> (%.0f pts away)" % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), z["lo"] - px))
+            if pl: lines.append(plan_text("If it rejects that zone", pl))
+        if not below and not above:
+            lines.append("No live FVG zones near price in the latest session.")
+    except Exception as ex:
+        lines.append("I can't reach the NQ feed right now (%s)." % str(ex)[:80])
+    for b in BOTS.bots.values():
+        v = b.view(BOTS.price)
+        if v["pos"]:
+            p = v["pos"]
+            lines.append("<b>%s</b> is %s from %s (%s)" % (BOTS.meta[b.id]["label"], "LONG" if p["side"] > 0 else "SHORT", "{:,.2f}".format(p["entry"]), ("+$%.0f" if p["unreal_usd"] >= 0 else "-$%.0f") % abs(p["unreal_usd"])))
+            if p.get("plan"): lines.append(plan_text("Its size", p["plan"]))
+    lines.append("Paper trading only &middot; Live is locked")
+    return lines
+
+
+def plan_text(prefix, p):
+    if p["too_wide"]:
+        return "%s: stop %s is %.1f pts ($%.0f per %s), too wide for your $%.0f max risk, so no trade." % (prefix, "{:,.2f}".format(p["stop"]), p["risk_pts"], p["risk_per_contract"], p["contract"], PLAN_MAX())
+    return ("%s: %s at %s, stop %s = %.1f pts ($%.0f per %s) &rarr; <b>%d %s</b>%s, risk $%.0f, notional $%s = <b>%.1fx leverage</b> on $%s"
+            % (prefix, p["side"], "{:,.2f}".format(p["entry"]), "{:,.2f}".format(p["stop"]), p["risk_pts"], p["risk_per_contract"], p["contract"],
+               p["contracts"], p["contract"], " (capped)" if p["capped"] else "", p["risk_usd"], "{:,.0f}".format(p["notional"]), p["leverage"], "{:,.0f}".format(p["acct_size"])))
+
+
+def PLAN_MAX():
+    return float(SETTINGS.get("max_risk_usd", 250))
 
 
 BACKUP_DIR = os.path.join(HERE, "backups")
@@ -257,6 +325,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith("/api/mascot"):
+            return self.send(json.dumps(clean(dict(enabled=bool(SETTINGS.get("mascot", True)), lines=mascot_lines() if SETTINGS.get("mascot", True) else []))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
@@ -299,7 +369,12 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/settings":
             for k in ("auto_improve", "auto_report", "auto_start"):
                 if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
-            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0)):
+            if "mascot" in q: SETTINGS["mascot"] = q["mascot"] is True or str(q["mascot"]).lower() in ("true", "1", "on", "yes")
+            if q.get("contract") in ("MNQ", "NQ"): SETTINGS["contract"] = q["contract"]
+            if "max_contracts" in q:
+                try: SETTINGS["max_contracts"] = max(1, min(50, int(float(q["max_contracts"]))))
+                except Exception: pass
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0), ("acct_size", 100, 10000000), ("max_risk_usd", 1, 100000)):
                 if k in q:
                     try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
                     except Exception: pass
