@@ -155,6 +155,22 @@ def where_to_buy(market="NAS100"):
 
 
 SIGNAL = dict(book=None, t=0.0, data=None)
+MJ_PATH = os.path.join(STATE_DIR, "mascot_journal.json")
+MJ = json.load(open(MJ_PATH)) if os.path.exists(MJ_PATH) else []
+
+
+def mascot_learn(sig, key, rr):
+    """Journal every BUY/SELL call's outcome (in R) and learn which conditions keep losing."""
+    hh = sig["at"].hour * 60 + sig["at"].minute
+    feat = dict(market=key, side="LONG" if sig["side"] > 0 else "SHORT", half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)))
+    sid = "%s-%s" % (key, sig["at"])
+    if sig["status"] != "open" and not any(j["id"] == sid for j in MJ):
+        MJ.append(dict(feat, id=sid, date=sig["at"].strftime("%Y-%m-%d"), slot=int(sig["at"].timestamp()), usd=(rr if sig["status"] == "target hit" else -1.0), result=sig["status"]))
+        del MJ[:-2000]
+        json.dump(MJ, open(MJ_PATH, "w"))
+    own = [j for j in MJ if j["market"] == key]
+    tables, rules = desk.learn(own)
+    return feat, [r for r in rules if r["feature"] in ("half_hour", "side")], tables, own
 
 
 def mascot_signal(market="NAS100"):
@@ -170,14 +186,23 @@ def mascot_signal(market="NAS100"):
         m = botmod.trade_plan(sd, s["entry"], s["stop"], "MFFU 25K") if key == "NAS100" else None
         size = "Vest $500: %.3f units = %.1fx" % (v["contracts"], v["leverage"]) + ((" &middot; MFFU 25K: %d %s" % (m["contracts"], m["contract"])) if m and not m["too_wide"] else "")
         note = "Tested on 9 years of NQ: not validated. Paper first." if mk["tested"] else "Never tested on %s. Paper first." % mk["name"]
-        if s["status"] == "open":
+        feat, mrules, _, journal = mascot_learn(s, key, lz["rr"])
+        hit = [r for r in mrules if str(feat.get(r["feature"])) == r["value"]]
+        wins = sum(1 for j in journal if j["usd"] > 0)
+        track = " &middot; my record on %s calls: %d won / %d" % (mk["name"], wins, len(journal)) if journal else ""
+        if s["status"] == "open" and hit:
+            r = hit[0]
+            data = dict(id="%s-%s-skip" % (key, s["at"]), side="SKIP",
+                        html="<b style='color:#fbbf24'>SKIPPING</b> a %s %s setup at %s: I've learned that %s = %s loses (%d calls, avg %.2fR).%s"
+                        % ("BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), r["feature"].replace("_", " "), r["value"], r["n"], r["avg"], track))
+        elif s["status"] == "open":
             data = dict(id="%s-%s" % (key, s["at"]), side="LONG" if sd > 0 else "SHORT",
                         html="<b style='color:%s;font-size:15px'>%s %s</b> at <b>%s</b> (%s, %d min ago)<br>stop <b>%s</b> &middot; target <b>%s</b> (%gR)<br>%s<br><span style='opacity:.75'>%s</span>"
-                        % ("#4ade80" if sd > 0 else "#f87171", "BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), s["at"].strftime("%H:%M"), age, fmt(s["stop"]), fmt(s["target"]), lz["rr"], size, note))
+                        % ("#4ade80" if sd > 0 else "#f87171", "BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), s["at"].strftime("%H:%M"), age, fmt(s["stop"]), fmt(s["target"]), lz["rr"], size, note + track))
         else:
             data = dict(id="%s-%s-%s" % (key, s["at"], s["status"]), side="DONE",
-                        html="Last %s setup: <b>%s</b> at %s from %s &rarr; <b>%s</b>. Watching for the next one."
-                        % (mk["name"], "BUY" if sd > 0 else "SELL", s["at"].strftime("%H:%M"), fmt(s["entry"]), s["status"]))
+                        html="Last %s setup: <b>%s</b> at %s from %s &rarr; <b>%s</b>. Watching for the next one.%s"
+                        % (mk["name"], "BUY" if sd > 0 else "SELL", s["at"].strftime("%H:%M"), fmt(s["entry"]), s["status"], track))
     SIGNAL["by"][key] = (time.time(), data)
     return data
 
@@ -439,6 +464,26 @@ def adopt(name):
     return True
 
 
+def day_meter():
+    """Every paper trade taken today, across all bots and strategy books."""
+    import pandas as pd
+    today = pd.Timestamp.now(tz=desk.NY).strftime("%Y-%m-%d")
+    rows = []
+    for bid, b in BOTS.bots.items():
+        tt = [t for t in b.counted() if t["date"] == today]
+        rows.append(dict(name=BOTS.meta[bid]["label"], kind="bot", trades=len(tt), wins=sum(1 for t in tt if t["usd"] > 0),
+                         losses=sum(1 for t in tt if t["usd"] < 0), pl=round(sum(t["usd"] for t in tt), 2),
+                         skipped=b.day_stats(today).get("skipped", 0), open=bool(b.pos)))
+    for n, bk in BOOKS.items():
+        tt = [t for t in bk.trades if t["date"] == today and not t.get("blocked")]
+        rows.append(dict(name=n, kind="book", trades=len(tt), wins=sum(1 for t in tt if t["usd"] > 0), losses=sum(1 for t in tt if t["usd"] < 0),
+                         pl=round(sum(t["usd"] for t in tt), 2), skipped=sum(1 for t in bk.trades if t["date"] == today and t.get("blocked")), open=bool(bk.s.get("open_pos"))))
+    calls = [j for j in MJ if j.get("date") == today]
+    return dict(date=today, trades=sum(r["trades"] for r in rows), wins=sum(r["wins"] for r in rows), losses=sum(r["losses"] for r in rows),
+                pl=round(sum(r["pl"] for r in rows), 2), skipped=sum(r["skipped"] for r in rows), open=sum(1 for r in rows if r["open"]),
+                rows=sorted(rows, key=lambda r: -r["trades"]), calls=len(calls), calls_won=sum(1 for j in calls if j["usd"] > 0))
+
+
 def state():
     books = []
     for n, b in BOOKS.items():
@@ -450,7 +495,7 @@ def state():
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
     upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
-    return clean(dict(bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+    return clean(dict(meter=day_meter(), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 

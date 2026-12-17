@@ -7,18 +7,18 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from .desk import fetch, gate, Book
+from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime
 
 KINDS = {
-    "scalper": dict(name="Scalper", params=dict(acct="MFFU 25K", lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
-    "trigger": dict(name="Trigger", params=dict(acct="MFFU 25K", price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
-    "coinflip": dict(name="Coin flip", params=dict(acct="MFFU 25K", every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
+    "scalper": dict(name="Scalper", params=dict(auto_learn=True, acct="MFFU 25K", lookback=15, stop=16.0, target=24.0, max_trades=1, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
+    "trigger": dict(name="Trigger", params=dict(auto_learn=True, acct="MFFU 25K", price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
+    "coinflip": dict(name="Coin flip", params=dict(auto_learn=True, acct="MFFU 25K", every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
     "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
     "manual": dict(name="Manual", params=dict(acct="MFFU 25K", qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
     "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
 }
 NOTES = {
-    "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars; tight stop and target. Not validated on history yet.",
+    "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars. Tested on 9 years of NQ (34,560 versions): every version lost after costs; the old 5-bar / 6-pt default lost 2.4-4.1 pts a trade. Defaults are now the least-bad version (15 bars, 16-pt stop, 24-pt target, 1 a day), which still lost on unseen data. Paper only.",
     "trigger": "Fires once when a closed 1-minute bar closes above/below your price, then disarms. Set the price and press Start.",
     "coinflip": "Random long/short. This is gambling: after fees and slippage it loses money on average.",
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
@@ -99,6 +99,7 @@ class Bot:
         self.params = dict(KINDS[kind]["params"]); self.params.update(st.get("params", {}))
         self.trades = st.get("trades", [])
         self.pos = st.get("pos")                     # open position {side, entry, stop, target, qty, ts}
+        self.shadow = st.get("shadow")               # a trade a learned rule skipped, played out to keep learning honest
         self.running = st.get("running", False)
         self.started = st.get("started")
         self.last_ts = st.get("last_ts")             # last bar this bot looked at
@@ -114,14 +115,35 @@ class Bot:
     def save(self):
         json.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
                        started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip,
-                       log=self.log[-80:], seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
+                       log=self.log[-80:], shadow=self.shadow, seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
                   open(self.path, "w"))
 
     def vest(self):
         return self.params.get("acct") == "Vest $500"
 
+    def counted(self):
+        return [t for t in self.trades if not t.get("blocked")]
+
     def acct_state(self):
-        return vest_account(self.trades) if self.vest() else account(self.trades, self.rules)
+        return vest_account(self.counted()) if self.vest() else account(self.counted(), self.rules)
+
+    def features(self, side, ts, why):
+        """What the bot learns from: time of day, side, trend, day type, setup."""
+        t = pd.Timestamp(ts); hh = t.hour * 60 + t.minute
+        f = dict(half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)), side="LONG" if side == 1 else "SHORT",
+                 setup=str(why).split(" (")[0], with_trend="unknown", day_type="unknown")
+        try:
+            tr, vr = regime(t.strftime("%Y-%m-%d"))
+            f["with_trend"] = "yes" if tr == side else "no" if tr else "flat"
+            f["day_type"] = {1.0: "after wide day", -1.0: "after narrow day"}.get(vr, "unknown")
+        except Exception:
+            pass
+        return f
+
+    def learned(self):
+        tables, rules = learn_rules(self.trades)
+        active = rules if (self.params.get("auto_learn") and self.kind != "manual") else []
+        return tables, rules, active
 
     def view(self, price=None):
         acct = self.acct_state()
@@ -138,7 +160,8 @@ class Bot:
                     strategy=describe(self.book.g) if self.book else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
-                    log=list(reversed(self.log[-60:])), day=self.day_stats())
+                    log=list(reversed(self.log[-60:])), day=self.day_stats(),
+                    learn=(lambda L: dict(tables=L[0], rules=L[1], active=L[2], auto=bool(self.params.get("auto_learn")), shadows=sum(1 for t in self.trades if t.get("blocked"))))(self.learned()))
 
     # ---------------------------------------------------------------- trading primitives
     def note(self, kind, text, ts=None):
@@ -147,9 +170,9 @@ class Bot:
 
     def day_stats(self, d=None):
         d = d or pd.Timestamp.now(tz=NY).strftime("%Y-%m-%d")
-        tt = [t for t in self.trades if t["date"] == d]
+        tt = [t for t in self.counted() if t["date"] == d]
         streak, sgn = 0, 0
-        for t in reversed(self.trades):
+        for t in reversed(self.counted()):
             s = 1 if t["usd"] > 0 else -1 if t["usd"] < 0 else 0
             if s == 0: break
             if sgn == 0: sgn = s
@@ -176,7 +199,21 @@ class Bot:
             sn["skipped"] += 1
             self.note("SKIP", "%s %s setup at %.2f skipped: %s" % ("LONG" if side == 1 else "SHORT", why, price, why_not), ts)
             return False
+        feat = self.features(side, ts, why)
+        _, _, active = self.learned()
+        hit = blocked_by(feat, active)
+        if hit:
+            sn["skipped"] += 1
+            r = hit[0]
+            self.note("SKIP", "%s %s setup at %.2f skipped by a learned rule: %s = %s (%d trades, avg $%.2f). Tracked as a shadow trade."
+                      % ("LONG" if side == 1 else "SHORT", why, price, r["feature"].replace("_", " "), r["value"], r["n"], r["avg"]), ts)
+            if not self.shadow:                              # play it out without counting it
+                real, self.pos = self.pos, None
+                self._open(side, price, ts, why); self.pos["feat"] = feat; self.pos["shadow"] = True
+                self.shadow, self.pos = self.pos, real
+            return False
         self._open(side, price, ts, why)
+        self.pos["feat"] = feat
         pl = trade_plan(side, self.pos["entry"], self.pos.get("stop"), self.params.get("acct", "MFFU 25K"))
         self.note("ENTER", "%s %s @ %.2f (%s)%s%s" % ("LONG" if side == 1 else "SHORT", ("%.3f units" % self.pos["qty"]) if self.vest() else str(self.pos["qty"]), self.pos["entry"], why,
                   (", stop %.2f" % self.pos["stop"]) if self.pos.get("stop") else "", (", plan: %s %s, %.1fx leverage" % (("%.3f" % pl["contracts"]) if pl.get("vest") else pl["contracts"], pl["contract"], pl["leverage"])) if pl and not pl["too_wide"] else ""), ts)
@@ -203,7 +240,7 @@ class Bot:
         return msg
 
     def _today_trades(self, d):
-        return sum(1 for t in self.trades if t["date"] == d)
+        return sum(1 for t in self.counted() if t["date"] == d)
 
     def _open(self, side, price, ts, why):
         p, slip = self.params, sim.SLIP
@@ -225,9 +262,16 @@ class Bot:
             usd = raw * ps["qty"] - fee; pts = raw
         else:
             pts = ps["side"] * (exitp - ps["entry"]) - sim.FEE; usd = pts * self.rules["usd_per_pt"] * ps["qty"]
-        self.trades.append(dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
-                                side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
-                                pts=round(pts, 2), usd=round(usd, 2), qty=ps["qty"], why="%s (%s)" % (why, ps.get("why", ""))))
+        rec = dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
+                   side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
+                   pts=round(pts, 2), usd=round(usd, 2), qty=ps["qty"], why="%s (%s)" % (why, ps.get("why", "")))
+        rec.update({k: v for k, v in (ps.get("feat") or {}).items() if k != "side"})
+        if ps.get("shadow"):
+            rec["blocked"] = "learned rule (shadow trade)"
+            self.trades.append(rec); self.pos = None
+            self.note("SHADOW", "a skipped setup would have made %s$%.2f (kept for learning, not counted)" % ("+" if usd >= 0 else "-", abs(usd)), ts)
+            return
+        self.trades.append(rec)
         self.note("EXIT", "%s closed at %.2f (%s): %s$%.2f" % ("LONG" if ps["side"] == 1 else "SHORT", exitp, why, "+" if self.trades[-1]["usd"] >= 0 else "-", abs(self.trades[-1]["usd"])), ts)
         self.pos = None
 
@@ -261,6 +305,10 @@ class Bot:
                     self.save()
                 self.last_ts = str(df.index[-1]); return
             for ts, r in new.iterrows():
+                if self.shadow:                               # play out the skipped trade
+                    real, self.pos = self.pos, self.shadow
+                    self._manage(ts, r.open, r.high, r.low, r.close)
+                    self.shadow, self.pos = self.pos, real
                 self._manage(ts, r.open, r.high, r.low, r.close)
                 if not self.pos and not self.blown():
                     self._signal(df, ts, r)
@@ -317,9 +365,9 @@ class Bot:
         before = {(t["date"], t["slot"]) for t in self.trades}
         if self.vest():                                   # same trades, sized for the Vest account
             self.trades = [dict(t, qty=vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), usd=round(t["pts"] * vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), 2))
-                           for t in self.book.trades if not t.get("blocked")]
+                           for t in self.book.trades]
         else:
-            self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
+            self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades]   # the book learns; blocked ones stay as shadows
         for t in self.trades:
             if (t["date"], t["slot"]) not in before:
                 self.note("TRADE", "%s %s %s @ %.2f -> %.2f (%s): %s$%.2f" % (t["date"][5:], t["time"], t["side"], t["entry"], t["exit"], t["why"], "+" if t["usd"] >= 0 else "-", abs(t["usd"])))
@@ -408,6 +456,7 @@ class Bot:
 
     def reset(self):
         with self._lock:
+            self.shadow = None
             if self.book: self.book.reset()
             self.trades, self.pos, self.running, self.started, self.armed = [], None, False, None, True
             self.status = "idle"; self.save()

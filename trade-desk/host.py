@@ -208,7 +208,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m == "browser:toggle": show("dashboard" if browser.Visible else "browser")
                 elif m == "modal:close": dlg.Hide()
                 elif m.startswith("modal:"):
-                    titles = {"settings": "Settings", "backups": "Backups", "guide": "Guide", "conn": "Connections", "themes": "Themes", "key": "GitHub key"}
+                    titles = {"settings": "Settings", "backups": "Backups", "guide": "Guide", "conn": "Connections", "themes": "Themes", "key": "GitHub key", "meter": "Today's trades"}
                     k_ = m[6:]
                     dlg.Text = "Prop Pimpin' - " + titles.get(k_, k_)
                     dlgview.Source = Uri(url + "/?view=modal&m=" + k_)
