@@ -1,6 +1,7 @@
 """Live paper trading: delayed free NQ quotes (Yahoo) -> the SAME simulator the backtest uses, run on today's partial
 session, -> a simulated MFFU Builder 25K account. No orders are ever sent anywhere."""
 import json, os, threading, time, urllib.request
+from . import net as _net
 import numpy as np, pandas as pd
 from . import sim, prop
 from .data import SLOTS, SLOT_MIN, OPEN_MIN
@@ -12,7 +13,7 @@ NY = "America/New_York"
 
 def fetch(interval, range_):
     req = urllib.request.Request(URL % (interval, range_), headers={"User-Agent": "Mozilla/5.0"})
-    j = json.loads(urllib.request.urlopen(req, timeout=15).read())["chart"]["result"][0]
+    j = json.loads(_net.urlopen(req, timeout=15).read())["chart"]["result"][0]
     q = j["indicators"]["quote"][0]
     df = pd.DataFrame(q, index=pd.to_datetime(j["timestamp"], unit="s", utc=True).tz_convert(NY))
     return df.dropna(subset=["open", "high", "low", "close"])

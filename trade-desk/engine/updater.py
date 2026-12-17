@@ -1,6 +1,7 @@
 """Self-update from public GitHub Releases (the repo is public): no key needed. Each successful build of the app
 publishes TradeDesk-Setup.exe as a release tagged prop-pimpin-build-<N>."""
 import json, os, subprocess, sys, urllib.request, urllib.error
+from . import net as _net
 
 REPO = "Zevin99/Trading"
 API = "https://api.github.com"
@@ -12,7 +13,7 @@ def _get(url, token=None):
     h = dict(UA)
     if token: h["Authorization"] = "Bearer " + token
     try:
-        return json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30).read())
+        return json.loads(_net.urlopen(urllib.request.Request(url, headers=h), timeout=30).read())
     except urllib.error.HTTPError as e:
         if e.code == 403: raise RuntimeError("GitHub is rate-limiting update checks right now; try again in a few minutes.")
         if e.code == 404: raise RuntimeError("Could not find the app's downloads on GitHub (%s)." % REPO)
@@ -52,7 +53,7 @@ def install(token, here, log=print):
     stage = os.path.join(here, "_update")
     os.makedirs(stage, exist_ok=True)
     setup = os.path.join(stage, "TradeDesk-Setup.exe")
-    with urllib.request.urlopen(urllib.request.Request(lt["url"], headers={"User-Agent": UA["User-Agent"]}), timeout=900) as r, open(setup, "wb") as f:
+    with _net.urlopen(urllib.request.Request(lt["url"], headers={"User-Agent": UA["User-Agent"]}), timeout=900) as r, open(setup, "wb") as f:
         while True:
             chunk = r.read(1 << 20)
             if not chunk: break
@@ -72,7 +73,7 @@ def report_bug(token, title, body):
                                  headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
                                           "User-Agent": "trade-desk-updater", "Content-Type": "application/json"})
     try:
-        return json.loads(urllib.request.urlopen(req, timeout=30).read())["html_url"]
+        return json.loads(_net.urlopen(req, timeout=30).read())["html_url"]
     except urllib.error.HTTPError as e:
         if e.code in (401, 403, 404):
             raise RuntimeError("GitHub refused (%d). The token also needs Issues: Read and write on %s." % (e.code, REPO))

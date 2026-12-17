@@ -23,7 +23,7 @@ jobs:
           pyinstaller --noconfirm --noconsole --name TradeDesk --icon assets/icon.ico --splash assets/splash.png
           --collect-all webview --hidden-import clr --collect-all numba --collect-all llvmlite
           --exclude-module numba.tests --exclude-module llvmlite.tests --exclude-module pandas.tests --exclude-module numpy.tests
-          --add-data "engine;engine" --add-data "ui;ui" --add-data "seed_strategies.json;." --add-data "assets;assets" app.py
+          --add-data "engine;engine" --add-data "ui;ui" --add-data "seed_strategies.json;." --add-data "assets;assets" --collect-data certifi app.py
       - name: Version file
         shell: bash
         run: |
@@ -61,6 +61,11 @@ jobs:
             else { Write-Host ("::notice::paper engine on Windows: {0} replayed {1} ({2} bars, {3} trades)" -f $b.name,$r.date,$r.bars,$r.trades.Count) }
           }
           if ($bad -gt 0) { exit 1 }
+          Invoke-WebRequest http://127.0.0.1:8801/api/update/check -Method POST -Body '{}' -UseBasicParsing | Out-Null
+          Start-Sleep 8
+          $u = ((Invoke-WebRequest http://127.0.0.1:8801/api/state -UseBasicParsing).Content | ConvertFrom-Json).update
+          if ($u.error -or -not $u.latest) { Write-Host ("::error::update check inside the app failed: {0}" -f $u.error); exit 1 }
+          Write-Host ("::notice::update check inside the app: newest published build #{0}" -f $u.latest.run)
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Browser close-and-reopen test
         continue-on-error: true
