@@ -126,7 +126,8 @@ class Bot:
     def view(self, price=None):
         acct = self.acct_state()
         op = None
-        if self.pos and price:
+        if self.pos:
+            price = price or self.pos["entry"]                 # no live tick yet: value it at entry
             per = 1.0 if self.pos.get("acct") == "vest" else self.rules["usd_per_pt"]
             op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * per * self.pos["qty"])
         acct["open_usd"] = op["unreal_usd"] if op else 0.0
@@ -254,7 +255,10 @@ class Bot:
                 self._copy(books); self.last_ts = str(df.index[-1]); self.save(); return
             if self.kind == "zonekiller":
                 self._zone_killer(); return
-            if not self.running:                         # still manage an open position after Stop? no: Stop flattens
+            if not self.running:
+                if self.kind == "manual" and self.pos and self.pos.get("acct") != "vest":   # manual stops/targets still work
+                    for ts, r in new.iterrows(): self._manage(ts, r.open, r.high, r.low, r.close)
+                    self.save()
                 self.last_ts = str(df.index[-1]); return
             for ts, r in new.iterrows():
                 self._manage(ts, r.open, r.high, r.low, r.close)
@@ -367,7 +371,7 @@ class Bot:
             elif self.pos and price: self._close(price, pd.Timestamp.now(tz=NY), "stopped by you")
             self.status = "stopped"; self.save()
 
-    def manual(self, action, price):
+    def manual(self, action, price, market=None):
         with self._lock:
             now = pd.Timestamp.now(tz=NY)
             if action == "flatten":
@@ -379,6 +383,7 @@ class Bot:
                     if self.blown(): self.error = "account blown: reset it first"; return
                     if self._try_open(side, price, now, "manual " + action):
                         self.pos["ts"] = str(now.floor("min"))
+                        if market: self.pos["market"] = market
             self.status = ("in a %s position" % ("long" if self.pos["side"] == 1 else "short")) if self.pos else "flat"
             self.save()
 
@@ -427,6 +432,7 @@ class Bots:
         self.meta = {m["id"]: m for m in ids}
         self.bots = {m["id"]: Bot(m["id"], m["kind"], folder, genome=zk_genome) for m in ids}
         self.price, self.error = None, None
+        self.vest_px = {}
         self._save()
         threading.Thread(target=self.loop, daemon=True).start()
 
@@ -458,7 +464,7 @@ class Bots:
 
     def loop(self):
         while True:
-            if any(b.running for b in list(self.bots.values())):
+            if any(b.running or (b.kind == "manual" and b.pos and b.pos.get("acct") != "vest") for b in list(self.bots.values())):
                 try:
                     df = _bars() if any(b.running and b.kind not in ("zonekiller",) for b in self.bots.values()) else pd.DataFrame({"close": [self.price or 0.0]}, index=[pd.Timestamp.now(tz=NY)])
                     if len(df): self.price = float(df.close.iloc[-1])
@@ -475,6 +481,25 @@ class Bots:
                         if b_.running: b_.error = self.error
             time.sleep(20)
 
+    def vest_tick(self, market, price):
+        """A live Vest price from the paper chart over Vest's chart: marks Vest positions and runs their stops/targets."""
+        self.vest_px[market] = (float(price), time.time())
+        for b in list(self.bots.values()):
+            ps = b.pos
+            if not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
+            with b._lock:
+                s = ps["side"]; px = float(price)
+                if ps.get("stop") is not None and ((s == 1 and px <= ps["stop"]) or (s == -1 and px >= ps["stop"])):
+                    b._close(ps["stop"], pd.Timestamp.now(tz=NY), "stop", slip=True); b.save()
+                elif ps.get("target") is not None and ((s == 1 and px >= ps["target"]) or (s == -1 and px <= ps["target"])):
+                    b._close(ps["target"], pd.Timestamp.now(tz=NY), "target", slip=False); b.save()
+
+    def price_for(self, b):
+        if b.pos and b.pos.get("acct") == "vest":
+            v = self.vest_px.get(b.pos.get("market", "NAS100"))
+            if v and time.time() - v[1] < 120: return v[0]
+        return self.price
+
     def quote(self):
         try:
             df = _bars()
@@ -485,5 +510,5 @@ class Bots:
     def view(self):
         out = []
         for bid, b in list(self.bots.items()):
-            v = b.view(self.price); v["label"] = self.meta.get(bid, {}).get("label", v["name"]); out.append(v)
+            v = b.view(self.price_for(b)); v["label"] = self.meta.get(bid, {}).get("label", v["name"]); out.append(v)
         return dict(price=self.price, error=self.error, bots=out, kinds={k: v["name"] for k, v in KINDS.items()})

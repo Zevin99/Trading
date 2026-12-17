@@ -2,7 +2,7 @@
 // Injected by the Prop Pimpin' window into the built-in browser; does nothing on other sites. It only shows text the
 // app pushes to it (window.__ppMascot(data)); it never reads or clicks anything on the page.
 (function () {
-  if (!/vestmarkets/i.test(location.host) || window.__ppMascotLoaded) return;
+  if (!/vestmarkets/i.test(location.host) || window.__ppMascotLoaded || window.top !== window) return;
   window.__ppMascotLoaded = true;
   var state = { lines: ["Hi! I'm watching NQ for you."], i: 0, enabled: true, hidden: false };
 
@@ -118,7 +118,9 @@
       if (p && (d.others || []).length) { var o = d.others[0]; card.querySelector(".f").innerHTML += "<br>" + (o.side === 1 ? "Also a BUY level at " : "Also a SELL level at ") + fmt(o.entry) + " (stop " + fmt(o.stop) + ")."; }
       return true;
     }
+    function overlayOn() { var o = document.getElementById("ppx"); return o && o.style.display !== "none"; }
     function showCard(force) {
+      if (overlayOn() && !force) return;            // the PAPER chart already shows zones, levels and markers
       if (!drawCard()) return;
       if (!force && state.cardClosed && Date.now() - state.cardClosed < 10 * 60000) return;
       if (!state.cardMoved) { var c = chartRect(); card.style.left = Math.max(8, c.left + c.width - 400) + "px"; card.style.top = Math.max(8, c.top + 12) + "px"; }

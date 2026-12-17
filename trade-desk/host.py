@@ -24,6 +24,15 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     ready, done = threading.Event(), {}
     mjs_path = os.path.join(os.path.dirname(os.path.dirname(ico)), "ui", "mascot.js")
     mascot_js = open(mjs_path, encoding="utf-8").read() if os.path.exists(mjs_path) else ""
+    pc_path = os.path.join(os.path.dirname(mjs_path), "paperchart.js")
+    if os.path.exists(pc_path): mascot_js += "\n" + open(pc_path, encoding="utf-8").read()
+
+    def engine_post(path, body):                               # off the UI thread
+        def go():
+            import urllib.request, json as _j
+            try: urllib.request.urlopen(urllib.request.Request(url + path, data=_j.dumps(body).encode()), timeout=15).read()
+            except Exception: pass
+        threading.Thread(target=go, daemon=True).start()
     mascot = {"json": None, "url": ""}
 
     def poll_mascot():                                         # the assistant's lines, fetched off the UI thread
@@ -210,6 +219,11 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     dlg.Activate()
                 elif m.startswith("focus:"): show("dashboard"); post(dash, m)
                 elif m.startswith("toast:"): show_toast(m[6:])
+                elif m.startswith("vestpx:"):                       # live Vest price from the paper chart
+                    _, mk_, px_ = m.split(":", 2); engine_post("/api/vest/price", {"market": mk_, "price": px_})
+                elif m.startswith("paper:"):                        # paper Buy / Sell / Flat on the Vest $500 account
+                    _, act_, mk_, px_ = m.split(":", 3)
+                    if act_ in ("buy", "sell", "flatten"): engine_post("/api/bots/manual", {"id": "vest500", "action": act_, "price": px_, "market": mk_})
                 elif m.startswith("zoom:"):
                     z = min(2.0, max(0.6, float(m[5:])))
                     for c in (header, sidebar, navstrip, dash, miniview, dlgview): c.ZoomFactor = z
@@ -227,6 +241,18 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     open(log_path, "a").write(traceback.format_exc())
             for c in (header, sidebar, navstrip, dash, miniview, dlgview):
                 c.WebMessageReceived += message
+
+            def from_browser(s, e):                               # web pages may only send Vest prices and PAPER orders
+                try: m = str(e.TryGetWebMessageAsString())
+                except Exception: return
+                try:
+                    src = str(browser.Source.Host).lower()
+                except Exception:
+                    src = ""
+                if "vestmarkets" in src and (m.startswith("vestpx:") or m.startswith("paper:")):
+                    try: handle(m)
+                    except Exception: open(log_path, "a").write(traceback.format_exc())
+            browser.WebMessageReceived += from_browser
 
             st = {"loaded": False, "shown_err": False, "t": 0}
             timer = WF.Timer(); timer.Interval = 1000
@@ -287,13 +313,13 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             except Exception as ex_: r.append("settings dialog content: ERROR %r" % ex_)
                             handle("modal:close"); handle("site:Vest Markets")
                         elif k == 45:
-                            st["task2"] = browser.CoreWebView2.ExecuteScriptAsync("JSON.stringify({host:location.host,mascot:!!document.getElementById('ppm'),bubble:(document.getElementById('ppmb')||{}).innerHTML||''})")
+                            st["task2"] = browser.CoreWebView2.ExecuteScriptAsync("JSON.stringify({host:location.host,mascot:!!document.getElementById('ppm'),paperchart:!!document.getElementById('ppx'),source:((document.querySelector('#ppx .src')||{}).textContent||'').slice(0,60),bubble:((document.getElementById('ppmb')||{}).textContent||'').slice(0,80)})")
                         elif k == 48:
                             r = st["r"]
                             try: r.append("vest mascot: %s" % str(st["task2"].Result)[:220])
                             except Exception as ex_: r.append("vest mascot: ERROR %r" % ex_)
                             r.append("mascot data from app: %s" % (mascot["json"] or "none")[:200])
-                            open(selftest_path, "w").write("\n".join(r) + "\n")
+                            open(selftest_path, "w").write(" || ".join(r) + "\n")
                     except Exception:
                         open(selftest_path, "w").write("window selftest ERROR " + traceback.format_exc().replace("\n", " | "))
             timer.Tick += tick

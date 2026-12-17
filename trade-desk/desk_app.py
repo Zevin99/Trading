@@ -474,7 +474,13 @@ class H(BaseHTTPRequestHandler):
             if on:
                 try: wtb = where_to_buy(mkt)
                 except Exception: wtb = None
-            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig, chart=wtb))))
+            vb = BOTS.bots.get("vest500")
+            paper = None
+            if vb:
+                v = vb.view(BOTS.price_for(vb))
+                paper = dict(pos=v["pos"], capital=v["acct"].get("capital"), left=v["acct"].get("drawdown_left"), day=v["day"], status=v["acct"]["status"],
+                             risk=float(SETTINGS.get("vest_risk_usd", 3)), stop_pts=float(vb.params.get("stop", 10)), target_pts=float(vb.params.get("target", 20)))
+            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig, chart=wtb, paper=paper))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
@@ -541,12 +547,19 @@ class H(BaseHTTPRequestHandler):
             elif act == "reset": b.reset()
             elif act == "params": b.set_params(q.get("params") or {})
             elif act == "manual":
-                px = BOTS.quote()
+                px = None
+                if q.get("price") is not None:                   # a live Vest price from the paper chart
+                    try: px = float(q["price"])
+                    except Exception: px = None
+                px = px if px else BOTS.quote()
                 if px is None: ok = False
-                else: b.manual(str(q.get("action")), px)
+                else: b.manual(str(q.get("action")), px, market_of(q.get("market")) if q.get("market") else None)
             elif act == "selftest": b.self_test(BOTS.price or BOTS.quote())
             elif act == "live": ok = False                 # Live is locked: no broker connection exists
             else: ok = False
+        elif p == "/api/vest/price":
+            try: BOTS.vest_tick(market_of(q.get("market")), float(q["price"]))
+            except Exception: ok = False
         elif p == "/api/stop_all":
             for b in BOTS.bots.values():
                 if b.running: b.stop(BOTS.price)
