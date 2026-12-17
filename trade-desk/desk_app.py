@@ -221,6 +221,8 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b)
 
     def do_GET(self):
+        if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
+            return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
             STAMP["t"] = time.time()
             return self.send(json.dumps(state()))

@@ -49,6 +49,16 @@ jobs:
           if (Test-Path C:\tdtest\trade-desk-error.log) { $t = (Get-Content C:\tdtest\trade-desk-error.log -Raw) -replace "`r?`n"," | "; Write-Host "::error::START FAILED: $t" }
           if (-not $ok) { Write-Host "::error::installed app did not answer"; exit 1 }
           Write-Host "installed app answered"
+          Invoke-WebRequest http://127.0.0.1:8801/api/desk/replay -Method POST -Body '{}' -UseBasicParsing | Out-Null
+          Start-Sleep 25
+          $st = (Invoke-WebRequest http://127.0.0.1:8801/api/state -UseBasicParsing).Content | ConvertFrom-Json
+          $bad = 0
+          foreach ($b in $st.books) {
+            $r = $b.replay
+            if ($b.error -or -not $r) { $bad++ ; Write-Host ("::error::paper engine on Windows: {0} error='{1}' replay={2}" -f $b.name,$b.error,($r -ne $null)) }
+            else { Write-Host ("::notice::paper engine on Windows: {0} replayed {1} ({2} bars, {3} trades)" -f $b.name,$r.date,$r.bars,$r.trades.Count) }
+          }
+          if ($bad -gt 0) { exit 1 }
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Browser close-and-reopen test
         continue-on-error: true

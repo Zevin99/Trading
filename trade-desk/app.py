@@ -107,12 +107,32 @@ class Api:
         return False
 
 
+class _Attached:
+    """An engine left running by an earlier window (e.g. after a crash): reuse it instead of refusing to open."""
+    def poll(self): return None if engine_up() else 0
+    def wait(self):
+        while engine_up(): time.sleep(3)
+        return 0
+    def terminate(self): pass
+
+
+def window_open_elsewhere():
+    try:
+        import json as _j
+        return _j.loads(urllib.request.urlopen(URL + "/api/ping", timeout=2).read()).get("since", 99) < 6
+    except Exception:
+        return False
+
+
 def gui():
     if engine_up():
-        message("Prop Pimpin' is already open. Look for its window (or its icon on the taskbar).")
-        return
-    args = [sys.executable, "--server"] if FROZEN else [sys.executable, os.path.abspath(__file__), "--server"]
-    eng = subprocess.Popen(args, cwd=HERE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if window_open_elsewhere():
+            message("Prop Pimpin' is already open. Look for its window (or its icon on the taskbar).")
+            return
+        eng = _Attached()
+    else:
+        args = [sys.executable, "--server"] if FROZEN else [sys.executable, os.path.abspath(__file__), "--server"]
+        eng = subprocess.Popen(args, cwd=HERE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         import webview
     except Exception:
