@@ -140,5 +140,38 @@
   "trials": 2045,
   "verdict": "NO EDGE SURVIVED",
   "chance_bar": 3.9046518586109316
+ },
+ "FVG Zone Killer": {
+  "g": {
+   "min_gap": 8,
+   "min_risk": 16,
+   "rr": 1.5,
+   "pad": 0.5,
+   "ef": 0.5,
+   "maxwait": 24,
+   "s0": 12,
+   "s1": 77,
+   "dirm": 0,
+   "trm": 0,
+   "maxtd": 1,
+   "flm": 0,
+   "tstop": 0,
+   "setup": 5,
+   "tf": 1,
+   "stp": 10,
+   "stm": 3.0,
+   "obx": 1.5,
+   "zt": 2,
+   "orn": 3,
+   "look": 6,
+   "volm": 0,
+   "gapx": 0.0,
+   "be": 0.0,
+   "trail": 0.0
+  },
+  "t_tr": 3.94,
+  "t_va": -0.46,
+  "verdict": "NO EDGE SURVIVED: 2,138 variants; best train t 3.94 vs luck 3.92; validation t -0.46; walk-forward -5.6 pt/trade (t -2.6)",
+  "trials": 2138
  }
 }

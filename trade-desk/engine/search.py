@@ -32,7 +32,8 @@ GRID = dict(
     tf=[5, 5, 1],                     # timeframe in minutes the strategy trades on
     stp=[7, 10, 14],                  # supertrend ATR period (in 5-minute-bar units)
     stm=[1.5, 2.0, 3.0],              # supertrend band multiple
-    obx=[1.0, 1.5, 2.0],              # order block: displacement candle must be this many times the recent average bar
+    obx=[1.0, 1.5, 2.0],
+    zt=[1, 2, 3],                     # Zone Killer: touches a zone may take before it is dead              # order block: displacement candle must be this many times the recent average bar
     orn=[3, 6, 12],                   # opening-range length in bars (setup 1)
     look=[6, 12, 24],                 # sweep lookback in bars (setup 2)
     volm=[0, 0, 1, 2],                # 0 any day, 1 only after a wide-range day, 2 only after a narrow one
@@ -46,8 +47,11 @@ MIN_VAL_TRADES = 100
 SEEDLESS_RISK_DOLLARS = 250.0
 
 
+GENE_DEFAULTS = dict(zt=1)
+
+
 def key(g):
-    return "|".join(str(g[k]) for k in GENES)
+    return "|".join(str(g.get(k, GENE_DEFAULTS.get(k))) for k in GENES)
 
 
 def to_params(g, max_risk):
@@ -55,7 +59,7 @@ def to_params(g, max_risk):
     return [g["min_gap"], g["min_risk"], g["rr"], g["pad"], g["ef"], g["maxwait"] * mu, g["s0"] * mu, min(g["s1"] * mu + (mu - 1), 389 if mu == 5 else 77),
             g["dirm"], g["trm"], g["maxtd"], g["flm"], g["tstop"] * mu, max_risk, sim.THROUGH, sim.FEE, sim.SLIP,
             g["setup"], g["orn"] * mu, g["look"] * mu, g["volm"], g["gapx"], g["be"], g["trail"],
-            g.get("stp", 10) * mu, g.get("stm", 3.0), g.get("obx", 1.5)]
+            g.get("stp", 10) * mu, g.get("stm", 3.0), g.get("obx", 1.5), g.get("zt", 1)]
 
 
 def describe(g):
@@ -67,7 +71,11 @@ def describe(g):
     ex = "%gR target" % g["rr"] + (", break-even at %gR" % g["be"] if g["be"] else "") + (", trailing %gR" % g["trail"] if g["trail"] else "")
     vol = {0: "", 1: ", after wide-range days", 2: ", after narrow-range days"}[g["volm"]]
     tf = "%dm " % g.get("tf", 5)
-    if g["setup"] == 3:
+    if g["setup"] == 5:
+        what = "FVG Zone Killer: %gpt+ 5m gaps%s, enter on the 1m rejection (%s), stop %gpt past the zone, zone dies after %d touch%s or %d bars" % (
+            g["min_gap"], (", gap >= %gx avg bar" % g["gapx"]) if g["gapx"] else "", "close back outside the zone" if not g["ef"] else "close past the midpoint",
+            g["pad"], g.get("zt", 1), "" if g.get("zt", 1) == 1 else "es", g["maxwait"] * (5 if g.get("tf", 5) == 1 else 1))
+    elif g["setup"] == 3:
         what = "%sOrder block (displacement >= %gx avg bar), enter at %s, stop %gpt past the block, wait %d bars" % (tf, g["obx"], "block midpoint" if g["ef"] else "block edge", g["pad"], g["maxwait"])
     elif g["setup"] == 4:
         what = "%sSupertrend flip (ATR %d x %g), stop rides the band" % (tf, g["stp"], g["stm"])
@@ -89,6 +97,7 @@ class Ledger:
             for ln in open(path):
                 try:
                     r = json.loads(ln)
+                    for k_, v_ in GENE_DEFAULTS.items(): r["g"].setdefault(k_, v_)
                     if not all(k in r["g"] for k in GENES): continue      # written by an older engine version
                     self.rows.append(r); self.seen[r["k"]] = r
                 except Exception:

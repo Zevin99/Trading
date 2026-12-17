@@ -128,7 +128,7 @@ def strategies():
     seed = json.load(open(os.path.join(RES, "seed_strategies.json")))
     path = os.path.join(STATE_DIR, "adopted.json")
     adopted = json.load(open(path)) if os.path.exists(path) else {}
-    return {n: adopted.get(n, seed[n]) for n in BOOK_SPEC}, seed
+    return {n: adopted.get(n, seed[n]) for n in BOOK_SPEC}, seed  # seed also holds 'FVG Zone Killer' for the bot
 
 
 STRATS, SEED = strategies()
@@ -143,7 +143,7 @@ def _book_sources():
     return src
 
 
-BOTS = botmod.Bots(STATE_DIR, _book_sources)
+BOTS = botmod.Bots(STATE_DIR, _book_sources, zk_genome=(SEED.get("FVG Zone Killer") or {}).get("g"))
 
 
 def history():

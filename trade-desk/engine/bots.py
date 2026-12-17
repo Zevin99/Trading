@@ -7,7 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from .desk import fetch, gate
+from .desk import fetch, gate, Book
 
 KINDS = {
     "scalper": dict(name="Scalper", params=dict(lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True)),
@@ -15,6 +15,7 @@ KINDS = {
     "coinflip": dict(name="Coin flip", params=dict(every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True)),
     "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
     "manual": dict(name="Manual", params=dict(qty=1, stop=10.0, target=20.0)),
+    "zonekiller": dict(name="FVG Zone Killer", params=dict(qty=1)),
 }
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars; tight stop and target. Not validated on history yet.",
@@ -22,6 +23,7 @@ NOTES = {
     "coinflip": "Random long/short. This is gambling: after fees and slippage it loses money on average.",
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
     "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
+    "zonekiller": "Nasdaq fair value gaps only: 5-minute gap zones, entered on the 1-minute rejection, killed when price closes through. Tested on 9 years of NQ: NOT validated (best of 2,138 versions lost on unseen data; walk-forward -5.6 pt/trade). Paper only, to see how it does going forward.",
 }
 
 
@@ -34,8 +36,9 @@ def _bars():
 
 
 class Bot:
-    def __init__(self, bid, kind, folder, rules=prop.RULES):
+    def __init__(self, bid, kind, folder, rules=prop.RULES, genome=None):
         self.id, self.kind, self.rules = bid, kind, rules
+        self.book = Book("zonekiller_" + bid, genome, folder) if kind == "zonekiller" and genome else None
         self.path = os.path.join(folder, "bot_%s.json" % bid)
         st = json.load(open(self.path)) if os.path.exists(self.path) else {}
         self.params = dict(KINDS[kind]["params"]); self.params.update(st.get("params", {}))
@@ -62,7 +65,9 @@ class Bot:
             op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * self.rules["usd_per_pt"] * self.pos["qty"])
         acct["open_usd"] = op["unreal_usd"] if op else 0.0
         acct["total"] = acct["balance"] + acct["open_usd"]
+        from .search import describe
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
+                    strategy=describe(self.book.g) if self.book else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper")
 
@@ -109,6 +114,8 @@ class Bot:
             new = df if not self.last_ts else df[df.index > pd.Timestamp(self.last_ts)]
             if self.kind == "copy":
                 self._copy(books); self.last_ts = str(df.index[-1]); self.save(); return
+            if self.kind == "zonekiller":
+                self._zone_killer(); return
             if not self.running:                         # still manage an open position after Stop? no: Stop flattens
                 self.last_ts = str(df.index[-1]); return
             for ts, r in new.iterrows():
@@ -150,6 +157,23 @@ class Bot:
             self._open(random.choice((1, -1)), r.close, ts, "coin flip")
             self.next_flip = str(ts + pd.Timedelta(minutes=int(p["every_min"])))
 
+    def _zone_killer(self):
+        """Runs the tested Zone Killer rules through the same live paper engine as the strategy books."""
+        if not self.book:
+            self.status = "no strategy loaded"; return
+        if not self.running:
+            self.status = "stopped"; return
+        if not self.book.t0 or (self.started and self.book.t0 < self.started):
+            self.book.t0 = self.started; self.book.save()
+        self.book.poll()
+        q = max(1, int(self.params.get("qty", 1)))
+        self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
+        op = self.book.s.get("open_pos")
+        self.pos = dict(side=1 if op["side"] == "LONG" else -1, entry=op["entry"], stop=None, target=None, qty=q, ts=op["date"] + " " + op["time"], why="zone") if op and not op.get("blocked") else None
+        self.status = self.book.s.get("status", "")
+        self.error = self.book.s.get("error")
+        self.save()
+
     def _copy(self, books):
         if not self.running or not self.started:
             self.status = "stopped"; return
@@ -178,7 +202,8 @@ class Bot:
     def stop(self, price=None):
         with self._lock:
             self.running = False
-            if self.pos and price: self._close(price, pd.Timestamp.now(tz=NY), "stopped by you")
+            if self.kind == "zonekiller": self.pos = None      # its open simulated trade is not counted
+            elif self.pos and price: self._close(price, pd.Timestamp.now(tz=NY), "stopped by you")
             self.status = "stopped"; self.save()
 
     def manual(self, action, price):
@@ -213,20 +238,23 @@ class Bot:
 
     def reset(self):
         with self._lock:
+            if self.book: self.book.reset()
             self.trades, self.pos, self.running, self.started, self.armed = [], None, False, None, True
             self.status = "idle"; self.save()
 
 
 class Bots:
     """All bot instances. Several of the same kind are allowed (e.g. two Scalpers or several manual accounts)."""
-    def __init__(self, folder, books_fn):
-        self.folder, self.books_fn = folder, books_fn
+    def __init__(self, folder, books_fn, zk_genome=None):
+        self.folder, self.books_fn, self.zk = folder, books_fn, zk_genome
         self.index = os.path.join(folder, "bots_index.json")
         ids = json.load(open(self.index)) if os.path.exists(self.index) else None
         if not ids:
             ids = [dict(id=k, kind=k, label=KINDS[k]["name"]) for k in KINDS]
+        if zk_genome and not any(m["kind"] == "zonekiller" for m in ids):
+            ids.insert(0, dict(id="zonekiller", kind="zonekiller", label="FVG Zone Killer"))
         self.meta = {m["id"]: m for m in ids}
-        self.bots = {m["id"]: Bot(m["id"], m["kind"], folder) for m in ids}
+        self.bots = {m["id"]: Bot(m["id"], m["kind"], folder, genome=zk_genome) for m in ids}
         self.price, self.error = None, None
         self._save()
         threading.Thread(target=self.loop, daemon=True).start()
@@ -240,7 +268,7 @@ class Bots:
         while "%s_%d" % (kind, n) in self.bots: n += 1
         bid = "%s_%d" % (kind, n)
         self.meta[bid] = dict(id=bid, kind=kind, label=(str(label)[:30] if label else "%s %d" % (KINDS[kind]["name"], n + 1)))
-        self.bots[bid] = Bot(bid, kind, self.folder)
+        self.bots[bid] = Bot(bid, kind, self.folder, genome=self.zk)
         self._save()
         return bid
 
@@ -261,7 +289,7 @@ class Bots:
         while True:
             if any(b.running for b in list(self.bots.values())):
                 try:
-                    df = _bars()
+                    df = _bars() if any(b.running and b.kind not in ("zonekiller",) for b in self.bots.values()) else pd.DataFrame({"close": [self.price or 0.0]}, index=[pd.Timestamp.now(tz=NY)])
                     if len(df): self.price = float(df.close.iloc[-1])
                     for b in list(self.bots.values()):
                         try: b.step(df, self.books_fn()); b.error = None

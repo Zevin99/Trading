@@ -34,6 +34,7 @@ def simulate(O, H, L, C, FL, TR, VR, p, cost, out_pnl, out_day, out_risk, out_ma
     setup, orn, look, volm = int(p[17]), int(p[18]), int(p[19]), int(p[20])
     gapx, be, trail = p[21], p[22], p[23]
     stp, stm, obx = int(p[24]), p[25], p[26]
+    ztries = int(p[27])
     n = 0
     for d in range(D):
         if volm != 0 and VR[d] != (1.0 if volm == 1 else -1.0):
@@ -42,6 +43,9 @@ def simulate(O, H, L, C, FL, TR, VR, p, cost, out_pnl, out_day, out_risk, out_ma
         free = 0
         orh = -1e18; orl = 1e18
         sdir = np.zeros(S); sline = np.zeros(S)
+        nz = 0                                            # FVG Zone Killer: live 5-minute gap zones of this session
+        zl = np.zeros(64); zh = np.zeros(64)
+        zs = np.zeros(64, np.int64); zb = np.zeros(64, np.int64); zt = np.zeros(64, np.int64); za = np.zeros(64, np.int64)
         if setup == 4:
             fu = 0.0; fl = 0.0; pd_ = 0
             for k in range(stp, S):
@@ -118,6 +122,72 @@ def simulate(O, H, L, C, FL, TR, VR, p, cost, out_pnl, out_day, out_risk, out_ma
                     side = -1; glo = L[d, i]; ghi = H[d, i]
                 else:
                     continue
+            elif setup == 5:                                  # FVG Zone Killer (1-minute data, 5-minute zones)
+                c = i
+                best = -1
+                for z in range(nz):                           # 1) this 1-minute bar against every live zone
+                    if za[z] == 0 or zb[z] >= c:
+                        continue
+                    if c - zb[z] > maxwait:                   # too old: expired
+                        za[z] = 0; continue
+                    lo_ = zl[z]; hi_ = zh[z]
+                    if C[d, c] != C[d, c]:
+                        continue
+                    if zs[z] == 1:
+                        if C[d, c] < lo_ - pad:               # closed through the zone: killed
+                            za[z] = 0; continue
+                        if L[d, c] <= hi_:                    # touched
+                            zt[z] += 1
+                            if C[d, c] >= hi_ - ef * (hi_ - lo_) and C[d, c] > O[d, c]:
+                                best = z                      # rejected: dipped in, closed back up
+                            elif zt[z] >= ztries:
+                                za[z] = 0
+                    else:
+                        if C[d, c] > hi_ + pad:
+                            za[z] = 0; continue
+                        if H[d, c] >= lo_:
+                            zt[z] += 1
+                            if C[d, c] <= lo_ + ef * (hi_ - lo_) and C[d, c] < O[d, c]:
+                                best = z
+                            elif zt[z] >= ztries:
+                                za[z] = 0
+                if (c + 1) % 5 == 0 and c >= 14 and nz < 64:  # 2) a 5-minute bar closed: new gap zone?
+                    h1 = -1e18; l1 = 1e18; h3 = -1e18; l3 = 1e18; okb = True
+                    for k in range(c - 14, c - 9):
+                        if H[d, k] != H[d, k]: okb = False
+                        else:
+                            if H[d, k] > h1: h1 = H[d, k]
+                            if L[d, k] < l1: l1 = L[d, k]
+                    for k in range(c - 4, c + 1):
+                        if H[d, k] != H[d, k]: okb = False
+                        else:
+                            if H[d, k] > h3: h3 = H[d, k]
+                            if L[d, k] < l3: l3 = L[d, k]
+                    zside = 0
+                    if okb and l3 - h1 >= min_gap:
+                        zside = 1; zlo = h1; zhi = l3
+                    elif okb and l1 - h3 >= min_gap:
+                        zside = -1; zlo = h3; zhi = l1
+                    if zside != 0 and gapx > 0:
+                        if c < 59:
+                            zside = 0
+                        else:
+                            sr = 0.0
+                            for q in range(12):
+                                e = c - 5 * q
+                                bh = -1e18; bl = 1e18
+                                for k in range(e - 4, e + 1):
+                                    if H[d, k] == H[d, k]:
+                                        if H[d, k] > bh: bh = H[d, k]
+                                        if L[d, k] < bl: bl = L[d, k]
+                                if bh > -1e17: sr += bh - bl
+                            if (zhi - zlo) < gapx * sr / 12.0:
+                                zside = 0
+                    if zside != 0:
+                        zl[nz] = zlo; zh[nz] = zhi; zs[nz] = zside; zb[nz] = c; zt[nz] = 0; za[nz] = 1; nz += 1
+                if best < 0 or c < free:
+                    continue
+                side = int(zs[best]); glo = zl[best]; ghi = zh[best]; za[best] = 0
             elif setup == 4:                                  # supertrend flip
                 c = i
                 if c < free or c <= stp + 1 or sdir[c] == 0 or sdir[c - 1] == 0 or sdir[c] == sdir[c - 1]:
@@ -277,6 +347,7 @@ def full_params(p):
     if len(p) < 16: p += [FEE, SLIP]
     if len(p) < 18: p += [0, 6, 12, 0, 0.0, 0.0, 0.0]
     if len(p) < 27: p += [10, 3.0, 1.0]
+    if len(p) < 28: p += [1]
     return np.asarray(p, dtype=np.float64)
 
 
