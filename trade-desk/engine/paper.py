@@ -7,12 +7,12 @@ from . import sim, prop
 from .data import SLOTS, SLOT_MIN, OPEN_MIN
 from .search import to_params, describe, MIN_TRAIN_TRADES
 
-URL = "https://query1.finance.yahoo.com/v8/finance/chart/NQ=F?interval=%s&range=%s"
+URL = "https://query1.finance.yahoo.com/v8/finance/chart/%s?interval=%s&range=%s"
 NY = "America/New_York"
 
 
-def fetch(interval, range_):
-    req = urllib.request.Request(URL % (interval, range_), headers={"User-Agent": "Mozilla/5.0"})
+def fetch(interval, range_, symbol="NQ=F"):
+    req = urllib.request.Request(URL % (symbol, interval, range_), headers={"User-Agent": "Mozilla/5.0"})
     j = json.loads(_net.urlopen(req, timeout=15).read())["chart"]["result"][0]
     q = j["indicators"]["quote"][0]
     df = pd.DataFrame(q, index=pd.to_datetime(j["timestamp"], unit="s", utc=True).tz_convert(NY))

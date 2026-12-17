@@ -59,32 +59,136 @@ def fvg_zones(df, min_gap=4.0):
     return live
 
 
-def mascot_lines():
+MARKETS = {   # Vest market -> data the app reads for it
+    "NAS100": dict(sym="NQ=F", name="NAS100-PERP", via="NQ futures", tested=True),
+    "BTC": dict(sym="BTC-USD", name="BTC-PERP", via="BTC-USD", tested=False),
+    "GOLD": dict(sym="GC=F", name="GOLD-PERP", via="gold futures", tested=False),
+}
+
+
+def market_of(m):
+    m = (m or "").upper()
+    for k in MARKETS:
+        if k in m: return k
+    return "NAS100"
+
+
+def live_zones(key):
+    """Zone Killer logic on any market, from its last hours of closed 1-minute bars: live 5-minute FVG zones, and the
+    newest rejection signal with its outcome so far. Gap size is relative to price (4 NQ points ~ 0.015%)."""
+    import pandas as pd, numpy as np
+    mk = MARKETS[key]; g = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
+    df = desk.fetch("1m", "1d", mk["sym"])
+    now = pd.Timestamp.now(tz=desk.NY)
+    df = df[df.index + pd.Timedelta(minutes=1) <= now].tail(360)
+    if len(df) > 1: df = df.iloc[:-1]
+    if len(df) < 30: return None
+    px = float(df.close.iloc[-1])
+    gap = px * (float(g.get("min_gap", 4)) / 26800.0)                 # the NQ gap rule as a share of price
+    pad = px * (float(g.get("pad", 0.5)) / 26800.0)
+    ef, tries, rr = float(g.get("ef", 0.5)), int(g.get("zt", 2)), float(g.get("rr", 1.5))
+    b5 = df.resample("5min", label="left", closed="left").agg(dict(open="first", high="max", low="min", close="last")).dropna()
+    zones = []
+    for i in range(2, len(b5)):
+        born = b5.index[i] + pd.Timedelta(minutes=5)
+        if b5.low.iloc[i] - b5.high.iloc[i - 2] >= gap: zones.append(dict(side=1, lo=float(b5.high.iloc[i - 2]), hi=float(b5.low.iloc[i]), born=born, alive=True, touches=0))
+        elif b5.low.iloc[i - 2] - b5.high.iloc[i] >= gap: zones.append(dict(side=-1, lo=float(b5.high.iloc[i]), hi=float(b5.low.iloc[i - 2]), born=born, alive=True, touches=0))
+    sig = None
+    for ts, r in df.iterrows():
+        if sig and sig["status"] == "open":                               # manage the latest signal
+            s = sig["side"]
+            if (s == 1 and r.low <= sig["stop"]) or (s == -1 and r.high >= sig["stop"]): sig.update(status="stopped", end=ts)
+            elif (s == 1 and r.high >= sig["target"]) or (s == -1 and r.low <= sig["target"]): sig.update(status="target hit", end=ts)
+        for z in zones:
+            if not z["alive"] or ts < z["born"]: continue
+            if z["side"] == 1:
+                if r.close < z["lo"] - pad: z["alive"] = False; continue
+                if r.low <= z["hi"]:
+                    z["touches"] += 1
+                    if r.close >= z["hi"] - ef * (z["hi"] - z["lo"]) and r.close > r.open:
+                        if not sig or sig["status"] != "open":
+                            stop = z["lo"] - pad; risk = r.close - stop
+                            sig = dict(side=1, entry=float(r.close), stop=float(stop), target=float(r.close + rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"]))
+                        z["alive"] = False
+                    elif z["touches"] >= tries: z["alive"] = False
+            else:
+                if r.close > z["hi"] + pad: z["alive"] = False; continue
+                if r.high >= z["lo"]:
+                    z["touches"] += 1
+                    if r.close <= z["lo"] + ef * (z["hi"] - z["lo"]) and r.close < r.open:
+                        if not sig or sig["status"] != "open":
+                            stop = z["hi"] + pad; risk = stop - r.close
+                            sig = dict(side=-1, entry=float(r.close), stop=float(stop), target=float(r.close - rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"]))
+                        z["alive"] = False
+                    elif z["touches"] >= tries: z["alive"] = False
+    live = [z for z in zones if z["alive"]]
+    return dict(px=px, zones=live, sig=sig, rr=rr, last=df.index[-1])
+
+
+SIGNAL = dict(book=None, t=0.0, data=None)
+
+
+def mascot_signal(market="NAS100"):
+    """BUY / SELL guidance for the open Vest market (cached 25 s per market)."""
+    key = market_of(market)
+    c = SIGNAL.setdefault("by", {}).get(key)
+    if c and time.time() - c[0] < 25: return c[1]
+    lz = live_zones(key); mk = MARKETS[key]; data = None
+    if lz and lz["sig"]:
+        s = lz["sig"]; sd = s["side"]; fmt = (lambda v: "{:,.2f}".format(v))
+        age = int((lz["last"] - s["at"]).total_seconds() // 60)
+        v = botmod.trade_plan(sd, s["entry"], s["stop"], "Vest $500")
+        m = botmod.trade_plan(sd, s["entry"], s["stop"], "MFFU 25K") if key == "NAS100" else None
+        size = "Vest $500: %.3f units = %.1fx" % (v["contracts"], v["leverage"]) + ((" &middot; MFFU 25K: %d %s" % (m["contracts"], m["contract"])) if m and not m["too_wide"] else "")
+        note = "Tested on 9 years of NQ: not validated. Paper first." if mk["tested"] else "Never tested on %s. Paper first." % mk["name"]
+        if s["status"] == "open":
+            data = dict(id="%s-%s" % (key, s["at"]), side="LONG" if sd > 0 else "SHORT",
+                        html="<b style='color:%s;font-size:15px'>%s %s</b> at <b>%s</b> (%s, %d min ago)<br>stop <b>%s</b> &middot; target <b>%s</b> (%gR)<br>%s<br><span style='opacity:.75'>%s</span>"
+                        % ("#4ade80" if sd > 0 else "#f87171", "BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), s["at"].strftime("%H:%M"), age, fmt(s["stop"]), fmt(s["target"]), lz["rr"], size, note))
+        else:
+            data = dict(id="%s-%s-%s" % (key, s["at"], s["status"]), side="DONE",
+                        html="Last %s setup: <b>%s</b> at %s from %s &rarr; <b>%s</b>. Watching for the next one."
+                        % (mk["name"], "BUY" if sd > 0 else "SELL", s["at"].strftime("%H:%M"), fmt(s["entry"]), s["status"]))
+    SIGNAL["by"][key] = (time.time(), data)
+    return data
+
+
+def mascot_lines(market="NAS100"):
     """What the orange assistant says on the Vest chart: real numbers from the app, never made up."""
     lines = []
+    key = market_of(market); mk = MARKETS[key]
     try:
-        df = desk.fetch("5m", "5d")
-        px = float(df.close.iloc[-1])
-        day = df.index[-1].strftime("%Y-%m-%d")
-        sess = df[df.index.strftime("%Y-%m-%d") == day]
-        tr, _ = desk.regime(day)
-        lines.append("<b>NQ %s</b> &middot; daily trend <b>%s</b>" % ("{:,.2f}".format(px), {1: "up", -1: "down", 0: "flat"}[tr]))
+        lz = live_zones(key)
+        if not lz: raise RuntimeError("no recent bars for %s" % mk["name"])
+        px = lz["px"]
+        d = desk.fetch("1d", "3mo", mk["sym"])
+        tr = int(np.sign(d.close.iloc[-1] - d.close.iloc[-20:].mean())) if len(d) >= 20 else 0
+        lines.append("<b>%s %s</b> (via %s) &middot; trend <b>%s</b>" % (mk["name"], "{:,.2f}".format(px), mk["via"], {1: "up", -1: "down", 0: "flat"}[tr]))
         zk = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
-        zs = fvg_zones(sess, float(zk.get("min_gap", 4)))
+        zs = lz["zones"]
         below = [z for z in zs if z["side"] == 1 and z["hi"] <= px]
         above = [z for z in zs if z["side"] == -1 and z["lo"] >= px]
+        near_pts = px * 15.0 / 26800.0
+        near = [z for z in zs if (z["side"] == 1 and 0 <= px - z["hi"] <= near_pts) or (z["side"] == -1 and 0 <= z["lo"] - px <= near_pts)]
+        for z in near[:1]:
+            if z["side"] == 1:
+                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bullish zone <b>%s&ndash;%s</b>. BUY only if a 1-minute candle dips in and closes back above <b>%s</b>; skip it if a candle closes below %s."
+                             % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["lo"])))
+            else:
+                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bearish zone <b>%s&ndash;%s</b>. SELL only if a 1-minute candle pokes in and closes back below <b>%s</b>; skip it if a candle closes above %s."
+                             % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"])))
         if below:
             z = max(below, key=lambda z: z["hi"])
-            pl = botmod.trade_plan(1, z["hi"], z["lo"] - float(zk.get("pad", 0.5)))
+            pl = botmod.trade_plan(1, z["hi"], z["lo"] - px * float(zk.get("pad", 0.5)) / 26800.0, "MFFU 25K" if key == "NAS100" else "Vest $500")
             lines.append("Bullish FVG zone below: <b>%s&ndash;%s</b> (%.0f pts away)" % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), px - z["hi"]))
             if pl: lines.append(plan_text("If it rejects that zone", pl))
         if above:
             z = min(above, key=lambda z: z["lo"])
-            pl = botmod.trade_plan(-1, z["lo"], z["hi"] + float(zk.get("pad", 0.5)))
+            pl = botmod.trade_plan(-1, z["lo"], z["hi"] + px * float(zk.get("pad", 0.5)) / 26800.0, "MFFU 25K" if key == "NAS100" else "Vest $500")
             lines.append("Bearish FVG zone above: <b>%s&ndash;%s</b> (%.0f pts away)" % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), z["lo"] - px))
             if pl: lines.append(plan_text("If it rejects that zone", pl))
         if not below and not above:
-            lines.append("No live FVG zones near price in the latest session.")
+            lines.append("No live %s FVG zones near price right now." % mk["name"])
     except Exception as ex:
         lines.append("I can't reach the NQ feed right now (%s)." % str(ex)[:80])
     for b in BOTS.bots.values():
@@ -98,6 +202,10 @@ def mascot_lines():
 
 
 def plan_text(prefix, p):
+    if p.get("vest"):
+        return ("%s: %s at %s, stop %s = %.1f pts &rarr; <b>%.3f units</b> on Vest, risk $%.2f, position $%s = <b>%.1fx leverage</b> on $%s"
+                % (prefix, p["side"], "{:,.2f}".format(p["entry"]), "{:,.2f}".format(p["stop"]), p["risk_pts"], p["contracts"], p["risk_usd"],
+                   "{:,.0f}".format(p["notional"]), p["leverage"], "{:,.0f}".format(p["acct_size"])))
     if p["too_wide"]:
         return "%s: stop %s is %.1f pts ($%.0f per %s), too wide for your $%.0f max risk, so no trade." % (prefix, "{:,.2f}".format(p["stop"]), p["risk_pts"], p["risk_per_contract"], p["contract"], PLAN_MAX())
     return ("%s: %s at %s, stop %s = %.1f pts ($%.0f per %s) &rarr; <b>%d %s</b>%s, risk $%.0f, notional $%s = <b>%.1fx leverage</b> on $%s"
@@ -327,7 +435,13 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/api/mascot"):
-            return self.send(json.dumps(clean(dict(enabled=bool(SETTINGS.get("mascot", True)), lines=mascot_lines() if SETTINGS.get("mascot", True) else []))))
+            on = bool(SETTINGS.get("mascot", True))
+            sig = None
+            if on:
+                mkt = self.path.split("m=")[1].split("&")[0] if "m=" in self.path else "NAS100"
+                try: sig = mascot_signal(mkt)
+                except Exception: sig = None
+            return self.send(json.dumps(clean(dict(enabled=on, lines=mascot_lines(mkt) if on else [], signal=sig))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):

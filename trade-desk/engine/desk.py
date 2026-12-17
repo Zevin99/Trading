@@ -10,14 +10,14 @@ OPEN_MIN = 9 * 60 + 30
 _CACHE, _CL = {}, threading.Lock()
 
 
-def fetch(interval, range_):
-    """One network call per interval per 20 s, shared by every book."""
-    k = (interval, range_)
+def fetch(interval, range_, symbol="NQ=F"):
+    """One network call per symbol and interval per 20 s, shared by everything in the app."""
+    k = (symbol, interval, range_)
     with _CL:
         hit = _CACHE.get(k)
         if hit and time.time() - hit[0] < 20:
             return hit[1]
-    df = _fetch(interval, range_)
+    df = _fetch(interval, range_, symbol)
     with _CL:
         _CACHE[k] = (time.time(), df)
     return df

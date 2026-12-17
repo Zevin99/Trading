@@ -24,13 +24,14 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     ready, done = threading.Event(), {}
     mjs_path = os.path.join(os.path.dirname(os.path.dirname(ico)), "ui", "mascot.js")
     mascot_js = open(mjs_path, encoding="utf-8").read() if os.path.exists(mjs_path) else ""
-    mascot = {"json": None}
+    mascot = {"json": None, "url": ""}
 
     def poll_mascot():                                         # the assistant's lines, fetched off the UI thread
         import urllib.request
         while True:
             if ready.is_set():
-                try: mascot["json"] = urllib.request.urlopen(url + "/api/mascot", timeout=20).read().decode("utf-8")
+                u_ = mascot["url"].upper(); m_ = "BTC" if "BTC" in u_ else "GOLD" if ("GOLD" in u_ or "XAU" in u_) else "NAS100"
+                try: mascot["json"] = urllib.request.urlopen(url + "/api/mascot?m=" + m_, timeout=20).read().decode("utf-8")
                 except Exception: pass
             time.sleep(8)
     threading.Thread(target=poll_mascot, daemon=True).start()
@@ -182,6 +183,8 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 tm.Tick += gone; tm.Start()
 
             def url_changed(s, e):
+                try: mascot["url"] = str(browser.Source.AbsoluteUri)
+                except Exception: pass
                 try: post(navstrip, "url:" + str(browser.Source.AbsoluteUri))
                 except Exception: pass
             browser.SourceChanged += url_changed
