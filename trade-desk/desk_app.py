@@ -25,7 +25,7 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ")
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False, progress=0.0)
@@ -39,7 +39,8 @@ def apply_costs():
     sim.FEE = float(SETTINGS["fee_usd"]) / prop.RULES["usd_per_pt"]
     sim.SLIP = float(SETTINGS["slip_ticks"]) * 0.25
     botmod.PLAN.update(acct_size=float(SETTINGS.get("acct_size", 25000)), max_risk_usd=float(SETTINGS.get("max_risk_usd", 250)),
-                       max_contracts=int(SETTINGS.get("max_contracts", 3)), contract=SETTINGS.get("contract", "MNQ"))
+                       max_contracts=int(SETTINGS.get("max_contracts", 3)), contract=SETTINGS.get("contract", "MNQ"),
+                       **{k: float(SETTINGS.get(k, DEFAULT_SETTINGS[k])) for k in ("vest_capital", "vest_drawdown", "vest_risk_usd", "vest_max_lev", "vest_fee_pct")})
 
 
 def fvg_zones(df, min_gap=4.0):
@@ -374,7 +375,8 @@ class H(BaseHTTPRequestHandler):
             if "max_contracts" in q:
                 try: SETTINGS["max_contracts"] = max(1, min(50, int(float(q["max_contracts"]))))
                 except Exception: pass
-            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0), ("acct_size", 100, 10000000), ("max_risk_usd", 1, 100000)):
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0), ("acct_size", 100, 10000000), ("max_risk_usd", 1, 100000),
+                             ("vest_capital", 10, 1000000), ("vest_drawdown", 1, 1000000), ("vest_risk_usd", 0.1, 100000), ("vest_max_lev", 1, 100), ("vest_fee_pct", 0, 1)):
                 if k in q:
                     try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
                     except Exception: pass

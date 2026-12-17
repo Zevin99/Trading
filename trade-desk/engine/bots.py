@@ -10,12 +10,12 @@ from .paper import account, NY
 from .desk import fetch, gate, Book
 
 KINDS = {
-    "scalper": dict(name="Scalper", params=dict(lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
-    "trigger": dict(name="Trigger", params=dict(price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
-    "coinflip": dict(name="Coin flip", params=dict(every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
+    "scalper": dict(name="Scalper", params=dict(acct="MFFU 25K", lookback=5, stop=6.0, target=6.0, max_trades=6, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
+    "trigger": dict(name="Trigger", params=dict(acct="MFFU 25K", price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
+    "coinflip": dict(name="Coin flip", params=dict(acct="MFFU 25K", every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
     "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
-    "manual": dict(name="Manual", params=dict(qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
-    "zonekiller": dict(name="FVG Zone Killer", params=dict(qty=1, daily_target=0.0, daily_loss=0.0)),
+    "manual": dict(name="Manual", params=dict(acct="MFFU 25K", qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
+    "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
 }
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars; tight stop and target. Not validated on history yet.",
@@ -27,14 +27,46 @@ NOTES = {
 }
 
 
-PLAN = dict(acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ")   # set from Settings
+PLAN = dict(acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ",   # set from Settings
+            vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
+ACCTS = ("MFFU 25K", "Vest $500")
 
 
-def trade_plan(side, entry, stop):
+def vest_account(trades):
+    """Vest-style paper account: starts at the capital, closes when equity falls to capital - drawdown ($500 -> $490)."""
+    cap, dd = float(PLAN["vest_capital"]), float(PLAN["vest_drawdown"])
+    bal, eq, labels, kept, status = 0.0, [], [], [], "ok"
+    for t in sorted(trades, key=lambda t: (t["date"], t["slot"])):
+        if status != "ok":
+            kept.append(dict(t, skipped="account closed")); continue
+        bal += t["usd"]; eq.append(bal); labels.append("%s %s" % (t["date"][5:], t.get("time", ""))); kept.append(dict(t, skipped=False))
+        if bal <= -dd: status = "BLOWN (closed at $%.2f)" % (cap - dd)
+    counted = sum(1 for t in kept if not t["skipped"])
+    return dict(balance=bal, floor=-dd, peak=max([0.0] + eq), status=status, equity=eq, labels=labels, trades=kept,
+                n_counted=counted, n_skipped=len(kept) - counted, target=0.0, to_target=0.0,
+                capital=cap + bal, start_capital=cap, drawdown_left=max(0.0, dd + bal), closes_at=cap - dd, profile="Vest $500")
+
+
+def vest_units(entry, stop):
+    """NAS100 perp units ($1 per point per unit) so the stop costs at most the Vest risk, capped by max leverage."""
+    risk_pts = abs(entry - stop)
+    if risk_pts <= 0: return 0.0
+    units = float(PLAN["vest_risk_usd"]) / risk_pts
+    units = min(units, float(PLAN["vest_max_lev"]) * float(PLAN["vest_capital"]) / max(1.0, entry))
+    return round(units, 4)
+
+
+def trade_plan(side, entry, stop, acct="MFFU 25K"):
     """Leverage and size for a trade: contracts so the stop costs at most the max risk, capped by max contracts;
-    notional and leverage against the account size."""
+    notional and leverage against the account size. For the Vest account: units and leverage on its capital."""
     if entry is None or stop is None:
         return None
+    if acct == "Vest $500":
+        u = vest_units(entry, stop); rp = abs(entry - stop); cap = float(PLAN["vest_capital"])
+        return dict(side="LONG" if side == 1 else "SHORT", entry=round(entry, 2), stop=round(stop, 2), risk_pts=round(rp, 2),
+                    risk_per_contract=1.0, contract="units", contracts=u, capped=u < float(PLAN["vest_risk_usd"]) / max(rp, 1e-9) - 1e-6,
+                    too_wide=False, risk_usd=round(u * rp, 2), notional=round(u * entry, 2), leverage=round(u * entry / cap, 2),
+                    leverage_1=round(entry / cap, 2), acct_size=cap, vest=True)
     usd_pt = 20.0 if PLAN.get("contract") == "NQ" else 2.0
     risk_pts = abs(entry - stop)
     if risk_pts <= 0:
@@ -85,13 +117,20 @@ class Bot:
                        log=self.log[-80:], seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
                   open(self.path, "w"))
 
+    def vest(self):
+        return self.params.get("acct") == "Vest $500"
+
+    def acct_state(self):
+        return vest_account(self.trades) if self.vest() else account(self.trades, self.rules)
+
     def view(self, price=None):
-        acct = account(self.trades, self.rules)
+        acct = self.acct_state()
         op = None
         if self.pos and price:
-            op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * self.rules["usd_per_pt"] * self.pos["qty"])
+            per = 1.0 if self.pos.get("acct") == "vest" else self.rules["usd_per_pt"]
+            op = dict(self.pos, unreal_usd=self.pos["side"] * (price - self.pos["entry"]) * per * self.pos["qty"])
         acct["open_usd"] = op["unreal_usd"] if op else 0.0
-        if op: op["plan"] = trade_plan(op["side"], op["entry"], op.get("stop"))
+        if op: op["plan"] = trade_plan(op["side"], op["entry"], op.get("stop"), self.params.get("acct", "MFFU 25K"))
         acct["total"] = acct["balance"] + acct["open_usd"]
         from .search import describe
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
@@ -137,9 +176,9 @@ class Bot:
             self.note("SKIP", "%s %s setup at %.2f skipped: %s" % ("LONG" if side == 1 else "SHORT", why, price, why_not), ts)
             return False
         self._open(side, price, ts, why)
-        pl = trade_plan(side, self.pos["entry"], self.pos.get("stop"))
-        self.note("ENTER", "%s %d @ %.2f (%s)%s%s" % ("LONG" if side == 1 else "SHORT", self.pos["qty"], self.pos["entry"], why,
-                  (", stop %.2f" % self.pos["stop"]) if self.pos.get("stop") else "", (", plan: %d %s, %.1fx leverage" % (pl["contracts"], pl["contract"], pl["leverage"])) if pl and not pl["too_wide"] else ""), ts)
+        pl = trade_plan(side, self.pos["entry"], self.pos.get("stop"), self.params.get("acct", "MFFU 25K"))
+        self.note("ENTER", "%s %s @ %.2f (%s)%s%s" % ("LONG" if side == 1 else "SHORT", ("%.3f units" % self.pos["qty"]) if self.vest() else str(self.pos["qty"]), self.pos["entry"], why,
+                  (", stop %.2f" % self.pos["stop"]) if self.pos.get("stop") else "", (", plan: %s %s, %.1fx leverage" % (("%.3f" % pl["contracts"]) if pl.get("vest") else pl["contracts"], pl["contract"], pl["leverage"])) if pl and not pl["too_wide"] else ""), ts)
         return True
 
     def self_test(self, price):
@@ -150,8 +189,11 @@ class Bot:
         if self.book and self.book.g:
             stop_pts = float(self.book.g.get("min_risk", 10))
         entry = (price or 0) + side * sim.SLIP
-        pl = trade_plan(side, entry, entry - side * stop_pts)
-        msg = ("SELF-TEST (dry run, nothing sent): %s %d %s @ %.2f, stop %.2f (%.1f pts, $%.0f each), risk $%.0f, $%s = %.1fx leverage on $%s; fees $%.2f/round turn, slippage %.2f pts"
+        pl = trade_plan(side, entry, entry - side * stop_pts, self.params.get("acct", "MFFU 25K"))
+        if pl and price and pl.get("vest"):
+            msg = ("SELF-TEST (dry run, nothing sent): %s %.3f units @ %.2f on the Vest $%.0f account, stop %.2f (%.1f pts), risk $%.2f, $%s = %.1fx leverage; fee %.4f%% per side"
+                   % (pl["side"], pl["contracts"], pl["entry"], pl["acct_size"], pl["stop"], pl["risk_pts"], pl["risk_usd"], "{:,.0f}".format(pl["notional"]), pl["leverage"], PLAN["vest_fee_pct"]))
+        else: msg = ("SELF-TEST (dry run, nothing sent): %s %d %s @ %.2f, stop %.2f (%.1f pts, $%.0f each), risk $%.0f, $%s = %.1fx leverage on $%s; fees $%.2f/round turn, slippage %.2f pts"
                % (pl["side"], pl["contracts"], pl["contract"], pl["entry"], pl["stop"], pl["risk_pts"], pl["risk_per_contract"], pl["risk_usd"],
                   "{:,.0f}".format(pl["notional"]), pl["leverage"], "{:,.0f}".format(pl["acct_size"]), sim.FEE * self.rules["usd_per_pt"], sim.SLIP)) if pl and price else "SELF-TEST: no price yet (feed not reachable)"
         why_not = self._limit_reason(pd.Timestamp.now(tz=NY).strftime("%Y-%m-%d"))
@@ -167,16 +209,24 @@ class Bot:
         fill = price + side * slip
         stop = fill - side * float(p.get("stop", 10)) if float(p.get("stop", 0)) > 0 else None
         tgt = fill + side * float(p.get("target", 10)) if float(p.get("target", 0)) > 0 else None
-        self.pos = dict(side=side, entry=fill, stop=stop, target=tgt, qty=max(1, int(p.get("qty", 1))), ts=str(ts), why=why)
+        qty = max(1, int(p.get("qty", 1)))
+        if self.vest():                                   # Vest: units sized by the small risk budget
+            qty = vest_units(fill, stop if stop is not None else fill - side * 10.0) or 0.0001
+        self.pos = dict(side=side, entry=fill, stop=stop, target=tgt, qty=qty, ts=str(ts), why=why, acct="vest" if self.vest() else "mffu")
 
     def _close(self, price, ts, why, slip=True):
         ps = self.pos
         exitp = price - ps["side"] * (sim.SLIP if slip else 0.0)
-        pts = ps["side"] * (exitp - ps["entry"]) - sim.FEE
         t = pd.Timestamp(ts)
+        if ps.get("acct") == "vest":                      # $1/point/unit, fee is a % of notional on each side
+            raw = ps["side"] * (exitp - ps["entry"])
+            fee = float(PLAN["vest_fee_pct"]) / 100.0 * ps["qty"] * (ps["entry"] + exitp)
+            usd = raw * ps["qty"] - fee; pts = raw
+        else:
+            pts = ps["side"] * (exitp - ps["entry"]) - sim.FEE; usd = pts * self.rules["usd_per_pt"] * ps["qty"]
         self.trades.append(dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
                                 side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
-                                pts=round(pts, 2), usd=round(pts * self.rules["usd_per_pt"] * ps["qty"], 2), why="%s (%s)" % (why, ps.get("why", ""))))
+                                pts=round(pts, 2), usd=round(usd, 2), qty=ps["qty"], why="%s (%s)" % (why, ps.get("why", ""))))
         self.note("EXIT", "%s closed at %.2f (%s): %s$%.2f" % ("LONG" if ps["side"] == 1 else "SHORT", exitp, why, "+" if self.trades[-1]["usd"] >= 0 else "-", abs(self.trades[-1]["usd"])), ts)
         self.pos = None
 
@@ -192,7 +242,7 @@ class Bot:
             self._close(ps["target"], bar_ts, "target", slip=False)
 
     def blown(self):
-        return str(account(self.trades, self.rules)["status"]).startswith("BLOWN")
+        return str(self.acct_state()["status"]).startswith("BLOWN")
 
     # ---------------------------------------------------------------- one step on new bars
     def step(self, df, books):
@@ -261,7 +311,11 @@ class Bot:
         self.book.poll()
         q = max(1, int(self.params.get("qty", 1)))
         before = {(t["date"], t["slot"]) for t in self.trades}
-        self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
+        if self.vest():                                   # same trades, sized for the Vest account
+            self.trades = [dict(t, qty=vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), usd=round(t["pts"] * vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), 2))
+                           for t in self.book.trades if not t.get("blocked")]
+        else:
+            self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades if not t.get("blocked")]
         for t in self.trades:
             if (t["date"], t["slot"]) not in before:
                 self.note("TRADE", "%s %s %s @ %.2f -> %.2f (%s): %s$%.2f" % (t["date"][5:], t["time"], t["side"], t["entry"], t["exit"], t["why"], "+" if t["usd"] >= 0 else "-", abs(t["usd"])))
@@ -270,7 +324,9 @@ class Bot:
         op = self.book.s.get("open_pos")
         if op and not op.get("blocked"):
             sd = 1 if op["side"] == "LONG" else -1
-            self.pos = dict(side=sd, entry=op["entry"], stop=op["entry"] - sd * op.get("risk_pts", 0), target=None, qty=q, ts=op["date"] + " " + op["time"], why="zone")
+            stp = op["entry"] - sd * op.get("risk_pts", 0)
+            self.pos = dict(side=sd, entry=op["entry"], stop=stp, target=None, qty=vest_units(op["entry"], stp) if self.vest() else q,
+                            ts=op["date"] + " " + op["time"], why="zone", acct="vest" if self.vest() else "mffu")
         else:
             self.pos = None
         self.status = self.book.s.get("status", "")
@@ -328,8 +384,12 @@ class Bot:
 
     def set_params(self, q):
         with self._lock:
+            if "acct" in q and q["acct"] in ACCTS and q["acct"] != self.params.get("acct"):
+                self.params["acct"] = q["acct"]; self.trades, self.pos = [], None
+                if self.book: self.book.reset()
+                self.note("ACCT", "now trading the %s paper account (fresh record)" % q["acct"])
             for k, v in q.items():
-                if k not in self.params: continue
+                if k not in self.params or k == "acct": continue
                 cur = self.params[k]
                 try:
                     if isinstance(cur, bool): self.params[k] = v is True or str(v).lower() in ("true", "1", "on", "yes")
@@ -356,6 +416,12 @@ class Bots:
         ids = json.load(open(self.index)) if os.path.exists(self.index) else None
         if not ids:
             ids = [dict(id=k, kind=k, label=KINDS[k]["name"]) for k in KINDS]
+        if not any(m.get("id") == "vest500" for m in ids):
+            ids.append(dict(id="vest500", kind="manual", label="Vest $500"))
+            os.makedirs(folder, exist_ok=True)
+            p_ = os.path.join(folder, "bot_vest500.json")
+            if not os.path.exists(p_):
+                json.dump(dict(kind="manual", params=dict(KINDS["manual"]["params"], acct="Vest $500", stop=10.0, target=20.0)), open(p_, "w"))
         if zk_genome and not any(m["kind"] == "zonekiller" for m in ids):
             ids.insert(0, dict(id="zonekiller", kind="zonekiller", label="FVG Zone Killer"))
         self.meta = {m["id"]: m for m in ids}
