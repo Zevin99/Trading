@@ -62,6 +62,13 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
 
     def ui():
         try:
+            try:                                                   # every window on this thread: system-DPI aware, whatever
+                import ctypes                                      # the splash screen or .NET set for the process. Per-monitor
+                u32 = ctypes.windll.user32                         # mode makes the browser cover the other panels.
+                u32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+                u32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))
+            except Exception:
+                pass
             WF.Application.EnableVisualStyles()
             dark = Color.FromArgb(11, 14, 19)
             form = WF.Form()
@@ -79,9 +86,13 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             S = lambda v: int(v * k)
             try:
                 import json as _j
-                zoom = float(_j.load(open(os.path.join(os.path.dirname(profile), "desk_state", "settings.json"))).get("zoom", 1.0))
+                _st = _j.load(open(os.path.join(os.path.dirname(profile), "desk_state", "settings.json")))
+                zoom = float(_st.get("zoom", 1.0)); bzoom = float(_st.get("browser_zoom", 0) or 0)
             except Exception:
-                zoom = 1.0
+                zoom, bzoom = 1.0, 0.0
+            if bzoom <= 0:                                          # auto: websites at their normal desktop size, so a site
+                bzoom = max(0.67, min(1.0, 1.0 / k))                # fits next to the sidebar instead of looking blown up
+            bz = {"z": bzoom}
 
             props = CoreWebView2CreationProperties()
             props.UserDataFolder = profile                        # one profile: your site logins persist
@@ -227,6 +238,13 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m.startswith("zoom:"):
                     z = min(2.0, max(0.6, float(m[5:])))
                     for c in (header, sidebar, navstrip, dash, miniview, dlgview): c.ZoomFactor = z
+                elif m.startswith("bzoom:"):                       # website zoom (nav bar - / + / fit)
+                    a = m[6:]
+                    z = (max(0.67, min(1.0, 1.0 / k)) if a == "fit" else bz["z"] - 0.1 if a == "out" else bz["z"] + 0.1 if a == "in" else float(a))
+                    bz["z"] = round(min(2.0, max(0.5, z)), 2)
+                    browser.ZoomFactor = bz["z"]
+                    post(navstrip, "bzoom:%d" % round(bz["z"] * 100))
+                    engine_post("/api/settings", {"browser_zoom": 0 if a == "fit" else bz["z"]})
                 elif m == "mini:hide": mini.Hide()
                 elif m.startswith("mini:"): show_mini(m[5:])
 
@@ -270,6 +288,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                     for c in (header, sidebar, navstrip, dash, miniview, dlgview):
                         try: c.ZoomFactor = zoom
                         except Exception: pass
+                    try: browser.ZoomFactor = bz["z"]
+                    except Exception: pass
+                    post(navstrip, "bzoom:%d" % round(bz["z"] * 100))
                 if st["loaded"] and mascot_js and browser.CoreWebView2 is not None:
                     if not st.get("mjs"):
                         st["mjs"] = True
@@ -312,6 +333,10 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             try: r.append("settings dialog content chars=%s" % str(st["task"].Result))
                             except Exception as ex_: r.append("settings dialog content: ERROR %r" % ex_)
                             handle("modal:close"); handle("site:Vest Markets")
+                            z0 = browser.ZoomFactor; handle("bzoom:out"); z1 = browser.ZoomFactor; handle("bzoom:fit")
+                            bs = browser.RectangleToScreen(browser.ClientRectangle); ss = sidebar.RectangleToScreen(sidebar.ClientRectangle); hs = header.RectangleToScreen(header.ClientRectangle)
+                            r.append("website zoom: start=%.2f, after minus=%.2f, after fit=%.2f || browser on screen x=%d y=%d w=%d h=%d, clear of sidebar=%s, clear of header=%s"
+                                     % (z0, z1, browser.ZoomFactor, bs.X, bs.Y, bs.Width, bs.Height, bs.Left >= ss.Right, bs.Top >= hs.Bottom))
                         elif k == 45:
                             st["task2"] = browser.CoreWebView2.ExecuteScriptAsync("JSON.stringify({host:location.host,mascot:!!document.getElementById('ppm'),paperchart:!!document.getElementById('ppx'),source:((document.querySelector('#ppx .src')||{}).textContent||'').slice(0,60),bubble:((document.getElementById('ppmb')||{}).textContent||'').slice(0,80)})")
                         elif k == 48:
