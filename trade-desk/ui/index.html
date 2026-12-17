@@ -200,7 +200,7 @@ function botById(s,id){return s.bots.bots.find(b=>b.id===id)}
 function addMenu(where){const box=$(where);if(!box)return;if(box.dataset.open){box.innerHTML='';delete box.dataset.open;return}
   box.dataset.open=1;fetch('/api/state').then(r=>r.json()).then(s=>{box.innerHTML='<div class="menu">'+Object.entries(s.bots.kinds).filter(([k])=>k!=='manual').map(([k,n])=>`<div onclick="post('/api/bots/add',{kind:'${k}'});$('${where}').innerHTML='';delete $('${where}').dataset.open">${kindIcon[k]} ${n}</div>`).join('')+'</div>'})}
 function openBot(id){if(VIEW==='sidebar')hostMsg('mini:'+id);else{const el=$('bot_'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}}
-function sideView(s){const B=s.bots.bots,acc=B.filter(b=>b.kind==='manual'||b.kind==='copy').map(b=>({id:b.id,lab:b.label,a:b.acct,k:'bot',kind:b.kind}));
+function sideView(s){const B=s.bots.bots,acc=B.filter(b=>b.kind==='manual'||b.kind==='copy'||b.kind==='scalper').map(b=>({id:b.id,lab:b.label,a:b.acct,k:'bot',kind:b.kind}));
 const wl=a=>{const t=(a.trades||[]).filter(x=>!x.skipped);return `${t.filter(x=>x.usd>0).length}W/${t.filter(x=>x.usd<0).length}L/${t.filter(x=>x.usd===0).length}BE`};
 return `<div class="sidesec"><div class="hd"><span>BOTS</span><button class="go" style="height:26px" onclick="addMenu('sideAdd')">+ Add bot</button></div><div id="sideAdd"></div>
 ${B.filter(b=>b.kind!=='copy'&&b.kind!=='manual').map(b=>`<div class="brow" onclick="openBot('${b.id}')"><span class="dot" style="background:${b.running?'var(--good)':'#3a4452'}"></span><span class="nm">${kindIcon[b.kind]} ${b.label}</span><span class="pl">${pl(b.acct.total)}</span></div>`).join('')}</div>
@@ -208,7 +208,7 @@ ${B.filter(b=>b.kind!=='copy'&&b.kind!=='manual').map(b=>`<div class="brow" oncl
 <div class="row" style="margin-top:6px"><button class="red" style="height:26px" onclick="if(confirm('Reset the copy-trading account?'))${B.filter(b=>b.kind==='copy').map(b=>`post('/api/bots/reset',{id:'${b.id}'})`).join(';')||'0'}">Reset</button><button class="go" style="height:26px" onclick="openBot('${(B.find(b=>b.kind==='copy')||{}).id}')">+ Edit</button></div></div>
 <div class="sidesec" style="border:0"><div class="hd"><span>ACCOUNTS</span><button class="go" style="height:26px" onclick="post('/api/bots/add',{kind:'manual',label:'Account '+(${B.filter(b=>b.kind==='manual').length}+1)})">+ Add account</button></div>
 ${acc.map(x=>`<div class="acct" onclick="${x.k==='bot'?`openBot('${x.id}')`:`hostMsg('view:dashboard')`}"><div class="row" style="justify-content:space-between"><span class="small" style="font-weight:600">${x.lab}</span><span class="pill ${String(x.a.status).startsWith('BLOWN')?'off':String(x.a.status).startsWith('PASSED')?'on':''}" style="height:18px">${String(x.a.status).split(' ')[0]}</span></div>
-<div class="bal">${pl(x.a.total??x.a.balance)}</div><div class="mute small">${x.kind==='copy'?'Copy trading':'Manual'} &middot; Paper &middot; Builder 25K eval &middot; ${wl(x.a)}</div></div>`).join('')}</div>`}
+<div class="bal">${pl(x.a.total??x.a.balance)}</div><div class="mute small">${x.kind==='copy'?'Copy trading':x.kind==='scalper'?'Scalper':'Manual'} &middot; Paper &middot; Builder 25K eval &middot; ${wl(x.a)}</div></div>`).join('')}</div>`}
 function miniView(s){const B=s.bots.bots.filter(b=>b.kind!=='copy');let id=localStorage.miniBot;let b=botById(s,id)||B[0];if(!b)return'';
 const i=B.indexOf(b),nxt=B[(i+1)%B.length];
 return `<div class="ttl">${kindIcon[b.kind]} ${b.label}</div>
