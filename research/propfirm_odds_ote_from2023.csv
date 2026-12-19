@@ -1,0 +1,153 @@
+firm,account,type,rules,risk,starts,pass_pct,fail_pct,funded_blown_pct,funded_paid_pct,avg_net_payouts_funded,odds_paid_per_try,avg_net_per_try
+MyFundedFutures,Rapid 25K,eval,verified,10%,201,2.0,36.3,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid 25K,eval,verified,20%,201,25.9,70.6,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid 25K,eval,verified,35%,201,19.9,79.6,97.5,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid 25K,eval,verified,50%,201,15.9,84.1,100.0,9.4,64.0,1.5,10.0
+MyFundedFutures,Rapid 50K,eval,verified,10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid 50K,eval,verified,20%,201,27.4,70.6,87.3,1.8,41.0,0.5,11.0
+MyFundedFutures,Rapid 50K,eval,verified,35%,201,19.9,80.1,100.0,7.5,82.0,1.5,16.0
+MyFundedFutures,Rapid 50K,eval,verified,50%,201,16.9,83.1,100.0,14.7,190.0,2.5,32.0
+MyFundedFutures,Rapid 100K,eval,verified,10%,201,0.0,67.7,,,0.0,0.0,0.0
+MyFundedFutures,Rapid 100K,eval,verified,20%,201,19.4,77.6,84.6,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid 100K,eval,verified,35%,201,20.4,79.6,100.0,7.3,125.0,1.5,26.0
+MyFundedFutures,Rapid 100K,eval,verified,50%,201,16.4,83.6,100.0,15.2,299.0,2.5,49.0
+MyFundedFutures,Rapid 150K,eval,verified,10%,201,0.0,65.7,,,0.0,0.0,0.0
+MyFundedFutures,Rapid 150K,eval,verified,20%,201,19.4,76.6,89.7,2.6,42.0,0.5,8.0
+MyFundedFutures,Rapid 150K,eval,verified,35%,201,18.4,81.6,100.0,10.8,204.0,2.0,38.0
+MyFundedFutures,Rapid 150K,eval,verified,50%,201,16.4,83.6,100.0,12.1,428.0,2.0,70.0
+MyFundedFutures,Rapid EOD 25K,eval,verified,10%,201,2.0,36.3,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid EOD 25K,eval,verified,20%,201,15.4,76.1,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid EOD 25K,eval,verified,35%,201,7.5,88.1,73.3,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid EOD 25K,eval,verified,50%,201,7.0,91.0,100.0,14.3,126.0,1.0,9.0
+MyFundedFutures,Rapid EOD 50K,eval,verified,10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid EOD 50K,eval,verified,20%,201,14.9,78.1,93.3,0.0,0.0,0.0,0.0
+MyFundedFutures,Rapid EOD 50K,eval,verified,35%,201,10.4,88.1,85.7,28.6,584.0,3.0,61.0
+MyFundedFutures,Rapid EOD 50K,eval,verified,50%,201,9.0,89.6,100.0,5.6,75.0,0.5,7.0
+MyFundedFutures,Builder 25K,eval,verified,10%,201,2.0,36.3,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Builder 25K,eval,verified,20%,201,27.4,69.2,100.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Builder 25K,eval,verified,35%,201,25.9,74.1,100.0,13.5,108.0,3.5,28.0
+MyFundedFutures,Builder 25K,eval,verified,50%,201,28.4,71.6,100.0,8.8,70.0,2.5,20.0
+MyFundedFutures,Builder 50K,eval,verified,10%,201,0.0,57.2,,,0.0,0.0,0.0
+MyFundedFutures,Builder 50K,eval,verified,20%,201,25.9,72.6,94.2,19.2,126.0,5.0,32.0
+MyFundedFutures,Builder 50K,eval,verified,35%,201,27.4,72.6,100.0,14.5,233.0,4.0,64.0
+MyFundedFutures,Builder 50K,eval,verified,50%,201,25.9,74.1,92.3,15.4,308.0,4.0,80.0
+MyFundedFutures,Builder 100K,eval,verified,10%,201,0.0,71.1,,,0.0,0.0,0.0
+MyFundedFutures,Builder 100K,eval,verified,20%,201,20.4,76.6,82.9,7.3,84.0,1.5,17.0
+MyFundedFutures,Builder 100K,eval,verified,35%,201,22.4,77.6,100.0,15.6,373.0,3.5,84.0
+MyFundedFutures,Builder 100K,eval,verified,50%,201,21.9,78.1,100.0,9.1,218.0,2.0,48.0
+MyFundedFutures,Builder 150K,eval,verified,10%,201,0.0,67.2,,,0.0,0.0,0.0
+MyFundedFutures,Builder 150K,eval,verified,20%,201,18.9,77.1,89.5,21.1,381.0,4.0,72.0
+MyFundedFutures,Builder 150K,eval,verified,35%,201,20.4,79.6,100.0,9.8,351.0,2.0,72.0
+MyFundedFutures,Builder 150K,eval,verified,50%,201,21.4,78.6,100.0,9.3,335.0,2.0,72.0
+MyFundedFutures,Pro 50K,eval,verified,10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Pro 50K,eval,verified,20%,201,27.4,70.6,87.3,3.6,63.0,1.0,17.0
+MyFundedFutures,Pro 50K,eval,verified,35%,201,19.9,80.1,100.0,27.5,732.0,5.5,146.0
+MyFundedFutures,Pro 50K,eval,verified,50%,201,16.9,83.1,100.0,14.7,288.0,2.5,49.0
+MyFundedFutures,Pro 100K,eval,verified,10%,201,0.0,67.7,,,0.0,0.0,0.0
+MyFundedFutures,Pro 100K,eval,verified,20%,201,19.4,77.6,82.1,10.3,117.0,2.0,23.0
+MyFundedFutures,Pro 100K,eval,verified,35%,201,20.4,79.6,100.0,17.1,426.0,3.5,87.0
+MyFundedFutures,Pro 100K,eval,verified,50%,201,16.4,83.6,100.0,15.2,431.0,2.5,71.0
+MyFundedFutures,Pro 150K,eval,verified,10%,201,0.0,65.7,,,0.0,0.0,0.0
+MyFundedFutures,Pro 150K,eval,verified,20%,201,19.4,76.6,89.7,20.5,429.0,4.0,83.0
+MyFundedFutures,Pro 150K,eval,verified,35%,201,18.4,81.6,100.0,16.2,627.0,3.0,116.0
+MyFundedFutures,Pro 150K,eval,verified,50%,201,16.4,83.6,100.0,15.2,714.0,2.5,117.0
+MyFundedFutures,Pro 50K One Day,eval,verified,10%,201,0.0,57.2,,,0.0,0.0,0.0
+MyFundedFutures,Pro 50K One Day,eval,verified,20%,201,19.9,75.1,92.5,0.0,0.0,0.0,0.0
+MyFundedFutures,Pro 50K One Day,eval,verified,35%,201,22.9,77.1,100.0,28.3,826.0,6.5,189.0
+MyFundedFutures,Pro 50K One Day,eval,verified,50%,201,25.9,74.1,100.0,17.3,501.0,4.5,130.0
+MyFundedFutures,Signature 5K,eval,verified,10%,201,0.0,0.0,,,0.0,0.0,0.0
+MyFundedFutures,Signature 5K,eval,verified,20%,201,0.0,31.3,,,0.0,0.0,0.0
+MyFundedFutures,Signature 5K,eval,verified,35%,201,19.9,66.2,100.0,27.5,38.0,5.5,8.0
+MyFundedFutures,Signature 5K,eval,verified,50%,201,23.4,74.6,100.0,34.0,73.0,8.0,17.0
+MyFundedFutures,Signature 10K,eval,verified,10%,201,0.0,17.4,,,0.0,0.0,0.0
+MyFundedFutures,Signature 10K,eval,verified,20%,201,15.9,52.2,100.0,25.0,78.0,4.0,12.0
+MyFundedFutures,Signature 10K,eval,verified,35%,201,31.3,65.7,100.0,65.1,290.0,20.4,91.0
+MyFundedFutures,Signature 10K,eval,verified,50%,201,22.4,77.6,100.0,33.3,195.0,7.5,44.0
+MyFundedFutures,Signature 20K,eval,verified,10%,201,0.0,26.4,,,0.0,0.0,0.0
+MyFundedFutures,Signature 20K,eval,verified,20%,201,16.9,59.7,100.0,41.2,159.0,7.0,27.0
+MyFundedFutures,Signature 20K,eval,verified,35%,201,28.9,70.6,96.6,58.6,488.0,16.9,141.0
+MyFundedFutures,Signature 20K,eval,verified,50%,201,24.9,75.1,100.0,44.0,475.0,10.9,118.0
+MyFundedFutures,Studio Instant #004 (5K),instant,verified,10%,201,,,0.0,0.0,0.0,0.0,0.0
+MyFundedFutures,Studio Instant #004 (5K),instant,verified,20%,201,,,35.8,36.3,51.0,36.3,51.0
+MyFundedFutures,Studio Instant #004 (5K),instant,verified,35%,201,,,94.5,55.7,82.0,55.7,82.0
+MyFundedFutures,Studio Instant #004 (5K),instant,verified,50%,201,,,98.0,46.3,128.0,46.3,128.0
+MyFundedFutures,Studio Instant #005 (10K),instant,verified,10%,201,,,25.4,36.3,51.0,36.3,51.0
+MyFundedFutures,Studio Instant #005 (10K),instant,verified,20%,201,,,75.6,63.7,200.0,63.7,200.0
+MyFundedFutures,Studio Instant #005 (10K),instant,verified,35%,201,,,97.0,60.2,295.0,60.2,295.0
+MyFundedFutures,Studio Instant #005 (10K),instant,verified,50%,201,,,100.0,45.8,227.0,45.8,227.0
+Topstep,Combine 50K,eval,unverified (from memory),10%,201,1.5,57.2,100.0,100.0,161.0,1.5,2.0
+Topstep,Combine 50K,eval,unverified (from memory),20%,201,27.4,70.6,87.3,16.4,183.0,4.5,50.0
+Topstep,Combine 50K,eval,unverified (from memory),35%,201,20.4,79.6,100.0,17.1,447.0,3.5,91.0
+Topstep,Combine 50K,eval,unverified (from memory),50%,201,16.9,83.1,100.0,5.9,113.0,1.0,19.0
+Topstep,Combine 100K,eval,unverified (from memory),10%,201,0.0,67.2,,,0.0,0.0,0.0
+Topstep,Combine 100K,eval,unverified (from memory),20%,201,19.4,77.6,82.1,25.6,371.0,5.0,72.0
+Topstep,Combine 100K,eval,unverified (from memory),35%,201,20.4,79.6,100.0,7.3,167.0,1.5,34.0
+Topstep,Combine 100K,eval,unverified (from memory),50%,201,16.4,83.6,100.0,3.0,116.0,0.5,19.0
+Topstep,Combine 150K,eval,unverified (from memory),10%,201,0.0,65.7,,,0.0,0.0,0.0
+Topstep,Combine 150K,eval,unverified (from memory),20%,201,19.4,76.6,89.7,30.8,521.0,6.0,101.0
+Topstep,Combine 150K,eval,unverified (from memory),35%,201,18.4,81.6,100.0,5.4,210.0,1.0,39.0
+Topstep,Combine 150K,eval,unverified (from memory),50%,201,16.4,83.6,100.0,6.1,272.0,1.0,45.0
+Apex,Eval 25K,eval,unverified (from memory),10%,201,12.4,55.7,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 25K,eval,unverified (from memory),20%,201,29.4,70.6,89.8,0.0,0.0,0.0,0.0
+Apex,Eval 25K,eval,unverified (from memory),35%,201,27.4,72.6,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 25K,eval,unverified (from memory),50%,201,27.4,72.6,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 50K,eval,unverified (from memory),10%,201,8.0,65.7,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 50K,eval,unverified (from memory),20%,201,24.4,75.6,98.0,2.0,37.0,0.5,9.0
+Apex,Eval 50K,eval,unverified (from memory),35%,201,21.9,78.1,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 50K,eval,unverified (from memory),50%,201,25.4,74.6,100.0,2.0,35.0,0.5,9.0
+Apex,Eval 100K,eval,unverified (from memory),10%,201,0.0,71.6,,,0.0,0.0,0.0
+Apex,Eval 100K,eval,unverified (from memory),20%,201,14.9,83.6,83.3,0.0,0.0,0.0,0.0
+Apex,Eval 100K,eval,unverified (from memory),35%,201,15.9,84.1,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 100K,eval,unverified (from memory),50%,201,14.4,85.6,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 150K,eval,unverified (from memory),10%,201,0.0,63.7,,,0.0,0.0,0.0
+Apex,Eval 150K,eval,unverified (from memory),20%,201,17.4,82.6,88.6,0.0,0.0,0.0,0.0
+Apex,Eval 150K,eval,unverified (from memory),35%,201,16.9,83.1,100.0,0.0,0.0,0.0,0.0
+Apex,Eval 150K,eval,unverified (from memory),50%,201,15.9,84.1,100.0,0.0,0.0,0.0,0.0
+Take Profit Trader,Test 25K -> PRO,eval,unverified (from memory),10%,201,11.9,52.7,100.0,0.0,0.0,0.0,0.0
+Take Profit Trader,Test 25K -> PRO,eval,unverified (from memory),20%,201,29.9,70.1,88.3,3.3,19.0,1.0,6.0
+Take Profit Trader,Test 25K -> PRO,eval,unverified (from memory),35%,201,21.9,78.1,95.5,6.8,35.0,1.5,8.0
+Take Profit Trader,Test 25K -> PRO,eval,unverified (from memory),50%,201,14.9,85.1,100.0,23.3,157.0,3.5,23.0
+Take Profit Trader,Test 50K -> PRO,eval,unverified (from memory),10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+Take Profit Trader,Test 50K -> PRO,eval,unverified (from memory),20%,201,27.4,70.6,87.3,1.8,38.0,0.5,10.0
+Take Profit Trader,Test 50K -> PRO,eval,unverified (from memory),35%,201,19.4,80.6,100.0,12.8,97.0,2.5,19.0
+Take Profit Trader,Test 50K -> PRO,eval,unverified (from memory),50%,201,16.4,83.6,100.0,15.2,179.0,2.5,29.0
+Take Profit Trader,Test 100K -> PRO,eval,unverified (from memory),10%,201,0.0,67.2,,,0.0,0.0,0.0
+Take Profit Trader,Test 100K -> PRO,eval,unverified (from memory),20%,201,19.4,77.6,84.6,0.0,0.0,0.0,0.0
+Take Profit Trader,Test 100K -> PRO,eval,unverified (from memory),35%,201,19.4,80.6,100.0,12.8,158.0,2.5,31.0
+Take Profit Trader,Test 100K -> PRO,eval,unverified (from memory),50%,201,15.4,84.6,100.0,16.1,290.0,2.5,45.0
+Take Profit Trader,Test 150K -> PRO,eval,unverified (from memory),10%,201,0.0,65.7,,,0.0,0.0,0.0
+Take Profit Trader,Test 150K -> PRO,eval,unverified (from memory),20%,201,19.4,76.6,89.7,2.6,40.0,0.5,8.0
+Take Profit Trader,Test 150K -> PRO,eval,unverified (from memory),35%,201,17.4,82.6,100.0,14.3,251.0,2.5,44.0
+Take Profit Trader,Test 150K -> PRO,eval,unverified (from memory),50%,201,15.4,84.6,100.0,12.9,410.0,2.0,63.0
+Tradeify,Growth 50K,eval,unverified (from memory),10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+Tradeify,Growth 50K,eval,unverified (from memory),20%,201,27.9,70.1,87.5,0.0,0.0,0.0,0.0
+Tradeify,Growth 50K,eval,unverified (from memory),35%,201,27.4,72.6,90.9,14.5,196.0,4.0,54.0
+Tradeify,Growth 50K,eval,unverified (from memory),50%,201,28.4,71.6,100.0,3.5,47.0,1.0,13.0
+Tradeify,Select 50K (Flex),eval,unverified (from memory),10%,201,5.5,56.7,36.4,72.7,342.0,4.0,19.0
+Tradeify,Select 50K (Flex),eval,unverified (from memory),20%,201,25.9,72.1,84.6,11.5,182.0,3.0,47.0
+Tradeify,Select 50K (Flex),eval,unverified (from memory),35%,201,15.4,84.1,90.3,16.1,261.0,2.5,40.0
+Tradeify,Select 50K (Flex),eval,unverified (from memory),50%,201,13.9,86.1,100.0,3.6,48.0,0.5,7.0
+Tradeify,Lightning 50K (instant),instant,unverified (from memory),10%,201,,,71.1,3.5,36.0,3.5,36.0
+Tradeify,Lightning 50K (instant),instant,unverified (from memory),20%,201,,,89.1,0.5,9.0,0.5,9.0
+Tradeify,Lightning 50K (instant),instant,unverified (from memory),35%,201,,,96.0,2.0,36.0,2.0,36.0
+Tradeify,Lightning 50K (instant),instant,unverified (from memory),50%,201,,,96.0,2.0,36.0,2.0,36.0
+Lucid Trading,LucidFlex 50K,eval,unverified (from memory),10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+Lucid Trading,LucidFlex 50K,eval,unverified (from memory),20%,201,27.4,70.6,87.3,14.5,262.0,4.0,72.0
+Lucid Trading,LucidFlex 50K,eval,unverified (from memory),35%,201,19.9,80.1,100.0,17.5,315.0,3.5,63.0
+Lucid Trading,LucidFlex 50K,eval,unverified (from memory),50%,201,16.9,83.1,100.0,5.9,106.0,1.0,18.0
+Bulenox,50K Option 1 (trailing),eval,unverified (from memory),10%,201,8.0,65.7,100.0,0.0,0.0,0.0,0.0
+Bulenox,50K Option 1 (trailing),eval,unverified (from memory),20%,201,24.4,75.6,98.0,6.1,70.0,1.5,17.0
+Bulenox,50K Option 1 (trailing),eval,unverified (from memory),35%,201,21.9,78.1,100.0,0.0,0.0,0.0,0.0
+Bulenox,50K Option 1 (trailing),eval,unverified (from memory),50%,201,24.9,75.1,100.0,2.0,27.0,0.5,7.0
+Bulenox,50K Option 2 (EOD + DLL),eval,unverified (from memory),10%,201,5.0,66.2,100.0,0.0,0.0,0.0,0.0
+Bulenox,50K Option 2 (EOD + DLL),eval,unverified (from memory),20%,201,26.9,71.6,92.6,5.6,63.0,1.5,17.0
+Bulenox,50K Option 2 (EOD + DLL),eval,unverified (from memory),35%,201,18.4,81.6,100.0,2.7,36.0,0.5,7.0
+Bulenox,50K Option 2 (EOD + DLL),eval,unverified (from memory),50%,201,18.4,81.6,100.0,0.0,0.0,0.0,0.0
+Earn2Trade,Gauntlet Mini 50K,eval,unverified (from memory),10%,201,0.0,63.7,,,0.0,0.0,0.0
+Earn2Trade,Gauntlet Mini 50K,eval,unverified (from memory),20%,201,11.4,82.1,91.3,13.0,142.0,1.5,16.0
+Earn2Trade,Gauntlet Mini 50K,eval,unverified (from memory),35%,201,1.0,99.0,100.0,50.0,943.0,0.5,9.0
+Earn2Trade,Gauntlet Mini 50K,eval,unverified (from memory),50%,201,0.0,100.0,,,0.0,0.0,0.0
+Alpha Futures,Standard 50K,eval,unverified (from memory),10%,201,1.5,57.2,0.0,0.0,0.0,0.0,0.0
+Alpha Futures,Standard 50K,eval,unverified (from memory),20%,201,27.4,70.6,87.3,14.5,324.0,4.0,89.0
+Alpha Futures,Standard 50K,eval,unverified (from memory),35%,201,20.4,79.6,100.0,14.6,595.0,3.0,121.0
+Alpha Futures,Standard 50K,eval,unverified (from memory),50%,201,16.9,83.1,100.0,2.9,168.0,0.5,28.0

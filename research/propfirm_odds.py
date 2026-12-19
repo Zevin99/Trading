@@ -71,7 +71,23 @@ def sim_detail(O, H, L, C, V, VN, ATR, SLOT, FIRST, LAST, mult, lb, tgt, w0, w1,
 
 import os
 STRAT = os.environ.get("STRAT", "volspike")
-if STRAT == "zonekiller":
+if STRAT.startswith("ote"):
+    # Pine "OTE Range + iFVG Entry", ported in ote_ifvg.py; flat before the 17:00 ET close for prop firms
+    sys.path.insert(0, "/home/user/Trading/research")
+    import ote_ifvg as OT
+    kw = json.loads(os.environ.get("OTE_ARGS", "{}"))
+    tr = OT.run(OT.load(), prop_flat=True, **kw)
+    sess = (pd.to_datetime(tr.t_out).dt.tz_localize("UTC").dt.tz_convert("America/New_York") + pd.Timedelta(hours=7)).dt.normalize()
+    allsess = (df.index.tz_convert("America/New_York") if df.index.tz is not None else df.index)
+    days = np.array(sorted(set(pd.Timestamp(x) for x in pd.to_datetime(sess.dt.date.unique()))))
+    full = pd.date_range(days[0], days[-1], freq="B")                 # every weekday is a session
+    days = np.array([pd.Timestamp(x) for x in full])
+    idx = {d.date(): i for i, d in enumerate(days)}
+    T = np.column_stack([[idx.get(x.date(), -1) for x in sess], tr.pts.values, tr.risk.values, tr.mae.values, tr.mfe.values])
+    T = T[T[:, 0] >= 0]
+    k = len(T)
+    OUT_TAG = "_" + STRAT
+elif STRAT == "zonekiller":
     # the app's FVG Zone Killer, exactly as seeded in Prop Pimpin' (setup 5, 1-minute data)
     sys.path.insert(0, "/home/user/Trading/trade-desk")
     from engine import sim as zsim, data as zdata
