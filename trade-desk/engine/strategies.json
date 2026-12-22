@@ -269,7 +269,14 @@
  },
  "vwap_ote_reversal": {
   "name": "vwap_ote_reversal",
-  "fresh": null,
+  "fresh": {
+   "n": 98,
+   "avg": -4.26,
+   "t": -0.74,
+   "years": "5/8",
+   "win": 48,
+   "R": -0.074
+  },
   "trials": 24,
   "all": {
    "n": 140,
