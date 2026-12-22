@@ -96,6 +96,7 @@ In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, 
 - **Updates:** when you open the app and a new build is out, it installs and reopens by itself. Never while a paper trade is open. Turn it off in Settings > Automatic.
 - **Bug fixer:** at start and every 10 minutes.
 - **Volume Spike bot:** starts on its own and paper trades 1 MNQ with locked rules. If the app was closed, it catches up on what it missed (up to about 60 days). Trades over your risk limit (Settings) are skipped, but still tracked in the Journal. Its rules were the best of 6,480 tested, and made almost nothing on 2010-2017 data it had never seen. Probably mostly luck: paper only.
+- **Strategies (top of the dashboard):** every strategy tested so far, with its backtest, its check on older years, its verdict and how its paper bot is doing.
 - **Gap-Up Range 45 bot:** starts on its own and paper trades 1 MNQ, long only, on days Nasdaq opens 0.15% or more above yesterday's close. It is the best-supported rule so far (it also made money in 7 of 8 years from 2010 to 2017), but it is not proven: paper only.
 - **Opening Range 30 bot:** failed its last check: on 2010-2017 data it lost in all 8 years. It stays so its paper record can finish; you can remove it.
 

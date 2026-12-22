@@ -143,4 +143,12 @@ U._net = type("N", (), dict(urlopen=staticmethod(net)))
 got = REAL(); assert got["run"] == 77 and got["url"].endswith("prop-pimpin-build-77/TradeDesk-Setup.exe")
 assert len(sent) == 2 and not any(r.has_header("Authorization") for r in sent)
 A.UPD.update(latest=got, error=None); assert A.connections()["github"] == "ok" and "key" not in A.connections()["github_detail"]
-print("auto-update rules: all checks passed"); os._exit(0)
+print("auto-update rules: all checks passed")
+
+# the dashboard's strategy list: same numbers as the test registry, every bot it links to exists, best verdict first
+SC = A.scorecard; reg = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "strategies", "registry.json"))); rows = SC.rows()
+assert {r["key"]: r["usd"] for r in rows} == {k: v.get("usd") for k, v in reg.items()}, "copy strategies/registry.json to trade-desk/engine/strategies.json"
+assert all(r["kind"] is None or r["kind"] in bots.KINDS for r in rows) and [SC.ORDER.get(r["verdict"], 3) for r in rows] == sorted(SC.ORDER.get(r["verdict"], 3) for r in rows)
+assert json.loads(json.dumps(A.state()))["strategies"] == rows
+SC.FILE = "missing.json"; assert SC.rows() == rows
+print("strategy list: all checks passed (%d strategies)" % len(rows)); os._exit(0)
