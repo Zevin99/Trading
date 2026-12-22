@@ -45,6 +45,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     from System.Threading import Thread, ThreadStart, ApartmentState
     from System.Drawing import Icon, Size, Point, Color
     import System.Windows.Forms as WF
+    from System.Windows.Forms import MethodInvoker
     from Microsoft.Web.WebView2.WinForms import WebView2, CoreWebView2CreationProperties
 
     ready, done = threading.Event(), {}
@@ -292,6 +293,49 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
             for c in (header, sidebar, navstrip, dash, miniview, dlgview):
                 c.WebMessageReceived += message
 
+            # Yes/no questions ("Remove this copy?"): a page's own box is cut off inside a narrow panel, so ask in a real window
+            asking = {"f": None, "yes": None}
+
+            def ask(text, only_ok):
+                q = WF.Form(); q.Text = "Prop Pimpin'"; q.BackColor = dark; q.AutoScaleMode = getattr(WF.AutoScaleMode, "None")
+                q.FormBorderStyle = WF.FormBorderStyle.FixedDialog; q.MaximizeBox = False; q.MinimizeBox = False; q.ShowInTaskbar = False
+                if ico and os.path.exists(ico): q.Icon = Icon(ico)
+                lab = WF.Label(); lab.Text = text; lab.ForeColor = Color.White; lab.Font = Font("Segoe UI", 11.0); lab.AutoSize = True
+                lab.MaximumSize = Size(S(400), 0); lab.Location = Point(S(24), S(22)); q.Controls.Add(lab)
+                y = S(22) + lab.PreferredHeight + S(22)
+
+                def button(t, x, col, res):
+                    b = WF.Button(); b.Text = t; b.Font = Font("Segoe UI", 10.0, FontStyle.Bold); b.ForeColor = Color.White; b.BackColor = col
+                    b.FlatStyle = WF.FlatStyle.Flat; b.Size = Size(S(120), S(36)); b.Location = Point(x, y); b.DialogResult = res; q.Controls.Add(b)
+                    return b
+                yes = button("OK" if only_ok else "Yes", S(304), Color.FromArgb(185, 28, 28) if not only_ok else Color.FromArgb(21, 128, 61), WF.DialogResult.OK)
+                if only_ok: q.AcceptButton = yes
+                else:
+                    no = button("Cancel", S(172), Color.FromArgb(38, 46, 58), WF.DialogResult.Cancel); q.CancelButton = no; q.ActiveControl = no
+                q.ClientSize = Size(S(448), y + S(36) + S(20))
+                b_ = form.Bounds; q.StartPosition = WF.FormStartPosition.Manual
+                q.Location = Point(b_.X + (b_.Width - q.Width) // 2, b_.Y + (b_.Height - q.Height) // 2)
+                asking["f"], asking["yes"] = q, yes
+                try: return q.ShowDialog(form) == WF.DialogResult.OK
+                finally: asking["f"] = asking["yes"] = None; q.Dispose()
+
+            def question(s, e):
+                kind, text, hold = str(e.Kind), str(e.Message), e.GetDeferral()
+
+                def later():                                       # after this event returns: a window may not open inside it
+                    try:
+                        if kind == "Beforeunload" or ask(text, kind == "Alert"): e.Accept()
+                    except Exception: open(log_path, "a").write(traceback.format_exc())      # not accepted = Cancel
+                    finally: hold.Complete()
+                form.BeginInvoke(MethodInvoker(later))
+
+            def own_questions(s, e):
+                if not e.IsSuccess: return
+                s.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = False
+                s.CoreWebView2.ScriptDialogOpening += question
+            for c in (header, sidebar, navstrip, dash, miniview, dlgview):   # the app's own panels only, never the websites
+                c.CoreWebView2InitializationCompleted += own_questions
+
             def from_browser(s, e):                               # web pages may only send Vest prices and PAPER orders
                 try: m = str(e.TryGetWebMessageAsString())
                 except Exception: return
@@ -390,6 +434,15 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             except Exception as ex_: r.append("vest mascot: ERROR %r" % ex_)
                             r.append("mascot data from app: %s" % (mascot["json"] or "none")[:200])
                             handle("site:Tradovate")
+                        elif k == 51: sidebar.CoreWebView2.ExecuteScriptAsync("window.__ask='none';setTimeout(()=>{window.__ask=String(confirm('Remove this copy? Its paper record is deleted.'))},0);1")
+                        elif k == 54:
+                            q_ = asking["f"]; fb = form.Bounds
+                            st["r"].append("question box: shown=%s inside app=%s text=%r" % (q_ is not None and q_.Visible, q_ is not None and bool(fb.Contains(q_.Bounds)), str(q_.Controls[0].Text) if q_ is not None else None))
+                            if q_ is not None: st["r"].append("question size=%dx%d" % (q_.Width, q_.Height)); asking["yes"].PerformClick()
+                        elif k == 57: st["task3"] = sidebar.CoreWebView2.ExecuteScriptAsync("window.__ask")
+                        elif k == 60:
+                            try: st["r"].append("question answer=%s" % str(st["task3"].Result))
+                            except Exception as ex_: st["r"].append("question answer: ERROR %r" % ex_)
                         elif k == 66:
                             r = st["r"]; import urllib.request as _u, json as _j2
                             try: seen_ = _j2.loads(_u.urlopen(url + "/api/state", timeout=20).read().decode("utf-8"))["real"]["state"]

@@ -87,6 +87,8 @@ jobs:
           if (Test-Path C:\tdtest\selftest.txt) { Get-Content C:\tdtest\selftest.txt | ForEach-Object { Write-Host "::notice::selftest $_" } } else { Write-Host "::notice::selftest produced no result" }
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force
           Remove-Item Env:TD_SELFTEST
+          $t = if (Test-Path C:\tdtest\selftest.txt) { Get-Content C:\tdtest\selftest.txt -Raw } else { "" }
+          if (-not ($t.Contains("question box: shown=True inside app=True") -and $t.Contains('question answer="true"'))) { Write-Host "::error::yes/no questions do not work"; exit 1 }
       - name: Window test (GUI opens, stays responsive, engine answers)
         shell: pwsh
         run: |
