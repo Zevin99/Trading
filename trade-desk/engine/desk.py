@@ -2,7 +2,7 @@
 learner reads, and a live-readiness gate. Nothing here sends an order to any broker."""
 import json, os, threading, time
 import numpy as np, pandas as pd
-from . import safeio
+from . import safeio, roll
 from . import sim, prop
 from .paper import fetch as _fetch, account, NY
 from .search import to_params, describe
@@ -19,6 +19,7 @@ def fetch(interval, range_, symbol="NQ=F"):
         if hit and time.time() - hit[0] < 20:
             return hit[1]
     df = _fetch(interval, range_, symbol)
+    if symbol == "NQ=F" and interval in ("1m", "5m"): df = roll.clean(df, interval, range_, _fetch)      # no fake jump when the contract switches
     with _CL:
         _CACHE[k] = (time.time(), df)
     return df

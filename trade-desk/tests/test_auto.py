@@ -23,6 +23,21 @@ for cut in range(len(feed) - 2300, len(feed), 97):                 # no look-ahe
     assert [(t["ts"], t["exit"], t["why"]) for t in part] == [(t["ts"], t["exit"], t["why"]) for t in full[:len(part)]], cut
     if live: assert (live["ts"], live["entry"], live["stop"]) == tuple(full[len(part)][k] for k in ("ts", "entry", "stop"))
 
+# the quarterly contract switch: same bars with and without a fake 270-point jump in the middle of a session
+from engine import roll
+sw = feed.index[(feed.index.normalize() == days[35].tz_localize(NY)) & (feed.index.hour == 11) & (feed.index.minute == 30)][0]
+raw = feed.copy(); P = ["open", "high", "low", "close"]; raw.loc[raw.index < sw, P] -= 270.0; raw.loc[sw, "low"] -= 270.0; raw.loc[sw, "open"] -= 270.0; raw.loc[sw, "volume"] *= 2
+fixed, at, pts = roll.fix(raw, feed); assert at == sw and abs(pts - 270) < 1e-6 and np.allclose(fixed[P], feed[P]) and fixed.at[sw, "volume"] == feed.at[sw, "volume"]
+assert roll.fix(feed, feed)[1] is None and roll.fix(feed, feed + 50)[1] is None and roll.fix(feed.iloc[:10], feed)[1] is None
+odd = feed.copy(); odd.iloc[500, 3] += 400; assert roll.fix(odd, feed)[1] is None                  # one bad print is not a switch
+assert roll.contracts(pd.Timestamp("2026-12-14")) == ["NQZ26.CME", "NQH27.CME"] and roll.contracts(pd.Timestamp("2026-12-19"))[0] == "NQH27.CME"
+def got(i, r, s):
+    if s.startswith("NQ") and s != roll.contracts(pd.Timestamp.now())[0]: return feed
+    raise OSError("404")
+roll._CACHE.clear(); assert np.allclose(roll.clean(raw, "5m", "60d", got)[P], feed[P]); roll._CACHE.clear()
+def none(*a): raise OSError("offline")
+assert roll.clean(raw, "5m", "60d", none) is raw; roll._CACHE.clear()
+
 bots.fetch = lambda *a, **k: feed
 bots.regime = lambda d: (0, 0.0)
 folder = tempfile.mkdtemp()
