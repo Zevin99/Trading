@@ -138,6 +138,7 @@
         V.ids[m.id] = e;
         e.setText((m.buy ? "BOUGHT " : "SOLD ") + fmt(m.fill) + (m.result ? "  " + m.result : "")).setTooltip("PAPER, " + m.text).setTextColor(col).setArrowColor(col)
           .setDirection(m.buy ? "buy" : "sell").setTime(Math.floor(m.t / step) * step).setPrice(m.price);
+        try { e.setFont("bold 14px Arial").setArrowHeight(14).setArrowSpacing(3); } catch (x) {}
       }
       Object.keys(V.ids).forEach(function (k) { if (!want[k]) { gone(V.ids[k]); delete V.ids[k]; } });
       var pos = P.paper && P.paper.pos; if (pos && (pos.market || "NAS100") !== mkt()) pos = null;
@@ -148,6 +149,7 @@
         for (var j = 0; j < L.length; j++) if (L[j][1] != null) {
           var o = await c.createOrderLine({ disableUndo: true }); V.lines.push(o);
           o.setText(L[j][0]).setQuantity("").setPrice(L[j][1]).setLineColor(L[j][2]).setLineStyle(L[j][3]).setBodyBorderColor(L[j][2]).setBodyTextColor(L[j][2]).setBodyBackgroundColor("#0c1016").setEditable(false).setCancellable(false);
+          try { o.setBodyFont("bold 12px Arial"); } catch (x) {}
         }
       }
     } catch (e) { P.markErr = String(e && e.message || e).slice(0, 120); } finally { V.busy = false; }

@@ -24,3 +24,4 @@ with sync_playwright() as p:
     e = dict(d, marks=dict(marks=[], today=d["marks"]["today"]), paper=dict(d["paper"], pos=None)); pg.evaluate("d=>window.__ppMascot(d)", e); pg.wait_for_timeout(1500); print("cleared", pg.evaluate("()=>window.__ppMarks()"))
     b.close()
 # 1797913447
+# 1797913528
