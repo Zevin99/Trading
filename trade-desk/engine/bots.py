@@ -14,7 +14,7 @@ KINDS = {
     "scalper": dict(name="Scalper", params=dict(auto_learn=True, acct="MFFU 25K", lookback=15, stop=16.0, target=24.0, max_trades=1, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
     "trigger": dict(name="Trigger", params=dict(auto_learn=True, acct="MFFU 25K", price=0.0, when="above", side="long", stop=10.0, target=20.0, qty=1, daily_target=0.0, daily_loss=0.0)),
     "coinflip": dict(name="Coin flip", params=dict(auto_learn=True, acct="MFFU 25K", every_min=15, stop=10.0, target=10.0, max_trades=8, qty=1, rth_only=True, daily_target=0.0, daily_loss=0.0)),
-    "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
+    "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0, acct="MFFU 25K")),
     "manual": dict(name="Manual", params=dict(acct="MFFU 25K", qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
     "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
     "volspike": dict(name="Volume Spike", params=dict(acct="MFFU 25K")),      # rules and size are locked on purpose
@@ -35,7 +35,23 @@ NOTES = {
 
 PLAN = dict(acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ",   # set from Settings
             vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
-ACCTS = ("MFFU 25K", "Vest $500")
+ACCTS = ("MFFU 25K", "Topstep 50K", "Vest $500")
+# What each website charges, set from Settings. fee: $ per MNQ round trip; slip: points per market fill; Vest charges % of
+# the position per side instead. MyFundedFutures' $1.90 is from its own instrument list (Aug 2026).
+COSTS = {"MFFU 25K": dict(site="MyFundedFutures", fee=1.90, slip=0.5), "Topstep 50K": dict(site="Topstep", fee=1.90, slip=0.5),
+         "Vest $500": dict(site="Vest Markets", fee=0.0, slip=1.0)}
+TOPSTEP = dict(prop.RULES, name="Topstep 50K", target=3000.0, mll=2000.0, lock=0.0, daily_pause=1e12)     # from memory: check on Topstep
+
+
+class Source:
+    """What a copy bot follows: the closed trades, and the costs already inside them so they can be swapped for its own."""
+    def __init__(self, get, fee=None, slip=None, entry_market=True, vest=False):
+        self.get, self._fee, self._slip, self.entry_market, self.vest = get, fee, slip, entry_market, vest
+    def __call__(self): return self.get()
+    fee = property(lambda s: sim.FEE if s._fee is None else s._fee())
+    slip = property(lambda s: sim.SLIP if s._slip is None else s._slip())
+
+
 
 
 def vest_account(trades):
@@ -100,7 +116,7 @@ def _bars():
 
 class Bot:
     def __init__(self, bid, kind, folder, rules=prop.RULES, genome=None):
-        self.id, self.kind, self.rules = bid, kind, rules
+        self.id, self.kind, self._rules = bid, kind, rules
         self.book = Book("zonekiller_" + bid, genome, folder) if kind == "zonekiller" and genome else None
         self.path = os.path.join(folder, "bot_%s.json" % bid)
         st = json.load(open(self.path)) if os.path.exists(self.path) else {}
@@ -126,6 +142,36 @@ class Bot:
                        log=self.log[-80:], shadow=self.shadow, seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
                   self.path)
 
+    @property
+    def rules(self): return TOPSTEP if self.params.get("acct") == "Topstep 50K" else self._rules
+
+    @property
+    def cost(self): return COSTS.get(self.params.get("acct"), COSTS["MFFU 25K"])
+
+    @property
+    def slip(self): return float(self.cost["slip"])
+
+    @property
+    def fee(self): return 0.0 if self.vest() else float(self.cost["fee"]) / self._rules["usd_per_pt"]      # points per round trip
+
+    def fees_usd(self, entry, exitp, qty):
+        return float(PLAN["vest_fee_pct"]) / 100.0 * (entry + exitp) * qty if self.vest() else float(self.cost["fee"]) * qty
+
+    def slip_usd(self, why, qty, entry_market=True):
+        fills = int(entry_market) + (0 if str(why).startswith("target") else 1)
+        return self.slip * fills * qty * (1.0 if self.vest() else self._rules["usd_per_pt"])
+
+    def recost(self, t, src, mult=1.0):
+        """Another strategy's closed trade as it would have come out on this bot's website: its costs out, these in."""
+        fills = int(src.entry_market) + (0 if str(t.get("why", "")).startswith("target") else 1)
+        pts = t["pts"] + src.fee - (self.slip - src.slip) * fills
+        stop = float(t.get("stop_pts") or t.get("risk_pts") or 10.0)
+        q = round((vest_units(t["entry"], t["entry"] - stop) if self.vest() else max(1, int(t.get("qty") or 1)) if not src.vest else 1) * mult, 4)
+        fee = self.fees_usd(t["entry"], t["exit"], q)
+        usd = pts * q * (1.0 if self.vest() else self._rules["usd_per_pt"]) - fee
+        return dict(t, qty=q, pts=round(pts if self.vest() else pts - self.fee, 2), usd=round(usd, 2), fee_usd=round(fee, 2),
+                    slip_usd=round(self.slip_usd(t.get("why", ""), q, src.entry_market), 2), stop_pts=stop)
+
     def vest(self):
         return self.params.get("acct") == "Vest $500"
 
@@ -133,7 +179,8 @@ class Bot:
         return [t for t in self.trades if not t.get("blocked")]
 
     def acct_state(self):
-        return vest_account(self.counted()) if self.vest() else account(self.counted(), self.rules)
+        if self.vest(): return vest_account(self.counted())
+        return dict(account(self.counted(), self.rules), profile=self.params.get("acct", "MFFU 25K"))
 
     def features(self, side, ts, why):
         """What the bot learns from: time of day, side, trend, day type, setup."""
@@ -167,6 +214,7 @@ class Bot:
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
                     strategy=describe(self.book.g) if self.book else LOCKED[self.kind].RULES if self.kind in LOCKED else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
+                    costs=dict(site=self.cost["site"], fees=round(sum(t.get("fee_usd") or 0 for t in self.counted()), 2), slip=round(sum(t.get("slip_usd") or 0 for t in self.counted()), 2)),
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
                     log=list(reversed(self.log[-60:])), day=self.day_stats(),
                     learn=(lambda L: dict(tables=L[0], rules=L[1], active=L[2], keeps=keep_rules(self.trades), auto=bool(self.params.get("auto_learn")), shadows=sum(1 for t in self.trades if t.get("blocked"))))(self.learned()))
@@ -234,14 +282,14 @@ class Bot:
         stop_pts = float(p.get("stop", 0) or 0) or 10.0
         if self.book and self.book.g:
             stop_pts = float(self.book.g.get("min_risk", 10))
-        entry = (price or 0) + side * sim.SLIP
+        entry = (price or 0) + side * self.slip
         pl = trade_plan(side, entry, entry - side * stop_pts, self.params.get("acct", "MFFU 25K"))
         if pl and price and pl.get("vest"):
             msg = ("SELF-TEST (dry run, nothing sent): %s %.3f units @ %.2f on the Vest $%.0f account, stop %.2f (%.1f pts), risk $%.2f, $%s = %.1fx leverage; fee %.4f%% per side"
                    % (pl["side"], pl["contracts"], pl["entry"], pl["acct_size"], pl["stop"], pl["risk_pts"], pl["risk_usd"], "{:,.0f}".format(pl["notional"]), pl["leverage"], PLAN["vest_fee_pct"]))
         else: msg = ("SELF-TEST (dry run, nothing sent): %s %d %s @ %.2f, stop %.2f (%.1f pts, $%.0f each), risk $%.0f, $%s = %.1fx leverage on $%s; fees $%.2f/round turn, slippage %.2f pts"
                % (pl["side"], pl["contracts"], pl["contract"], pl["entry"], pl["stop"], pl["risk_pts"], pl["risk_per_contract"], pl["risk_usd"],
-                  "{:,.0f}".format(pl["notional"]), pl["leverage"], "{:,.0f}".format(pl["acct_size"]), sim.FEE * self.rules["usd_per_pt"], sim.SLIP)) if pl and price else "SELF-TEST: no price yet (feed not reachable)"
+                  "{:,.0f}".format(pl["notional"]), pl["leverage"], "{:,.0f}".format(pl["acct_size"]), float(self.cost["fee"]), self.slip)) if pl and price else "SELF-TEST: no price yet (feed not reachable)"
         why_not = self._limit_reason(pd.Timestamp.now(tz=NY).strftime("%Y-%m-%d"))
         if why_not: msg += "; it would be SKIPPED now: " + why_not
         self.note("TEST", msg); self.save()
@@ -251,7 +299,7 @@ class Bot:
         return sum(1 for t in self.counted() if t["date"] == d)
 
     def _open(self, side, price, ts, why):
-        p, slip = self.params, sim.SLIP
+        p, slip = self.params, self.slip
         fill = price + side * slip
         stop = fill - side * float(p.get("stop", 10)) if float(p.get("stop", 0)) > 0 else None
         tgt = fill + side * float(p.get("target", 10)) if float(p.get("target", 0)) > 0 else None
@@ -262,17 +310,18 @@ class Bot:
 
     def _close(self, price, ts, why, slip=True):
         ps = self.pos
-        exitp = price - ps["side"] * (sim.SLIP if slip else 0.0)
+        exitp = price - ps["side"] * (self.slip if slip else 0.0)
         t = pd.Timestamp(ts)
         if ps.get("acct") == "vest":                      # $1/point/unit, fee is a % of notional on each side
             raw = ps["side"] * (exitp - ps["entry"])
             fee = float(PLAN["vest_fee_pct"]) / 100.0 * ps["qty"] * (ps["entry"] + exitp)
             usd = raw * ps["qty"] - fee; pts = raw
         else:
-            pts = ps["side"] * (exitp - ps["entry"]) - sim.FEE; usd = pts * self.rules["usd_per_pt"] * ps["qty"]
+            pts = ps["side"] * (exitp - ps["entry"]) - self.fee; usd = pts * self.rules["usd_per_pt"] * ps["qty"]
         rec = dict(date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), time=t.strftime("%H:%M"),
                    side="LONG" if ps["side"] == 1 else "SHORT", entry=round(ps["entry"], 2), exit=round(exitp, 2),
                    pts=round(pts, 2), usd=round(usd, 2), qty=ps["qty"], why="%s (%s)" % (why, ps.get("why", "")))
+        rec.update(fee_usd=round(self.fees_usd(ps["entry"], exitp, ps["qty"]), 2), slip_usd=round(self.slip_usd(why, ps["qty"]), 2))
         rec.update({k: v for k, v in (ps.get("feat") or {}).items() if k != "side"})
         try: mins = int((t - pd.Timestamp(ps["ts"])).total_seconds() // 60)
         except Exception: mins = None
@@ -390,11 +439,8 @@ class Bot:
         self.book.poll()
         q = max(1, int(self.params.get("qty", 1)))
         before = {(t["date"], t["slot"]) for t in self.trades}
-        if self.vest():                                   # same trades, sized for the Vest account
-            self.trades = [dict(t, qty=vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), usd=round(t["pts"] * vest_units(t["entry"], t["entry"] - t.get("risk_pts", 10)), 2))
-                           for t in self.book.trades]
-        else:
-            self.trades = [dict(t, usd=round(t["usd"] * q, 2)) for t in self.book.trades]   # the book learns; blocked ones stay as shadows
+        src = Source(None, entry_market=False)            # the book fills at the zone (limit) with MyFundedFutures costs
+        self.trades = [self.recost(dict(t, qty=1), src, 1.0 if self.vest() else q) for t in self.book.trades]   # the book learns; blocked ones stay as shadows
         for t in self.trades:
             if (t["date"], t["slot"]) not in before:
                 self.note("TRADE", "%s %s %s @ %.2f -> %.2f (%s): %s$%.2f" % (t["date"][5:], t["time"], t["side"], t["entry"], t["exit"], t["why"], "+" if t["usd"] >= 0 else "-", abs(t["usd"])))
@@ -421,10 +467,10 @@ class Bot:
         self._vs_t = time.time()
         t0 = pd.Timestamp(self.started)
         mod, orb = LOCKED[self.kind], self.kind == "orb30"
-        closed, live, watch = mod.trades(df, sim.FEE, sim.SLIP, since=t0)
+        closed, live, watch = mod.trades(df, self.fee, self.slip, since=t0)
         limit, vest = float(PLAN["max_risk_usd"]), self.vest()
         size = lambda x: vest_units(x["entry"], x["stop"]) if vest else 1
-        def risk_usd(x): return (abs(x["entry"] - x["stop"]) + sim.SLIP + sim.FEE) * (size(x) if vest else self.rules["usd_per_pt"])
+        def risk_usd(x): return (abs(x["entry"] - x["stop"]) + self.slip + self.fee) * (size(x) if vest else self.rules["usd_per_pt"])
         too_big = lambda x: not vest and risk_usd(x) > limit
         name = lambda x: "LONG" if x["side"] == 1 else "SHORT"
         have = {t.get("key") for t in self.trades}
@@ -434,13 +480,14 @@ class Bot:
             if self.blown(): break
             q, d = size(x), x["ts"].strftime("%Y-%m-%d")
             if vest:
-                usd = ((x["exit"] - x["entry"]) * x["side"] - float(PLAN["vest_fee_pct"]) / 100.0 * (x["entry"] + x["exit"])) * q
+                usd = (x["exit"] - x["entry"]) * x["side"] * q - self.fees_usd(x["entry"], x["exit"], q)
             else: usd = x["pts"] * self.rules["usd_per_pt"]
             rec = dict(key=key, date=d, slot=int(x["ts"].timestamp()), time=x["ts"].strftime("%H:%M"), side=name(x), entry=round(x["entry"], 2),
                        exit=round(x["exit"], 2), pts=round(x["pts"], 2), usd=round(usd, 2), qty=q, why=("%s (%.0f-pt range)" if orb else "%s (%.1fx volume)") % (x["why"], x["ratio"]),
                        mfe=round(x["mfe"], 2), mae=round(x["mae"], 2), mins=int((x["out"] - x["ts"]).total_seconds() // 60),
                        stop_pts=round(abs(x["entry"] - x["stop"]), 2), target_pts=round(abs(x["target"] - x["entry"]), 2) if x["target"] is not None else None)
             rec.update({k: v for k, v in self.features(x["side"], x["ts"], "opening range" if orb else "volume spike").items() if k != "side"})
+            rec.update(fee_usd=round(self.fees_usd(x["entry"], x["exit"], q), 2), slip_usd=round(self.slip_usd(x["why"], q) * (mod.SLIP / self.slip if orb and self.slip else 1), 2))
             rec["lesson"] = review(rec, bucket_stats(self.trades))
             sn = self.seen.setdefault(d, {"seen": 0, "skipped": 0}); sn["seen"] += 1
             if too_big(x):
@@ -474,15 +521,18 @@ class Bot:
         if src is None:
             self.status = "source not found"; return
         have = {(t.get("src_date"), t.get("src_slot")) for t in self.trades}
+        if self.blown(): self.running, self.status = False, "blown: stopped"; return
         t0 = pd.Timestamp(self.started)
         m = float(self.params.get("mult", 1))
         for t in src():
             when = pd.Timestamp("%s %s" % (t["date"], t.get("time", "00:00")), tz=NY)
             if when < t0 or t.get("blocked") or (t["date"], t["slot"]) in have:
                 continue
-            self.trades.append(dict(t, usd=round(t["usd"] * m, 2), src_date=t["date"], src_slot=t["slot"],
-                                    slot=int(when.timestamp()), why="copied from %s" % self.params["source"]))
-        self.status = "copying %s x%g" % (self.params["source"], m)
+            self.trades.append(dict(self.recost(t, src, m), src_date=t["date"], src_slot=t["slot"],
+                                    slot=int(when.timestamp()), key=None, why="%s, copied from %s" % (t.get("why", ""), self.params["source"])))
+            n = self.trades[-1]
+            self.note("COPY", "%s %s @ %.2f -> %.2f: %s$%.2f after $%.2f fees (%s)" % (self.params["source"], n["side"], n["entry"], n["exit"], "+" if n["usd"] >= 0 else "-", abs(n["usd"]), n["fee_usd"], self.cost["site"]), when)
+        self.status = "copying %s x%g at %s costs" % (self.params["source"], m, self.cost["site"])
 
     # ---------------------------------------------------------------- user actions
     def start(self):
@@ -524,11 +574,15 @@ class Bot:
             if "acct" in q and q["acct"] in ACCTS and q["acct"] != self.params.get("acct"):
                 self.params["acct"] = q["acct"]; self.trades, self.pos, self.shadow, self.seen = [], None, None, {}
                 if self.book: self.book.reset()
+                if self.kind == "copy" and self.running: self.started = pd.Timestamp.now(tz=NY).isoformat()
                 if self.kind in LOCKED: self.started, self._vs_t = pd.Timestamp.now(tz=NY).isoformat(), 0
                 self.note("ACCT", "now trading the %s paper account (fresh record)" % q["acct"])
             for k, v in q.items():
                 if k not in self.params or k == "acct": continue
                 cur = self.params[k]
+                if self.kind == "copy" and k == "source" and str(v)[:40] != cur:      # a new leader starts a fresh record
+                    self.trades, self.seen = [], {}
+                    if self.running: self.started = pd.Timestamp.now(tz=NY).isoformat()
                 try:
                     if isinstance(cur, bool): self.params[k] = v is True or str(v).lower() in ("true", "1", "on", "yes")
                     elif isinstance(cur, int): self.params[k] = max(0, int(float(v)))
@@ -571,11 +625,26 @@ class Bots:
             p_ = os.path.join(folder, "bot_%s.json" % k)
             if not os.path.exists(p_): safeio.dump(dict(kind=k, params=dict(KINDS[k]["params"]), running=True, started=pd.Timestamp.now(tz=NY).isoformat()), p_)
             open(added, "w").close()
+        auto10 = os.path.join(folder, "copy10.added")        # once: ten copy accounts, already running; removed ones stay gone
+        if not os.path.exists(auto10):
+            old = os.path.join(folder, "bot_copy.json"); free = True
+            try: free = not json.load(open(old)).get("started")
+            except (OSError, ValueError): pass
+            leaders = ("Volume Spike", "Opening Range 30", "FVG Zone Killer"); plan = [(s, a) for s in leaders for a in ACCTS] + [("FVG 5m", ACCTS[0])]
+            for n, (s, a) in enumerate(plan, 1):
+                bid = "copy" if n == 1 and free else "copy_%d" % n
+                while bid != "copy" and any(m["id"] == bid for m in ids): bid += "0"
+                ids = [m for m in ids if m["id"] != bid] + [dict(id=bid, kind="copy", label="Copy %d" % n)]
+                safeio.dump(dict(kind="copy", params=dict(source=s, mult=1.0, acct=a), running=True, started=pd.Timestamp.now(tz=NY).isoformat()), os.path.join(folder, "bot_%s.json" % bid))
+            open(auto10, "w").close(); self.first_auto = True
         self.meta = {m["id"]: m for m in ids}
         self.bots = {m["id"]: Bot(m["id"], m["kind"], folder, genome=zk_genome) for m in ids}
         self.price, self.error = None, None
         self.vest_px = {}
         self._save()
+        if getattr(self, "first_auto", False):               # the Zone Killer leads three of them, so it has to run too
+            for x in self.bots.values():
+                if x.kind == "zonekiller" and not x.started: x.start()
         self.beat, self.gen = time.time(), 0
         threading.Thread(target=self.loop, args=(0,), daemon=True).start()
 
@@ -609,7 +678,10 @@ class Bots:
 
     def rename(self, bid, label):
         if bid in self.meta and label:
-            self.meta[bid]["label"] = str(label)[:30]; self._save(); return True
+            was, self.meta[bid]["label"] = self.meta[bid]["label"], str(label)[:30]; self._save()
+            for x in self.bots.values():                     # copies keep following a renamed leader
+                if x.kind == "copy" and x.params.get("source") == was: x.params["source"] = str(label)[:30]; x.save()
+            return True
         return False
 
     def loop(self, gen):

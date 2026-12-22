@@ -59,10 +59,33 @@ B.remove("volspike"); B2 = bots.Bots(B.folder, lambda: {}); assert "volspike" no
 assert "orb30" in B2.bots; assert not B2.revive(); B2.beat = time.time() - 999; assert B2.revive() and B2.gen == 1
 print("locked-rules bots and restarts: all checks passed (%d trades)" % len(full))
 
+# ten copy bots, already running, each at its own website's fees and slippage
+C = bots.Bots(tempfile.mkdtemp(), lambda: {}); cp = [x for x in C.bots.values() if x.kind == "copy"]
+assert len(cp) == 10 and all(x.running for x in cp) and {x.params["acct"] for x in cp} == set(bots.ACCTS) and C.bots["zonekiller" if "zonekiller" in C.bots else "volspike"].running
+C2 = bots.Bots(C.folder, lambda: {}); assert sum(x.kind == "copy" for x in C2.bots.values()) == 10       # not added again
+bots.COSTS["Topstep 50K"].update(fee=0.74, slip=0.25); bots.COSTS["Vest $500"].update(slip=1.0); bots.sim.FEE, bots.sim.SLIP = 0.95, 0.5
+now = pd.Timestamp.now(tz=NY); lead = bots.Bot("lead", "volspike", tempfile.mkdtemp())
+T0 = dict(date=now.strftime("%Y-%m-%d"), time="23:59", slot=1, side="LONG", entry=20000.5, exit=20049.5, stop_pts=30.0, qty=1, why="stop (x)", pts=49.0 - 0.95, usd=(49.0 - 0.95) * 2)
+T1 = dict(T0, slot=2, why="target (x)", exit=20050.0, pts=49.5 - 0.95)
+src = bots.Source(lambda: [T0, T1, dict(T0, slot=3, blocked="risk limit")], lambda: 0.95, lambda: 0.5)
+def follow(acct, m=1.0):
+    x = bots.Bot("c", "copy", tempfile.mkdtemp()); x.params.update(acct=acct, source="S", mult=m); x.start(); x.started = (now - pd.Timedelta(days=1)).isoformat()
+    x.step(feed, {"S": src}); x.step(feed, {"S": src}); assert len(x.trades) == 2; return x        # skipped trades are not copied, nothing twice
+near = lambda a, b: abs(a - b) < 0.011
+m = follow("MFFU 25K"); assert near(m.trades[0]["usd"], 49.0 * 2 - 1.90) and near(m.trades[0]["fee_usd"], 1.90) and near(m.trades[0]["slip_usd"], 2.0) and near(m.trades[1]["slip_usd"], 1.0)
+assert near(follow("MFFU 25K", 3.0).trades[0]["usd"], 3 * (98 - 1.90))
+s = follow("Topstep 50K"); assert near(s.trades[0]["usd"], (49.0 + 0.25 * 2) * 2 - 0.74) and near(s.trades[1]["usd"], (49.5 + 0.25) * 2 - 0.74) and s.acct_state()["target"] == 3000
+v = follow("Vest $500"); q = v.trades[0]["qty"]; assert near(q, 0.1) and near(v.trades[0]["usd"], (49.0 - 0.5 * 2) * q - 0.000025 * (20000.5 + 20049.5) * q)
+assert v.view(20000.0)["costs"]["site"] == "Vest Markets" and v.view(20000.0)["costs"]["fees"] > 0
+b = bots.Bot("m", "manual", tempfile.mkdtemp()); b.params.update(acct="Topstep 50K", stop=0.0, target=0.0); b.manual("buy", 20000.0); b.manual("flatten", 20010.0)
+assert near(b.trades[0]["usd"], (10 - 0.5) * 2 - 0.74) and near(b.trades[0]["fee_usd"], 0.74)
+C.rename("volspike", "Leader X"); assert all(x.params["source"] == "Leader X" for x in C.bots.values() if x.kind == "copy" and x.id in ("copy", "copy_2", "copy_3"))
+print("copy bots and website costs: all checks passed")
+
 os.environ["NO_BROWSER"] = "1"
 import desk_app as A
 calls = []; A.install_update = lambda: calls.append(1); A.time.sleep = lambda s: None
-A.updater.latest = lambda t: dict(run=50); A.updater.current = lambda h: dict(run=43)
+REAL = A.updater.latest; A.updater.latest = lambda: dict(run=50); A.updater.current = lambda h: dict(run=43)
 A.STATE_DIR = tempfile.mkdtemp()
 def go(**k):
     calls.clear(); A.FROZEN = k.get("frozen", True); A.SETTINGS["auto_update"] = k.get("on", True)
@@ -71,5 +94,18 @@ def go(**k):
     A.auto_update(); return len(calls)
 assert go(on=False) == 0 and go(frozen=False) == 0 and go(open=True) == 0          # off / not the exe / a trade is open
 assert go() == 1 and go() == 0                                                     # installs once, never loops
-A.updater.latest = lambda t: dict(run=43); os.remove(os.path.join(A.STATE_DIR, "auto_update.tried")); assert go() == 0
+A.updater.latest = lambda: dict(run=43); os.remove(os.path.join(A.STATE_DIR, "auto_update.tried")); assert go() == 0
+
+# updates never need a key, and a busy GitHub API falls back to the public page
+U = A.updater; sent = []
+class Page:
+    def geturl(self): return "https://github.com/x/y/releases/tag/prop-pimpin-build-77"
+def net(req, timeout=0):
+    sent.append(req)
+    if "api.github.com" in req.full_url: raise U.urllib.error.HTTPError(req.full_url, 403, "busy", {}, None)
+    return Page()
+U._net = type("N", (), dict(urlopen=staticmethod(net)))
+got = REAL(); assert got["run"] == 77 and got["url"].endswith("prop-pimpin-build-77/TradeDesk-Setup.exe")
+assert len(sent) == 2 and not any(r.has_header("Authorization") for r in sent)
+A.UPD.update(latest=got, error=None); assert A.connections()["github"] == "ok" and "key" not in A.connections()["github_detail"]
 print("auto-update rules: all checks passed"); os._exit(0)

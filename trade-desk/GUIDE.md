@@ -44,8 +44,8 @@ Locked until a book passes every check on paper: 30+ trades over 10+ days, net p
 - **Backups**: save your paper records, learned rules, adopted strategies and settings; restore any backup (your current state is backed up first).
 - **Guide**: this guide.
 - **Themes**: Dark, Midnight, Carbon, Light.
-- **Settings** (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, GitHub key, version.
-- **Check for Updates**: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. The very first time it asks for a GitHub key (once, ever).
+- **Settings** (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, version.
+- **Check for Updates**: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. No key needed.
 - **STOP All**: pauses everything and turns the Live kill switch on.
 - **Browser**: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
 
@@ -71,7 +71,7 @@ Every evening (7:41 pm ET), Claude also tests the app by itself:
 Then press **Check for update** in the app to get the fix.
 
 ## Where things are kept
-In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, rules, settings), `backups`, `browser_profile` (logins), `trade-desk-error.log` (errors), `update_token.txt` (GitHub key).
+In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, rules, settings), `backups`, `browser_profile` (logins), `trade-desk-error.log` (errors).
 
 ## Journal and learning from every scan
 - **📓 Journal** (top bar) has three tabs:
@@ -97,3 +97,10 @@ In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, 
 - **Bug fixer:** at start and every 10 minutes.
 - **Volume Spike bot:** starts on its own and paper trades 1 MNQ with locked rules. If the app was closed, it catches up on what it missed (up to about 60 days). Trades over your risk limit (Settings) are skipped, but still tracked in the Journal. Its rules were the best of 6,480 tested, and made almost nothing on 2010-2017 data it had never seen. Probably mostly luck: paper only.
 - **Opening Range 30 bot:** starts on its own and paper trades 1 MNQ on breaks of Nasdaq's 9:30-10:00 range, with locked rules. It catches up like the Volume Spike bot. Most of its stops are wider than a $250 risk limit, so many trades are tracked in the Journal but not counted. Not proven, and its drawdown is too big for a 25K account: paper only.
+
+## Does my computer have to be on?
+Paper trading runs on your computer, inside this app. With the computer off or asleep, or the app closed, nothing runs. When you open it again it catches up from price history and records the trades it would have taken: **Volume Spike** and **Opening Range 30** up to about 60 days back, the **strategy books** and **FVG Zone Killer** about 5 to 7 days, **Scalper** and **Trigger** about 1 to 2 days, and the **copy bots** whatever their leader caught up on. Opening the app once every few days is enough.
+## Fees and slippage
+Every paper trade pays its own website's costs. Set them in **Settings**. MyFundedFutures lists $1.90 per MNQ, in and out. The Topstep fee and the Vest slippage are estimates: check them against your statements. The strategy books use the MyFundedFutures costs. Opening Range 30 always uses at least its own 1.5 points of slippage per fill.
+## Copy bots
+Ten copy bots run by themselves on paper. Each repeats its leader's closed trades on its own account, at that website's costs. Change one with **Copy from**, or all of them with **All follow...**. Ten copies of one strategy win and lose together.

@@ -9,11 +9,9 @@ TAG = "prop-pimpin-build-"
 UA = {"User-Agent": "prop-pimpin-updater", "Accept": "application/vnd.github+json"}
 
 
-def _get(url, token=None):
-    h = dict(UA)
-    if token: h["Authorization"] = "Bearer " + token
+def _get(url):
     try:
-        return json.loads(_net.urlopen(urllib.request.Request(url, headers=h), timeout=30).read())
+        return json.loads(_net.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read())
     except urllib.error.HTTPError as e:
         if e.code == 403: raise RuntimeError("GitHub is rate-limiting update checks right now; try again in a few minutes.")
         if e.code == 404: raise RuntimeError("Could not find the app's downloads on GitHub (%s)." % REPO)
@@ -27,9 +25,24 @@ def current(here):
     return json.load(open(p)) if os.path.exists(p) else dict(run=0, sha="dev")
 
 
-def latest(token=None):
-    """Newest published build: {run, sha, when, msg, url, size}."""
-    rels = _get("%s/repos/%s/releases?per_page=30" % (API, REPO), token)
+def latest():
+    """Newest published build: {run, sha, when, msg, url, size}. No key, ever. If GitHub's API is busy (it allows 60
+    checks an hour per internet connection), the public download page says the same thing."""
+    try: return _latest_api()
+    except Exception as ex:
+        try: return _latest_page()
+        except Exception: raise ex
+
+
+def _latest_page():
+    r = _net.urlopen(urllib.request.Request("https://github.com/%s/releases/latest" % REPO, headers={"User-Agent": UA["User-Agent"]}), timeout=30)
+    tag = r.geturl().rstrip("/").split("/")[-1]
+    if not tag.startswith(TAG): raise RuntimeError("no published build found")
+    return dict(run=int(tag[len(TAG):]), sha="", when="", msg="", size=0, url="https://github.com/%s/releases/download/%s/TradeDesk-Setup.exe" % (REPO, tag))
+
+
+def _latest_api():
+    rels = _get("%s/repos/%s/releases?per_page=30" % (API, REPO))
     best = None
     for r in rels:
         tag = r.get("tag_name", "")
@@ -44,18 +57,19 @@ def latest(token=None):
     return best
 
 
-def install(token, here, log=print, progress=None):
+def install(here, log=print, progress=None):
     """Download the newest installer (public), then hand over to a small script that waits for the app to close,
     installs silently into this same folder (program files only: records, rules, logins and data stay), and reopens
     the app. Everything the script does is written to update.log next to the app."""
-    lt = latest(token)
+    lt = latest()
     if not lt: raise RuntimeError("no published build found")
-    log("downloading build #%d (%.0f MB)..." % (lt["run"], lt["size"] / 1e6))
+    log("downloading build #%d..." % lt["run"])
     stage = os.path.join(here, "_update")
     os.makedirs(stage, exist_ok=True)
     setup = os.path.join(stage, "TradeDesk-Setup.exe")
-    total, got = float(lt["size"] or 1), 0
+    got = 0
     with _net.urlopen(urllib.request.Request(lt["url"], headers={"User-Agent": UA["User-Agent"]}), timeout=900) as r, open(setup, "wb") as f:
+        total = float(lt["size"] or r.headers.get("Content-Length") or 1)
         while True:
             chunk = r.read(1 << 20)
             if not chunk: break
@@ -78,17 +92,3 @@ def install(token, here, log=print, progress=None):
     if progress: progress(1.0)
     subprocess.Popen(["cmd", "/c", bat], cwd=here, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | 0x00000008)  # DETACHED_PROCESS
     return lt
-
-
-def report_bug(token, title, body):
-    """Files a GitHub issue labelled trade-desk-bug. The scheduled fixer agent reads these."""
-    data = json.dumps(dict(title=title[:200], body=body[:60000], labels=["trade-desk-bug"])).encode()
-    req = urllib.request.Request("%s/repos/%s/issues" % (API, REPO), data=data, method="POST",
-                                 headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
-                                          "User-Agent": "trade-desk-updater", "Content-Type": "application/json"})
-    try:
-        return json.loads(_net.urlopen(req, timeout=30).read())["html_url"]
-    except urllib.error.HTTPError as e:
-        if e.code in (401, 403, 404):
-            raise RuntimeError("GitHub refused (%d). The token also needs Issues: Read and write on %s." % (e.code, REPO))
-        raise

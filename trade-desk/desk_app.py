@@ -25,12 +25,15 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, auto_update=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, auto_update=True, reported_upto=0, auto_start=False, fee_usd=1.90, slip_ticks=2.0, topstep_fee_usd=1.90, topstep_slip_ticks=2.0, vest_slip_pts=1.0, theme="Dark", home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
 DOCTOR = dict(at=time.strftime("%H:%M"), found=doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS), recent=[])   # repair saved files before anything reads them
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
+if not os.path.exists(os.path.join(STATE_DIR, "auto_paper.on")):   # once: paper trading runs by itself; MyFundedFutures' real MNQ fee
+    SETTINGS["auto_start"] = True
+    if SETTINGS["fee_usd"] == 1.80: SETTINGS["fee_usd"] = 1.90
+    safeio.dump(SETTINGS, SET_PATH); open(os.path.join(STATE_DIR, "auto_paper.on"), "w").close()
 UPD = dict(checking=False, latest=None, error=None, installing=False, progress=0.0)
-TOKEN_PATH = os.path.join(HERE, "update_token.txt")
 
 
 def save_settings(): safeio.dump(SETTINGS, SET_PATH)
@@ -39,6 +42,9 @@ def save_settings(): safeio.dump(SETTINGS, SET_PATH)
 def apply_costs():
     sim.FEE = float(SETTINGS["fee_usd"]) / prop.RULES["usd_per_pt"]
     sim.SLIP = float(SETTINGS["slip_ticks"]) * 0.25
+    botmod.COSTS["MFFU 25K"].update(fee=float(SETTINGS["fee_usd"]), slip=sim.SLIP)
+    botmod.COSTS["Topstep 50K"].update(fee=float(SETTINGS["topstep_fee_usd"]), slip=float(SETTINGS["topstep_slip_ticks"]) * 0.25)
+    botmod.COSTS["Vest $500"].update(slip=float(SETTINGS["vest_slip_pts"]))
     botmod.PLAN.update(acct_size=float(SETTINGS.get("acct_size", 25000)), max_risk_usd=float(SETTINGS.get("max_risk_usd", 250)),
                        max_contracts=int(SETTINGS.get("max_contracts", 3)), contract=SETTINGS.get("contract", "MNQ"),
                        **{k: float(SETTINGS.get(k, DEFAULT_SETTINGS[k])) for k in ("vest_capital", "vest_drawdown", "vest_risk_usd", "vest_max_lev", "vest_fee_pct")})
@@ -389,9 +395,10 @@ def connections():
     with desk._CL:
         last = max([t for t, _ in desk._CACHE.values()], default=0)
     feed = ("error" if errs else "ok" if DESK.running and last and time.time() - last < 300 else "idle")
-    gh = "missing" if not os.path.exists(TOKEN_PATH) else ("error" if UPD.get("error") else "ok")
+    lt = UPD.get("latest")
+    gh = "error" if UPD.get("error") else "ok" if lt else "idle"
     return dict(engine="ok", feed=feed, feed_detail=(errs[0] if errs else ("last quote %ds ago" % (time.time() - last) if last else "not polling (paper trading paused)")),
-                github=gh, github_detail={"missing": "no key saved", "error": UPD.get("error") or "", "ok": "key saved"}[gh])
+                github=gh, github_detail={"error": UPD.get("error") or "", "ok": "working: newest build is #%s, you have #%s" % ((lt or {}).get("run"), updater.current(HERE).get("run")), "idle": "checking..."}[gh])
 
 
 def log(*a):
@@ -427,9 +434,9 @@ DESK = desk.Desk(BOOKS)
 
 
 def _book_sources():
-    src = {n: (lambda b=b: b.trades) for n, b in BOOKS.items()}
-    for bid, b in BOTS.bots.items():
-        if b.kind != "copy": src[BOTS.meta[bid]["label"]] = (lambda b=b: b.trades)
+    src = {n: botmod.Source(lambda b=b: b.trades, entry_market=n.startswith("Supertrend")) for n, b in BOOKS.items()}
+    for bid, b in list(BOTS.bots.items()):
+        if b.kind != "copy": src[BOTS.meta[bid]["label"]] = botmod.Source(lambda b=b: b.trades, lambda b=b: b.fee, lambda b=b: b.slip, b.kind != "zonekiller", b.vest())
     return src
 
 
@@ -609,9 +616,9 @@ def journal_rows():
     mascot's BUY/SELL calls. Newest first."""
     rows = []
     for bid, b in BOTS.bots.items():
-        acct = "Vest $500" if b.vest() else "MFFU 25K"
+        acct = b.params.get("acct", "MFFU 25K")
         for t in _with_lessons(b.trades):
-            rows.append(dict(date=t["date"], time=t.get("time", ""), source=BOTS.meta[bid]["label"], kind="bot", account=acct,
+            rows.append(dict(date=t["date"], time=t.get("time", ""), source=BOTS.meta[bid]["label"], kind="copy" if b.kind == "copy" else "bot", account=acct,
                              market=(b.pos or {}).get("market", "NAS100") if False else ("NAS100" if b.kind != "manual" or not b.vest() else t.get("market", "NAS100")),
                              side=t.get("side", ""), qty=t.get("qty", ""), entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
                              result=t.get("why", ""), counted="no: " + t["blocked"] if t.get("blocked") else "yes",
@@ -658,7 +665,7 @@ def day_meter():
     rows = []
     for bid, b in BOTS.bots.items():
         tt = [t for t in b.counted() if t["date"] == today]
-        rows.append(dict(name=BOTS.meta[bid]["label"], kind="bot", trades=len(tt), wins=sum(1 for t in tt if t["usd"] > 0),
+        rows.append(dict(name=BOTS.meta[bid]["label"], kind="copy" if b.kind == "copy" else "bot", trades=len(tt), wins=sum(1 for t in tt if t["usd"] > 0),
                          losses=sum(1 for t in tt if t["usd"] < 0), pl=round(sum(t["usd"] for t in tt), 2),
                          skipped=b.day_stats(today).get("skipped", 0), open=bool(b.pos)))
     for n, bk in BOOKS.items():
@@ -666,8 +673,9 @@ def day_meter():
         rows.append(dict(name=n, kind="book", trades=len(tt), wins=sum(1 for t in tt if t["usd"] > 0), losses=sum(1 for t in tt if t["usd"] < 0),
                          pl=round(sum(t["usd"] for t in tt), 2), skipped=sum(1 for t in bk.trades if t["date"] == today and t.get("blocked")), open=bool(bk.s.get("open_pos"))))
     calls = [j for j in MJ if j.get("date") == today]
-    return dict(date=today, trades=sum(r["trades"] for r in rows), wins=sum(r["wins"] for r in rows), losses=sum(r["losses"] for r in rows),
-                pl=round(sum(r["pl"] for r in rows), 2), skipped=sum(r["skipped"] for r in rows), open=sum(1 for r in rows if r["open"]),
+    own = [r for r in rows if r["kind"] != "copy"]          # copies repeat trades already counted
+    return dict(date=today, trades=sum(r["trades"] for r in own), wins=sum(r["wins"] for r in own), losses=sum(r["losses"] for r in own),
+                pl=round(sum(r["pl"] for r in own), 2), skipped=sum(r["skipped"] for r in own), open=sum(1 for r in own if r["open"]),
                 rows=sorted(rows, key=lambda r: -r["trades"]), calls=len(calls), calls_won=sum(1 for j in calls if j["usd"] > 0))
 
 
@@ -687,7 +695,7 @@ def state():
             s["status"] = "paused · " + s["status"]
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
-    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG, doctor=DOCTOR)
+    upd = dict(UPD, current=updater.current(HERE), bug=BUG, doctor=DOCTOR)
     try: write_journal()
     except Exception as ex: log("journal:", ex)          # one odd record must not blank the dashboard
     return clean(dict(meter=day_meter(), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
@@ -777,17 +785,23 @@ class H(BaseHTTPRequestHandler):
             if "max_contracts" in q:
                 try: SETTINGS["max_contracts"] = max(1, min(50, int(float(q["max_contracts"]))))
                 except Exception: pass
-            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("zoom", 0.6, 2.0), ("browser_zoom", 0.0, 2.0), ("acct_size", 100, 10000000), ("max_risk_usd", 1, 100000),
+            for k, lo, hi in (("fee_usd", 0, 20), ("slip_ticks", 0, 20), ("topstep_fee_usd", 0, 20), ("topstep_slip_ticks", 0, 20), ("vest_slip_pts", 0, 50), ("zoom", 0.6, 2.0), ("browser_zoom", 0.0, 2.0), ("acct_size", 100, 10000000), ("max_risk_usd", 1, 100000),
                              ("vest_capital", 10, 1000000), ("vest_drawdown", 1, 1000000), ("vest_risk_usd", 0.1, 100000), ("vest_max_lev", 1, 100), ("vest_fee_pct", 0, 1)):
                 if k in q:
                     try: SETTINGS[k] = min(hi, max(lo, float(q[k])))
                     except Exception: pass
+            if q.get("theme") in ("Dark", "Midnight", "Carbon", "Light"): SETTINGS["theme"] = q["theme"]
             if isinstance(q.get("home_site"), str) and q["home_site"] in SITES: SETTINGS["home_site"] = q["home_site"]
             save_settings(); apply_costs()
         elif p.startswith("/api/bots/"):
             act, bid = p.split("/")[-1], q.get("id")
             b = BOTS.bots.get(bid)
-            if act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label")))
+            if act == "copy_all":
+                for x in list(BOTS.bots.values()):
+                    if x.kind == "copy" and str(q.get("source")) in _book_sources():
+                        x.set_params(dict(source=q["source"]))
+                        if not x.running: x.start()
+            elif act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label")))
             elif b is None: ok = False
             elif act == "remove": ok = BOTS.remove(bid)
             elif act == "rename": ok = BOTS.rename(bid, q.get("label"))
@@ -840,16 +854,6 @@ class H(BaseHTTPRequestHandler):
                 if hasattr(os, "startfile") and os.path.exists(BUG_TXT): os.startfile(BUG_TXT)
                 else: ok = False
             except Exception: ok = False
-        elif p == "/api/bug":
-            if BUG["sending"]: ok = False
-            else: threading.Thread(target=send_bug, args=(str(q.get("title") or "Bug report").strip(), str(q.get("note", ""))), daemon=True).start()
-        elif p == "/api/update/token":
-            t = str(q.get("token") or "").strip()
-            if t: open(TOKEN_PATH, "w").write(t)
-            elif os.path.exists(TOKEN_PATH): os.remove(TOKEN_PATH)
-        elif p == "/api/open_key_page":
-            import webbrowser
-            webbrowser.open("https://github.com/settings/personal-access-tokens/new?name=Prop%20Pimpin%20updates&description=Lets%20the%20Prop%20Pimpin%20app%20download%20its%20updates%20and%20file%20bug%20reports&expires_in=none&actions=read&issues=write")
         elif p == "/api/update/check": threading.Thread(target=check_update, daemon=True).start()
         elif p == "/api/update/install": threading.Thread(target=install_update, daemon=True).start()
         else: return self.send("{}", code=404)
@@ -859,17 +863,13 @@ class H(BaseHTTPRequestHandler):
 STAMP = {}
 
 
-def token():
-    return open(TOKEN_PATH).read().strip() if os.path.exists(TOKEN_PATH) else None
-
-
-BUG = dict(sending=False, last=None, error=None, saved=None, crash=False)
+BUG = dict(saved=None, crash=False)
 ERRLOG = os.path.join(HERE, "trade-desk-error.log")
 BUG_TXT = os.path.join(HERE, "bug_report.txt")
 
 
 def save_bug(title, note):
-    """No GitHub key needed: the full report goes to bug_report.txt (and the UI copies it) to paste to Claude."""
+    """The full report goes to bug_report.txt (and the UI copies it) to paste to Claude."""
     text = "Prop Pimpin' bug report: %s\n\n%s" % (title or "Bug report", bug_body(note))
     with open(BUG_TXT, "w", encoding="utf-8") as f: f.write(text)
     BUG["saved"] = time.strftime("%H:%M")
@@ -933,35 +933,21 @@ def bug_body(note):
                note or "(automatic crash report)", tail or "(empty)", "\n".join("- %s: %s" % (d["what"], d["fix"]) for d in DOCTOR["found"]) or "nothing found", "\n".join(LOG[-60:])))
 
 
-def send_bug(title, note):
-    BUG.update(sending=True, error=None)
-    try:
-        if not token(): raise RuntimeError("add a GitHub token first (Updates panel)")
-        BUG["last"] = updater.report_bug(token(), title, bug_body(note))
-        log("bug report filed:", BUG["last"])
-    except Exception as ex: BUG["error"] = str(ex)
-    BUG["sending"] = False
-
-
 def auto_crash_report():
-    """At start: if the error log grew since the last report, file it automatically (when allowed)."""
+    """At start: if the error log grew since the last look, keep a report ready to copy for Claude."""
     try:
         if not (SETTINGS.get("auto_report") and os.path.exists(ERRLOG)): return
         size = os.path.getsize(ERRLOG)
         if size <= SETTINGS.get("reported_upto", 0): return
-        if not token():                                    # no key: keep the crash ready to copy for Claude
-            save_bug("Crash report (automatic)", ""); BUG["crash"] = True
-            SETTINGS["reported_upto"] = size; save_settings(); return
-        send_bug("Crash report (automatic)", "")
-        if not BUG["error"]:
-            SETTINGS["reported_upto"] = size; save_settings()
+        save_bug("Crash report (automatic)", ""); BUG["crash"] = True
+        SETTINGS["reported_upto"] = size; save_settings()
     except Exception: pass
 
 
 def check_update():
     UPD.update(checking=True, error=None)
     try:
-        UPD["latest"] = updater.latest(token())          # public releases: no key needed
+        UPD["latest"] = updater.latest()
     except Exception as ex: UPD["error"] = str(ex)
     UPD["checking"] = False; UPD["checked_at"] = time.strftime("%H:%M")
 
@@ -989,7 +975,7 @@ def install_update():
     UPD.update(installing=True, error=None, progress=0.0)
     try:
         if not FROZEN: raise RuntimeError("updates install into the .exe build, not when running from source")
-        updater.install(token(), HERE, log, progress=lambda f: UPD.__setitem__("progress", f))
+        updater.install(HERE, log, progress=lambda f: UPD.__setitem__("progress", f))
         time.sleep(1.5); os._exit(3)                         # 3 tells the window to close too
     except Exception as ex:
         UPD["error"] = str(ex); log("update failed:", ex)
