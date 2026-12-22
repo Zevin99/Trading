@@ -5,7 +5,7 @@
   if (!/vestmarkets/i.test(location.host) || window.__ppPaperLoaded) return;
   window.__ppPaperLoaded = true;
   var TOP = window.top === window;        // inside Vest's chart frame we only pass candles up to the main page
-  var P = { feed: null, bars: [], src: "", on: true, mid: null, last: 0 };
+  var P = { feed: null, bars: [], src: "", on: false, mid: null, last: 0 };
   var KLINE = /kline|candle|bars|history|ohlc/i;
 
   // ---- 1. learn where Vest's chart gets its candles (read-only): watch its own requests
@@ -27,7 +27,8 @@
     out.sort(function (x, y) { return x[0] - y[0]; });
     return out;
   }
-  function wantSymbol(url) { var m = mkt(); return url.toUpperCase().indexOf(m === "GOLD" ? "GOLD" : m) >= 0 || url.toUpperCase().indexOf("XAU") >= 0 && m === "GOLD"; }
+  var SYM = { NAS100: /NDX|NAS100/i, BTC: /BTC/i, GOLD: /\bGC-|GOLD|XAU/i };       // Vest's own names for them
+  function wantSymbol(url) { return SYM[mkt()].test(url); }
   function remember(url, body) {
     if (!TOP) { try { window.top.postMessage({ __ppBars: 1, url: url, body: typeof body === "string" ? body : JSON.stringify(body) }, "*"); } catch (e) {} return; }
     try {
@@ -56,7 +57,7 @@
   function refresh() {                      // re-ask the same candle endpoint for the latest bars
     if (!P.feed) return;
     var u = P.feed.replace(/((?:end|to|endTime|until)=)(\d+)/i, function (all, k, v) { return k + (v.length > 11 ? Date.now() : Math.floor(Date.now() / 1000)); });
-    of(u, { credentials: "include" }).then(function (r) { return r.text(); }).then(function (t) {
+    of(u, { credentials: "omit" }).then(function (r) { return r.text(); }).then(function (t) {
       var b = parseBars(JSON.parse(t)); if (b && b.length) { P.bars = b.slice(-240); P.last = Date.now(); P.src = "vest"; draw(); }
     }).catch(function () {});
   }

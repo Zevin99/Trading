@@ -106,5 +106,8 @@ Every paper trade pays its own website's costs. Set them in **Settings**. MyFund
 ## The browser
 The built-in browser uses Chromium, the engine Google Chrome is built on. **Open in Chrome** opens the page you are on in your own Chrome, with your logins and extensions. The mascot and the paper chart only work in the built-in browser.
 
+## The mascot's calls
+The mascot reads Vest's own live candles and uses your two strategies, **OTE + iFVG** and **FVG Zone Killer**. A bubble above it says **LONG NOW** or **SHORT NOW** with the entry, stop, target and size. If you are late it says so. Every call is scored under **Mascot calls** on the dashboard. Over 9 years of NQ neither strategy was a proven winner, so practise on paper until the score says otherwise. It never places a trade.
+
 ## Copy bots
-Ten copy bots run by themselves on paper. Each repeats its leader's closed trades on its own account, at that website's costs. Change one with **Copy from**, or all of them with **All follow...**. Ten copies of one strategy win and lose together.
+Ten copy bots run by themselves on paper. Each repeats its leader's closed trades on its own account, at that website's costs. Pick a **Leader account** and all of them follow it: a bot, a strategy book or your own manual account. **+ Add copy** adds one, **x** or **Remove** deletes one. Copies of one leader win and lose together.

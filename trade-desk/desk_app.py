@@ -12,7 +12,7 @@ RES = getattr(sys, "_MEIPASS", HERE)
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import desk, search, prop, sim, updater, bots as botmod, data as D, doctor, safeio
+from engine import desk, search, prop, sim, updater, bots as botmod, data as D, doctor, safeio, vestfeed, calls as callmod
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -81,15 +81,26 @@ def market_of(m):
     return "NAS100"
 
 
-def live_zones(key):
+def market_bars(key, delayed=False):
+    """(closed 1-minute candles, where they came from, live?): Vest's own candles; the delayed feed when Vest can't be reached."""
+    import pandas as pd
+    now = pd.Timestamp.now(tz=desk.NY)
+    try:
+        if delayed: raise LookupError
+        df = vestfeed.closed(vestfeed.bars(key, "1m"), "1m", now)
+        return df, "Vest live", bool(len(df)) and now - df.index[-1] < pd.Timedelta(minutes=6)
+    except Exception:
+        df = desk.fetch("1m", "1d", MARKETS[key]["sym"])
+        df = df[df.index + pd.Timedelta(minutes=1) <= now].tail(360)
+        return df.iloc[:-1] if len(df) > 1 else df, MARKETS[key]["via"] + ", delayed", False
+
+
+def live_zones(key, delayed=False):
     """Zone Killer logic on any market, from its last hours of closed 1-minute bars: live 5-minute FVG zones, and the
     newest rejection signal with its outcome so far. Gap size is relative to price (4 NQ points ~ 0.015%)."""
     import pandas as pd, numpy as np
     mk = MARKETS[key]; g = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
-    df = desk.fetch("1m", "1d", mk["sym"])
-    now = pd.Timestamp.now(tz=desk.NY)
-    df = df[df.index + pd.Timedelta(minutes=1) <= now].tail(360)
-    if len(df) > 1: df = df.iloc[:-1]
+    df, via, live = market_bars(key, delayed)
     if len(df) < 30: return None
     px = float(df.close.iloc[-1])
     gap = px * (float(g.get("min_gap", 4)) / 26800.0)                 # the NQ gap rule as a share of price
@@ -101,7 +112,7 @@ def live_zones(key):
         born = b5.index[i] + pd.Timedelta(minutes=5)
         if b5.low.iloc[i] - b5.high.iloc[i - 2] >= gap: zones.append(dict(side=1, lo=float(b5.high.iloc[i - 2]), hi=float(b5.low.iloc[i]), born=born, alive=True, touches=0))
         elif b5.low.iloc[i - 2] - b5.high.iloc[i] >= gap: zones.append(dict(side=-1, lo=float(b5.high.iloc[i]), hi=float(b5.low.iloc[i - 2]), born=born, alive=True, touches=0))
-    sig = None
+    sig, sigs = None, []
     for ts, r in df.iterrows():
         if sig and sig["status"] == "open":                               # manage the latest signal
             s = sig["side"]
@@ -116,7 +127,7 @@ def live_zones(key):
                     if r.close >= z["hi"] - ef * (z["hi"] - z["lo"]) and r.close > r.open:
                         if not sig or sig["status"] != "open":
                             stop = z["lo"] - pad; risk = r.close - stop
-                            sig = dict(side=1, entry=float(r.close), stop=float(stop), target=float(r.close + rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"]))
+                            sig = dict(side=1, entry=float(r.close), stop=float(stop), target=float(r.close + rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"])); sigs.append(sig)
                         z["alive"] = False
                     elif z["touches"] >= tries: z["alive"] = False
             else:
@@ -126,11 +137,11 @@ def live_zones(key):
                     if r.close <= z["lo"] + ef * (z["hi"] - z["lo"]) and r.close < r.open:
                         if not sig or sig["status"] != "open":
                             stop = z["hi"] + pad; risk = stop - r.close
-                            sig = dict(side=-1, entry=float(r.close), stop=float(stop), target=float(r.close - rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"]))
+                            sig = dict(side=-1, entry=float(r.close), stop=float(stop), target=float(r.close - rr * risk), at=ts, status="open", zone=(z["lo"], z["hi"])); sigs.append(sig)
                         z["alive"] = False
                     elif z["touches"] >= tries: z["alive"] = False
-    live = [z for z in zones if z["alive"]]
-    return dict(px=px, zones=live, sig=sig, rr=rr, last=df.index[-1], bars=df.tail(90))
+    alive = [z for z in zones if z["alive"]]
+    return dict(px=px, zones=alive, sig=sig, sigs=sigs, rr=rr, last=df.index[-1], bars=df.tail(90), via=via, live=live)
 
 
 def where_to_buy(market="NAS100"):
@@ -158,8 +169,8 @@ def where_to_buy(market="NAS100"):
             cand.sort(key=lambda c: c[0])
             plan = cand[0][1]
             others = [c[1] for c in cand[1:]]
-            return dict(market=mk["name"], via=mk["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=others)
-    return dict(market=mk["name"], via=mk["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=[])
+            return dict(market=mk["name"], via=lz["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=others)
+    return dict(market=mk["name"], via=lz["via"], px=lz["px"], bars=bars, zones=zones, plan=plan, others=[])
 
 
 from engine.scanlearn import ScanLearner
@@ -168,9 +179,9 @@ EDGE_CACHE = dict(t=0.0, rows=[])
 
 
 def scan_market(key, call=None):
-    """One scan: the closed 1-minute bars and live zones the mascot reads -> a learning observation."""
+    """One scan: closed 1-minute bars and zones of the delayed feed (kept on one feed, so its record stays comparable)."""
     import pandas as pd
-    lz = live_zones(key)
+    lz = live_zones(key, delayed=True)
     if not lz: return None
     df = desk.fetch("1m", "1d", MARKETS[key]["sym"])
     df = df[df.index + pd.Timedelta(minutes=1) <= pd.Timestamp.now(tz=desk.NY)]
@@ -208,52 +219,90 @@ MJ_PATH = os.path.join(STATE_DIR, "mascot_journal.json")
 MJ = json.load(open(MJ_PATH)) if os.path.exists(MJ_PATH) else []
 
 
-def mascot_learn(sig, key, rr):
-    """Journal every BUY/SELL call's outcome (in R) and learn which conditions keep losing."""
-    hh = sig["at"].hour * 60 + sig["at"].minute
-    feat = dict(market=key, side="LONG" if sig["side"] > 0 else "SHORT", half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)))
-    sid = "%s-%s" % (key, sig["at"])
-    if sig["status"] != "open" and not any(j["id"] == sid for j in MJ):
-        MJ.append(dict(feat, id=sid, date=sig["at"].strftime("%Y-%m-%d"), slot=int(sig["at"].timestamp()), usd=(rr if sig["status"] == "target hit" else -1.0), result=sig["status"]))
-        del MJ[:-2000]
-        safeio.dump(MJ, MJ_PATH)
+CALLS = callmod.Calls(os.path.join(STATE_DIR, "mascot_calls.json"))
+WAIT = {}                                     # market -> what OTE + iFVG is waiting for
+
+
+def make_calls(key):
+    """Reads Vest's live candles once: follows open calls, then writes down new LONG / SHORT entries of the two strategies."""
+    import pandas as pd
+    now = pd.Timestamp.now(tz=desk.NY)
+    fr = {m: vestfeed.closed(vestfeed.bars(key, "%dm" % m), "%dm" % m, now) for m in (15, 5, 1)}
+    px = float(vestfeed.bars(key, "1m").close.iloc[-1])
+    slip = float(SETTINGS["vest_slip_pts"]) * px / 28000.0                    # the NAS100 setting, as a share of price
+    for r in CALLS.follow(key, fr, float(SETTINGS["vest_fee_pct"]), slip):
+        if r["r"] is not None and not any(j["id"] == r["id"] for j in MJ):
+            t = pd.Timestamp(r["at"]); hh = t.hour * 60 + t.minute
+            MJ.append(dict(id=r["id"], market=key, strat=r["strat"], side="LONG" if r["side"] > 0 else "SHORT", half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)),
+                           date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), usd=r["r"], result="%s: %s" % (callmod.NAMES[r["strat"]], r["status"])))
+            del MJ[:-2000]; safeio.dump(MJ, MJ_PATH)
+    sigs, WAIT[key] = callmod.ote_signals(fr[15])
+    CALLS.update(key, "ote", sigs, fr[15].index[-1] + pd.Timedelta(minutes=15), now)
+    lz = live_zones(key)
+    if lz and lz["via"] == "Vest live":
+        CALLS.update(key, "zone", [dict(strat="zone", side=s["side"], entry=s["entry"], stop=s["stop"], target=s["target"], at=s["at"] + pd.Timedelta(minutes=1)) for s in lz["sigs"]], lz["last"] + pd.Timedelta(minutes=1), now)
+    if fr[1].index[-1] > now - pd.Timedelta(minutes=6): BOTS.vest_tick(key, px)     # Vest paper positions keep their stops without the browser
+
+
+def calls_loop():
+    """All day, also when Vest isn't open: NAS100 every 10 seconds, Bitcoin and Gold every minute."""
+    n, bad = 0, {}
+    while True:
+        for key in MARKETS:
+            if key != "NAS100" and n % 6: continue
+            try: make_calls(key); bad.pop(key, None)
+            except Exception as ex:
+                if bad.get(key) != str(ex): log("calls %s:" % key, ex); bad[key] = str(ex)
+        n += 1; time.sleep(10)
+
+
+def mascot_rules(key):
     own = [j for j in MJ if j["market"] == key]
-    tables, rules = desk.learn(own)
-    return feat, [r for r in rules if r["feature"] in ("half_hour", "side")], tables, own
+    return own, [r for r in desk.learn(own)[1] if r["feature"] in ("half_hour", "side")]
 
 
 def mascot_signal(market="NAS100"):
-    """BUY / SELL guidance for the open Vest market (cached 25 s per market)."""
-    key = market_of(market)
-    c = SIGNAL.setdefault("by", {}).get(key)
-    if c and time.time() - c[0] < 25: return c[1]
-    lz = live_zones(key); mk = MARKETS[key]; data = None
-    if lz and lz["sig"]:
-        s = lz["sig"]; sd = s["side"]; fmt = (lambda v: "{:,.2f}".format(v))
-        age = int((lz["last"] - s["at"]).total_seconds() // 60)
-        v = botmod.trade_plan(sd, s["entry"], s["stop"], "Vest $500")
-        m = botmod.trade_plan(sd, s["entry"], s["stop"], "MFFU 25K") if key == "NAS100" else None
-        size = "Vest $500: %.3f units = %.1fx" % (v["contracts"], v["leverage"]) + ((" &middot; MFFU 25K: %d %s" % (m["contracts"], m["contract"])) if m and not m["too_wide"] else "")
-        note = "Tested on 9 years of NQ: not validated. Paper first." if mk["tested"] else "Never tested on %s. Paper first." % mk["name"]
-        feat, mrules, _, journal = mascot_learn(s, key, lz["rr"])
-        hit = [r for r in mrules if str(feat.get(r["feature"])) == r["value"]]
-        wins = sum(1 for j in journal if j["usd"] > 0)
-        track = " &middot; my record on %s calls: %d won / %d" % (mk["name"], wins, len(journal)) if journal else ""
-        if s["status"] == "open" and hit:
-            r = hit[0]
-            data = dict(id="%s-%s-skip" % (key, s["at"]), side="SKIP",
-                        html="<b style='color:#fbbf24'>SKIPPING</b> a %s %s setup at %s: I've learned that %s = %s loses (%d calls, avg %.2fR).%s"
-                        % ("BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), r["feature"].replace("_", " "), r["value"], r["n"], r["avg"], track))
-        elif s["status"] == "open":
-            data = dict(id="%s-%s" % (key, s["at"]), side="LONG" if sd > 0 else "SHORT",
-                        html="<b style='color:%s;font-size:15px'>%s %s</b> at <b>%s</b> (%s, %d min ago)<br>stop <b>%s</b> &middot; target <b>%s</b> (%gR)<br>%s<br><span style='opacity:.75'>%s</span>"
-                        % ("#4ade80" if sd > 0 else "#f87171", "BUY" if sd > 0 else "SELL", mk["name"], fmt(s["entry"]), s["at"].strftime("%H:%M"), age, fmt(s["stop"]), fmt(s["target"]), lz["rr"], size, note + track))
+    """What the mascot says now: LONG or SHORT from the user's two strategies on Vest's live candles (cached 5 s)."""
+    import pandas as pd
+    key = market_of(market); c = SIGNAL.setdefault("by", {}).get(key)
+    if c and time.time() - c[0] < 5: return c[1]
+    mk = MARKETS[key]; fmt = lambda v: "{:,.2f}".format(v); now = pd.Timestamp.now(tz=desk.NY); data = None
+    ops, last = CALLS.open(key), CALLS.last(key); score = {s["strat"]: s for s in CALLS.score(key)}
+    def track(k): s = score[k]; return "Live score: %d won of %d, %+.2fR a trade (%s)" % (s["won"], s["n"], s["avg"], s["verdict"]) if s["n"] else "Live score: first calls, nothing proven"
+    if ops:
+        c0 = ops[0]; sd = c0["side"]; name = callmod.NAMES[c0["strat"]]; word = "LONG" if sd > 0 else "SHORT"; col = "#4ade80" if sd > 0 else "#f87171"
+        age = max(0, int((now - pd.Timestamp(c0["at"])).total_seconds() // 60)); at = pd.Timestamp(c0["at"]).strftime("%H:%M")
+        try: px = float(vestfeed.bars(key, "1m").close.iloc[-1]); live = market_bars(key)[2]
+        except Exception: px, live = None, False
+        risk = abs(c0["entry"] - c0["stop"]); ran = sd * (px - c0["entry"]) / risk if px else 0.0
+        t = pd.Timestamp(c0["at"]); hh = t.hour * 60 + t.minute; feat = dict(side=word, half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)))
+        hit = [r for r in mascot_rules(key)[1] if feat.get(r["feature"]) == r["value"]]
+        levels = "stop <b>%s</b> &middot; target <b>%s</b>" % (fmt(c0["stop"]), fmt(c0["target"]))
+        if not live: data = dict(id=c0["id"] + "-stale", side="WAIT", html="Vest's live prices are paused, so I can't time a trade. My open call: %s from %s." % (word, fmt(c0["entry"])))
+        elif hit: data = dict(id=c0["id"] + "-skip", side="SKIP", html="<b style='color:#fbbf24'>SKIP</b> this %s at %s: %s = %s keeps losing for me (%d calls, %.2fR each)." % (word, fmt(c0["entry"]), hit[0]["feature"].replace("_", " "), hit[0]["value"], hit[0]["n"], hit[0]["avg"]))
+        elif age <= callmod.FRESH[c0["strat"]] and abs(ran) < 0.35:
+            v = botmod.trade_plan(sd, c0["entry"], c0["stop"], "Vest $500")
+            data = dict(id=c0["id"], side=word, now=True, html="<b style='color:%s;font-size:20px'>%s NOW</b> %s at <b>%s</b><br>%s<br>Your $500 Vest account: %.3f units (%.1fx), risking $%.2f<br><span style='opacity:.75'>%s, %s. %s</span>"
+                        % (col, word, mk["name"], fmt(c0["entry"]), levels, v["contracts"], v["leverage"], v["risk_usd"], name, at, track(c0["strat"])))
         else:
-            data = dict(id="%s-%s-%s" % (key, s["at"], s["status"]), side="DONE",
-                        html="Last %s setup: <b>%s</b> at %s from %s &rarr; <b>%s</b>. Watching for the next one.%s"
-                        % (mk["name"], "BUY" if sd > 0 else "SELL", s["at"].strftime("%H:%M"), fmt(s["entry"]), s["status"], track))
+            data = dict(id=c0["id"] + "-hold", side="HOLD", html="<b style='color:%s'>%s since %s</b> from %s, now %+.1fR<br>%s<br><b>Too late to enter.</b> Wait for my next call. <span style='opacity:.75'>%s</span>" % (col, word, at, fmt(c0["entry"]), ran, levels, name))
+    elif last and now - pd.Timestamp(last["end"]) < pd.Timedelta(minutes=20):
+        data = dict(id=last["id"] + "-" + last["status"], side="DONE", html="My last %s from %s: <b>%s</b>, %+.2fR after costs. Waiting for the next one." % ("LONG" if last["side"] > 0 else "SHORT", fmt(last["entry"]), last["status"], last["r"]))
     SIGNAL["by"][key] = (time.time(), data)
     return data
+
+
+def ote_line(key):
+    w = WAIT.get(key)
+    if not w or not all(math.isfinite(w[k]) for k in ("high", "low", "trigger")): return None
+    up = w["side"] > 0; word = "<b style='color:%s'>%s</b>" % (("#4ade80", "LONG") if up else ("#f87171", "SHORT")); fmt = lambda v: "{:,.2f}".format(v)
+    if w["state"] == 1: return "%s setup (OTE + iFVG): not yet. Price must %s to <b>%s</b> first." % (word, "dip" if up else "bounce", fmt(w["trigger"]))
+    if w["fired"]: return "OTE + iFVG already gave its one trade in this range. Waiting for a new range."
+    return "%s setup (OTE + iFVG) is close: price reached the pullback. I call it when a 15-minute candle closes %s a %s gap. Off if it breaks %s." % (word, "above" if up else "below", "bearish" if up else "bullish", fmt(w["low"] if up else w["high"]))
+
+
+def score_lines(key):
+    return ["%s live score: <b>%d won of %d</b>, %+.2fR a trade over %d day%s: %s" % (s["name"], s["won"], s["n"], s["avg"], s["days"], "" if s["days"] == 1 else "s", s["verdict"]) for s in CALLS.score(key) if s["n"]]
 
 
 def mascot_lines(market="NAS100"):
@@ -264,9 +313,17 @@ def mascot_lines(market="NAS100"):
         lz = live_zones(key)
         if not lz: raise RuntimeError("no recent bars for %s" % mk["name"])
         px = lz["px"]
-        d = desk.fetch("1d", "3mo", mk["sym"])
-        tr = int(np.sign(d.close.iloc[-1] - d.close.iloc[-20:].mean())) if len(d) >= 20 else 0
-        lines.append("<b>%s %s</b> (via %s) &middot; trend <b>%s</b>" % (mk["name"], "{:,.2f}".format(px), mk["via"], {1: "up", -1: "down", 0: "flat"}[tr]))
+        head = "<b>%s %s</b> (%s)" % (mk["name"], "{:,.2f}".format(px), lz["via"])
+        try:
+            d = desk.fetch("1d", "3mo", mk["sym"])
+            tr = int(np.sign(d.close.iloc[-1] - d.close.iloc[-20:].mean())) if len(d) >= 20 else 0
+            head += " &middot; trend <b>%s</b>" % {1: "up", -1: "down", 0: "flat"}[tr]
+        except Exception: pass
+        if not lz["live"]: head += "<br>Prices are not live right now, so no calls."
+        elif not CALLS.open(key): head += "<br><b>No trade yet.</b> I'll say LONG or SHORT when it's time."
+        lines.append(head)
+        ot = ote_line(key)
+        if ot: lines.append(ot)
         zk = (SEED.get("FVG Zone Killer") or {}).get("g") or {}
         zs = lz["zones"]
         below = [z for z in zs if z["side"] == 1 and z["hi"] <= px]
@@ -275,10 +332,10 @@ def mascot_lines(market="NAS100"):
         near = [z for z in zs if (z["side"] == 1 and 0 <= px - z["hi"] <= near_pts) or (z["side"] == -1 and 0 <= z["lo"] - px <= near_pts)]
         for z in near[:1]:
             if z["side"] == 1:
-                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bullish zone <b>%s&ndash;%s</b>. BUY only if a 1-minute candle dips in and closes back above <b>%s</b>; skip it if a candle closes below %s."
+                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bullish zone <b>%s&ndash;%s</b>. LONG only if a 1-minute candle dips in and closes back above <b>%s</b>; skip it if a candle closes below %s."
                              % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["lo"])))
             else:
-                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bearish zone <b>%s&ndash;%s</b>. SELL only if a 1-minute candle pokes in and closes back below <b>%s</b>; skip it if a candle closes above %s."
+                lines.insert(1, "<b style='color:#fbbf24'>Get ready:</b> price is near a bearish zone <b>%s&ndash;%s</b>. SHORT only if a 1-minute candle pokes in and closes back below <b>%s</b>; skip it if a candle closes above %s."
                              % ("{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"]), "{:,.2f}".format(z["lo"]), "{:,.2f}".format(z["hi"])))
         if below:
             z = max(below, key=lambda z: z["hi"])
@@ -293,7 +350,7 @@ def mascot_lines(market="NAS100"):
         if not below and not above:
             lines.append("No live %s FVG zones near price right now." % mk["name"])
     except Exception as ex:
-        lines.append("I can't reach the NQ feed right now (%s)." % str(ex)[:80])
+        lines.append("I can't reach the prices right now (%s)." % str(ex)[:80])
     for b in BOTS.bots.values():
         if b.pos and (b.pos.get("market", "NAS100") if b.pos.get("acct") == "vest" else "NAS100") != key: continue
         v = b.view(BOTS.price_for(b))
@@ -316,7 +373,8 @@ def mascot_lines(market="NAS100"):
                      ("%d edge%s beat chance so far." % (ne, "" if ne == 1 else "s")) if ne else "No edge has beaten chance yet."))
     except Exception:
         pass
-    lines.append("Paper trading only &middot; Live is locked")
+    lines += score_lines(key)
+    lines.append("I only show calls. Neither strategy is proven: practise on paper")
     return lines
 
 
@@ -698,7 +756,7 @@ def state():
     upd = dict(UPD, current=updater.current(HERE), bug=BUG, doctor=DOCTOR)
     try: write_journal()
     except Exception as ex: log("journal:", ex)          # one odd record must not blank the dashboard
-    return clean(dict(meter=day_meter(), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+    return clean(dict(meter=day_meter(), calls=dict(score=CALLS.score("NAS100"), rows=[r for r in CALLS.rows[-400:] if r["market"] == "NAS100"][-12:][::-1]), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 
@@ -797,11 +855,8 @@ class H(BaseHTTPRequestHandler):
             act, bid = p.split("/")[-1], q.get("id")
             b = BOTS.bots.get(bid)
             if act == "copy_all":
-                for x in list(BOTS.bots.values()):
-                    if x.kind == "copy" and str(q.get("source")) in _book_sources():
-                        x.set_params(dict(source=q["source"]))
-                        if not x.running: x.start()
-            elif act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label")))
+                ok = str(q.get("source")) in _book_sources() and BOTS.follow(str(q["source"]))
+            elif act == "add": ok = bool(BOTS.add(q.get("kind"), q.get("label"), q.get("acct")))
             elif b is None: ok = False
             elif act == "remove": ok = BOTS.remove(bid)
             elif act == "rename": ok = BOTS.rename(bid, q.get("label"))
@@ -993,6 +1048,7 @@ def serve(port=None):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
     threading.Thread(target=scan_loop, daemon=True).start()
+    threading.Thread(target=calls_loop, daemon=True).start()
     threading.Thread(target=auto_update, daemon=True).start()    # checks now, so the button can say Update right away
     threading.Thread(target=fixer_loop, daemon=True).start()
     remember(DOCTOR["found"]); log_doctor()

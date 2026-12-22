@@ -138,7 +138,10 @@ class Bot:
         self._lock = threading.RLock()
 
     # ---------------------------------------------------------------- persistence / view
+    gone = False                                     # removed: nothing may write its file again
+
     def save(self):
+        if self.gone: return
         safeio.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
                        started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip,
                        log=self.log[-80:], shadow=self.shadow, seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
@@ -330,6 +333,7 @@ class Bot:
         rec.update(mfe=round(max(ps.get("mfe", 0.0), ps["side"] * (exitp - ps["entry"])), 2), mae=round(min(max(ps.get("mae", 0.0), -ps["side"] * (exitp - ps["entry"])), abs(exitp - ps["entry"]) if why == "stop" else 1e9), 2), mins=mins,
                    stop_pts=abs(ps["entry"] - ps["stop"]) if ps.get("stop") is not None else None,
                    target_pts=abs(ps["target"] - ps["entry"]) if ps.get("target") is not None else None)
+        if ps.get("market", "NAS100") != "NAS100": rec["mkt"] = ps["market"]
         rec["lesson"] = review(rec, bucket_stats(self.trades))
         if ps.get("shadow"):
             rec["blocked"] = "learned rule (shadow trade)"
@@ -522,7 +526,7 @@ class Bot:
             self.status = "stopped"; return
         src = books.get(self.params["source"])
         if src is None:
-            self.status = "source not found"; return
+            self.status = "its leader %s was removed: pick another" % self.params["source"]; return
         have = {(t.get("src_date"), t.get("src_slot")) for t in self.trades}
         if self.blown(): self.running, self.status = False, "blown: stopped"; return
         t0 = pd.Timestamp(self.started)
@@ -531,6 +535,7 @@ class Bot:
             when = pd.Timestamp("%s %s" % (t["date"], t.get("time", "00:00")), tz=NY)
             if when < t0 or t.get("blocked") or (t["date"], t["slot"]) in have:
                 continue
+            if t.get("mkt", "NAS100") != "NAS100" and not self.vest(): continue        # Bitcoin or Gold can't be copied to an MNQ account
             self.trades.append(dict(self.recost(t, src, m), src_date=t["date"], src_slot=t["slot"],
                                     slot=int(when.timestamp()), key=None, why="%s, copied from %s" % (t.get("why", ""), self.params["source"])))
             n = self.trades[-1]
@@ -661,19 +666,46 @@ class Bots:
     def _save(self):
         safeio.dump(list(self.meta.values()), self.index)
 
-    def add(self, kind, label=None):
+    def leader(self):
+        """The one account every copy follows, or None when they follow different ones."""
+        s = {b.params["source"] for b in self.bots.values() if b.kind == "copy"}
+        return s.pop() if len(s) == 1 else None
+
+    def follow(self, source):
+        """Makes one strategy or account the leader: every copy follows it and runs, and copies added later do too."""
+        safeio.dump(dict(source=source), os.path.join(self.folder, "copy_leader.json"))
+        lead = next((x for x in self.bots.values() if x.kind != "copy" and self.meta[x.id]["label"] == source), None)
+        if lead and lead.kind != "manual" and not lead.running: lead.start()
+        for x in list(self.bots.values()):
+            if x.kind != "copy": continue
+            if x.params.get("source") != source: x.set_params(dict(source=source))
+            if not x.running: x.start()
+        return True
+
+    def add(self, kind, label=None, acct=None):
         if kind not in KINDS: return None
         n = 1
         while "%s_%d" % (kind, n) in self.bots: n += 1
         bid = "%s_%d" % (kind, n)
+        if kind == "copy":
+            used, k = {m["label"] for m in self.meta.values()}, 1
+            while "Copy %d" % k in used: k += 1
+            label = label or "Copy %d" % k; src = self.leader()
+            if not src:
+                try: src = json.load(open(os.path.join(self.folder, "copy_leader.json")))["source"]
+                except (OSError, ValueError, KeyError, TypeError): src = KINDS["gap45"]["name"]
+            safeio.dump(dict(kind="copy", params=dict(source=str(src), mult=1.0, acct=acct if acct in ACCTS else ACCTS[0]), running=True, started=pd.Timestamp.now(tz=NY).isoformat()),
+                        os.path.join(self.folder, "bot_%s.json" % bid))
         self.meta[bid] = dict(id=bid, kind=kind, label=(str(label)[:30] if label else "%s %d" % (KINDS[kind]["name"], n + 1)))
         self.bots[bid] = Bot(bid, kind, self.folder, genome=self.zk)
         self._save()
         return bid
 
     def remove(self, bid):
+        if bid in ("vest500", "zonekiller"): return False    # the app needs these two and would add them again
         b = self.bots.pop(bid, None)
         if not b: return False
+        b.gone, b.running = True, False
         self.meta.pop(bid, None); self._save()
         try: os.remove(b.path)
         except OSError: pass
@@ -684,6 +716,10 @@ class Bots:
             was, self.meta[bid]["label"] = self.meta[bid]["label"], str(label)[:30]; self._save()
             for x in self.bots.values():                     # copies keep following a renamed leader
                 if x.kind == "copy" and x.params.get("source") == was: x.params["source"] = str(label)[:30]; x.save()
+            try:
+                p = os.path.join(self.folder, "copy_leader.json")
+                if json.load(open(p))["source"] == was: safeio.dump(dict(source=str(label)[:30]), p)
+            except (OSError, ValueError, KeyError, TypeError): pass
             return True
         return False
 
@@ -740,4 +776,4 @@ class Bots:
         out = []
         for bid, b in list(self.bots.items()):
             v = b.view(self.price_for(b)); v["label"] = self.meta.get(bid, {}).get("label", v["name"]); out.append(v)
-        return dict(price=self.price, error=self.error, bots=out, kinds={k: v["name"] for k, v in KINDS.items()})
+        return dict(price=self.price, error=self.error, bots=out, leader=self.leader(), kinds={k: v["name"] for k, v in KINDS.items()})

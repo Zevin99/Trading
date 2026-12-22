@@ -68,7 +68,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 u_ = mascot["url"].upper(); m_ = "BTC" if "BTC" in u_ else "GOLD" if ("GOLD" in u_ or "XAU" in u_) else "NAS100"
                 try: mascot["json"] = urllib.request.urlopen(url + "/api/mascot?m=" + m_, timeout=20).read().decode("utf-8")
                 except Exception: pass
-            time.sleep(8)
+            time.sleep(4)
     threading.Thread(target=poll_mascot, daemon=True).start()
 
     def watch_engine():                                        # off the UI thread: never freezes the window

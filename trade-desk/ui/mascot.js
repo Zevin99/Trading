@@ -4,7 +4,7 @@
 (function () {
   if (!/vestmarkets/i.test(location.host) || window.__ppMascotLoaded || window.top !== window) return;
   window.__ppMascotLoaded = true;
-  var state = { lines: ["Hi! I'm watching NQ for you."], i: 0, enabled: true, hidden: false };
+  var state = { lines: ["Hi! I'm reading the live chart."], i: 0, enabled: true, hidden: false };
 
   function boot() {
     if (!document.body) return setTimeout(boot, 300);
@@ -155,14 +155,15 @@
       return best || { left: innerWidth * 0.2, top: innerHeight * 0.2, width: innerWidth * 0.55, height: innerHeight * 0.55 };
     }
     function place() {
-      var r = el.getBoundingClientRect();
-      var x = Math.min(innerWidth - 300, Math.max(8, r.left - 110)), y = r.top - 64;
-      if (y < 8) y = r.bottom + 8;
+      var r = el.getBoundingClientRect(), w = bub.offsetWidth || 290, h = bub.offsetHeight || 60;       // above him, whatever its size
+      var x = Math.min(innerWidth - w - 8, Math.max(8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8;
+      if (y < 8) { y = 8; if (!drag && el.offsetTop < h + 16) el.style.top = (h + 18) + "px"; }      // no room: he steps down, the bubble stays above
       bub.style.left = x + "px"; bub.style.top = y + "px";
     }
     function say(html, kind) {
       bub.className = kind ? "sig " + kind : ""; bub.innerHTML = html; place(); bub.style.opacity = 1;
-      clearTimeout(state.t); state.t = setTimeout(function () { bub.style.opacity = 0; }, kind ? 9000 : 5200);
+      clearTimeout(state.t); if (kind && state.signal && state.signal.now) return;      // LONG NOW / SHORT NOW stays up while it counts
+      state.t = setTimeout(function () { bub.style.opacity = 0; }, kind ? 9000 : 7000);
     }
     function scan(then) {                // sweep a beam across the chart, riding on top of it
       var c = chartRect(), x0 = c.left, x1 = c.left + c.width - 10, y = c.top + 10, t0 = Date.now(), dur = 3200;
@@ -206,10 +207,12 @@
     function next() {
       if (state.hidden || !state.enabled) return;
       if (state.pause && Date.now() < state.pause) return;
+      if (state.signal && state.signal.now) { state.signalSay(); return; }      // stand still and keep the call on screen
       state.cycle++;
-      if (state.cycle % 3 === 0) scan(function () { var line = state.lines[0]; if (line) setTimeout(function () { say(line); }, 300); if (state.chart && state.chart.plan) setTimeout(function () { showCard(false); }, 1500); });
+      if (state.cycle % 3 === 0) scan(function () { var line = state.lines[0]; if (line) setTimeout(function () { say(line); }, 300); });
       else wander();
     }
+    setInterval(function () { if (bub.style.opacity === "1") place(); }, 60);       // the bubble walks with him
     setInterval(next, 7500);
     setTimeout(next, 1200);
   }
@@ -221,15 +224,15 @@
     if (el && !state.hidden) el.style.display = state.enabled ? "" : "none";
     if (data.lines && data.lines.length) state.lines = data.lines;
     if (data.chart) {
-      var had = state.chart && state.chart.plan, now = data.chart.plan;
       state.chart = data.chart;
       var card = document.getElementById("ppmc");
       if (card && card.style.display === "block") { if (state.drawCard) state.drawCard(); }
-      else if (now && (!had || had.entry !== now.entry) && state.showCard) state.showCard(false);
     }
     var s = data.signal || null, isNew = s && s.id !== state.sigId;
     state.signal = s;
     if (!s) { var e2 = document.getElementById("ppm"); if (e2) e2.classList.remove("alert", "sell"); }
+    if (state.wasNow && !(s && s.now)) { var b2 = document.getElementById("ppmb"); if (b2) b2.style.opacity = 0; }
+    state.wasNow = !!(s && s.now);
     if (isNew) { state.sigId = s.id; if (state.signalSay) { state.pause = 0; state.signalSay(); } }    // say a new signal right away
   };
   boot();
