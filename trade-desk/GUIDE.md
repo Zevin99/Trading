@@ -47,7 +47,7 @@ Locked until a book passes every check on paper: 30+ trades over 10+ days, net p
 - **Settings** (gear): start paper trading on launch, fees, slippage, after-close improvement, learned rules per book, first browser site, automatic crash reports, version.
 - **Check for Updates**: checks for a newer build; if there is one it asks you, then closes, updates and reopens. Your records, rules and logins are kept. No key needed.
 - **STOP All**: pauses everything and turns the Live kill switch on.
-- **Browser**: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
+- **Browser**: Vest Markets, MyFundedFutures, Tradovate (where your MyFundedFutures account trades) and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
 
 ## Bugs
 The app has a built-in **Bug fixer** (bottom of the dashboard). It runs by itself when the app starts and every 10 minutes after (or press **Check now**):

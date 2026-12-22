@@ -13,7 +13,7 @@ RES = getattr(sys, "_MEIPASS", HERE)
 PORT = int(os.environ.get("PORT", 8766))
 URL = "http://127.0.0.1:%d" % PORT
 LOG = os.path.join(HERE, "trade-desk-error.log")
-SITES = {"Vest Markets": "https://next.vestmarkets.com", "MyFundedFutures": "https://myfundedfutures.com",
+SITES = {"Vest Markets": "https://next.vestmarkets.com", "MyFundedFutures": "https://myfundedfutures.com", "Tradovate": "https://trader.tradovate.com",
          "Topstep": "https://topstepx.com"}
 
 
