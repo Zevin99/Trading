@@ -2,6 +2,7 @@
 learner reads, and a live-readiness gate. Nothing here sends an order to any broker."""
 import json, os, threading, time
 import numpy as np, pandas as pd
+from . import safeio
 from . import sim, prop
 from .paper import fetch as _fetch, account, NY
 from .search import to_params, describe
@@ -175,7 +176,7 @@ class Book:
             k = (t["date"], t["slot"])
             if k not in seen: seen.add(k); uniq.append(t)
         self.trades = uniq
-        json.dump(dict(trades=self.trades, t0=self.t0, auto_learn=self.auto_learn), open(self.path, "w"))
+        safeio.dump(dict(trades=self.trades, t0=self.t0, auto_learn=self.auto_learn), self.path)
 
     def refresh(self):
         tables, rules = learn(self.trades)

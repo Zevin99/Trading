@@ -9,3 +9,4 @@ installer_out/
 backups/
 trade_journal.csv
 journal/
+bug_report.txt

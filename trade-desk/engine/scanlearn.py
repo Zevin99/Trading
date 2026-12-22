@@ -15,6 +15,8 @@ import json, math, os, threading, time
 
 import numpy as np
 
+from . import safeio
+
 HORIZONS = (5, 15, 30)
 MIN_N = 30
 
@@ -104,7 +106,7 @@ class ScanLearner:
 
     def save(self):
         try:
-            tmp = self.path + ".tmp"; json.dump(self.obs, open(tmp, "w")); os.replace(tmp, self.path); self._saved = time.time()
+            safeio.dump(self.obs, self.path); self._saved = time.time()
         except Exception:
             pass
 

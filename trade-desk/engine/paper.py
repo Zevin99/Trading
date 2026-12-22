@@ -1,6 +1,7 @@
 """Live paper trading: delayed free NQ quotes (Yahoo) -> the SAME simulator the backtest uses, run on today's partial
 session, -> a simulated MFFU Builder 25K account. No orders are ever sent anywhere."""
 import json, os, threading, time, urllib.request
+from . import safeio
 from . import net as _net
 import numpy as np, pandas as pd
 from . import sim, prop
@@ -67,7 +68,7 @@ class Paper:
         self.s["acct"] = account(self.trades, rules)
 
     def save(self):
-        json.dump(dict(trades=self.trades, t0=self.t0), open(self.path, "w"))
+        safeio.dump(dict(trades=self.trades, t0=self.t0), self.path)
 
     def start(self):
         if not self.row:

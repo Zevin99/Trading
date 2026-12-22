@@ -7,6 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
+from . import safeio
 from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime, keeps as keep_rules, review, bucket_stats
 
 KINDS = {
@@ -115,10 +116,10 @@ class Bot:
 
     # ---------------------------------------------------------------- persistence / view
     def save(self):
-        json.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
+        safeio.dump(dict(kind=self.kind, params=self.params, trades=self.trades, pos=self.pos, running=self.running,
                        started=self.started, last_ts=self.last_ts, armed=self.armed, next_flip=self.next_flip,
                        log=self.log[-80:], shadow=self.shadow, seen={k: v for k, v in self.seen.items() if k >= (pd.Timestamp.now(tz=NY) - pd.Timedelta(days=7)).strftime("%Y-%m-%d")}),
-                  open(self.path, "w"))
+                  self.path)
 
     def vest(self):
         return self.params.get("acct") == "Vest $500"
@@ -495,7 +496,7 @@ class Bots:
             os.makedirs(folder, exist_ok=True)
             p_ = os.path.join(folder, "bot_vest500.json")
             if not os.path.exists(p_):
-                json.dump(dict(kind="manual", params=dict(KINDS["manual"]["params"], acct="Vest $500", stop=10.0, target=20.0)), open(p_, "w"))
+                safeio.dump(dict(kind="manual", params=dict(KINDS["manual"]["params"], acct="Vest $500", stop=10.0, target=20.0)), p_)
         if zk_genome and not any(m["kind"] == "zonekiller" for m in ids):
             ids.insert(0, dict(id="zonekiller", kind="zonekiller", label="FVG Zone Killer"))
         self.meta = {m["id"]: m for m in ids}
@@ -506,7 +507,7 @@ class Bots:
         threading.Thread(target=self.loop, daemon=True).start()
 
     def _save(self):
-        json.dump(list(self.meta.values()), open(self.index, "w"))
+        safeio.dump(list(self.meta.values()), self.index)
 
     def add(self, kind, label=None):
         if kind not in KINDS: return None

@@ -12,7 +12,7 @@ RES = getattr(sys, "_MEIPASS", HERE)
 os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
-from engine import desk, search, prop, sim, updater, bots as botmod, data as D
+from engine import desk, search, prop, sim, updater, bots as botmod, data as D, doctor, safeio
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -26,13 +26,14 @@ LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
 DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
+DOCTOR = dict(at=time.strftime("%H:%M"), found=doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS))   # repair saved files before anything reads them
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False, progress=0.0)
 TOKEN_PATH = os.path.join(HERE, "update_token.txt")
 
 
-def save_settings(): json.dump(SETTINGS, open(SET_PATH, "w"))
+def save_settings(): safeio.dump(SETTINGS, SET_PATH)
 
 
 def apply_costs():
@@ -209,7 +210,7 @@ def mascot_learn(sig, key, rr):
     if sig["status"] != "open" and not any(j["id"] == sid for j in MJ):
         MJ.append(dict(feat, id=sid, date=sig["at"].strftime("%Y-%m-%d"), slot=int(sig["at"].timestamp()), usd=(rr if sig["status"] == "target hit" else -1.0), result=sig["status"]))
         del MJ[:-2000]
-        json.dump(MJ, open(MJ_PATH, "w"))
+        safeio.dump(MJ, MJ_PATH)
     own = [j for j in MJ if j["market"] == key]
     tables, rules = desk.learn(own)
     return feat, [r for r in rules if r["feature"] in ("half_hour", "side")], tables, own
@@ -507,7 +508,7 @@ def adopt(name):
     path = os.path.join(STATE_DIR, "adopted.json")
     adopted = json.load(open(path)) if os.path.exists(path) else {}
     adopted[name] = dict(g=res["best"]["g"], t_tr=res["best"]["t_tr"], t_va=res["best"]["t_va"])
-    json.dump(adopted, open(path, "w"))
+    safeio.dump(adopted, path)
     old = BOOKS[name]
     if os.path.exists(old.path):                                     # a new strategy starts a fresh paper record
         os.replace(old.path, old.path.replace(".json", "_retired_%d.json" % int(time.time())))
@@ -612,14 +613,14 @@ def journal_rows():
         for t in _with_lessons(b.trades):
             rows.append(dict(date=t["date"], time=t.get("time", ""), source=BOTS.meta[bid]["label"], kind="bot", account=acct,
                              market=(b.pos or {}).get("market", "NAS100") if False else ("NAS100" if b.kind != "manual" or not b.vest() else t.get("market", "NAS100")),
-                             side=t["side"], qty=t.get("qty", ""), entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
+                             side=t.get("side", ""), qty=t.get("qty", ""), entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
                              result=t.get("why", ""), counted="no: " + t["blocked"] if t.get("blocked") else "yes",
                              half_hour=t.get("half_hour", ""), with_trend=t.get("with_trend", ""), day_type=t.get("day_type", ""), slot=t.get("slot", 0),
                              lesson=t.get("lesson", ""), mfe=t.get("mfe", ""), mae=t.get("mae", ""), mins=t.get("mins", "")))
     for n, bk in BOOKS.items():
         for t in _with_lessons(bk.trades):
             rows.append(dict(date=t["date"], time=t.get("time", ""), source=n, kind="strategy book", account="MFFU 25K", market="NAS100",
-                             side=t["side"], qty=1, entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
+                             side=t.get("side", ""), qty=1, entry=t.get("entry"), exit=t.get("exit"), pts=t.get("pts"), usd=t["usd"],
                              result=t.get("why", ""), counted="no: " + t["blocked"] if t.get("blocked") else "yes",
                              half_hour=t.get("half_hour", ""), with_trend=t.get("with_trend", ""), day_type=t.get("day_type", ""), slot=t.get("slot", 0),
                              lesson=t.get("lesson", ""), mfe=t.get("mfe", ""), mae=t.get("mae", ""), mins=t.get("mins", "")))
@@ -686,8 +687,9 @@ def state():
             s["status"] = "paused · " + s["status"]
         books.append(s)
     any_ready = [b["name"] for b in books if b["gate"]["ready"]]
-    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG)
-    write_journal()
+    upd = dict(UPD, current=updater.current(HERE), has_token=os.path.exists(TOKEN_PATH), bug=BUG, doctor=DOCTOR)
+    try: write_journal()
+    except Exception as ex: log("journal:", ex)          # one odd record must not blank the dashboard
     return clean(dict(meter=day_meter(), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
@@ -828,6 +830,16 @@ class H(BaseHTTPRequestHandler):
             DESK.stop(); LIVE["killed"] = True; LIVE["armed_book"] = None; log("STOP ALL: paper trading paused, live kill switch on")
         elif p == "/api/backup/create": make_backup()
         elif p == "/api/backup/restore": ok = restore_backup(q.get("name", ""))
+        elif p == "/api/doctor": fix_problems()
+        elif p == "/api/bug/copy":
+            text = save_bug(str(q.get("title") or "Bug report").strip(), str(q.get("note", "")))
+            BUG["crash"] = False
+            return self.send(json.dumps(dict(ok=True, text=text, file=BUG_TXT)))
+        elif p == "/api/bug/open":
+            try:
+                if hasattr(os, "startfile") and os.path.exists(BUG_TXT): os.startfile(BUG_TXT)
+                else: ok = False
+            except Exception: ok = False
         elif p == "/api/bug":
             if BUG["sending"]: ok = False
             else: threading.Thread(target=send_bug, args=(str(q.get("title") or "Bug report").strip(), str(q.get("note", ""))), daemon=True).start()
@@ -851,8 +863,45 @@ def token():
     return open(TOKEN_PATH).read().strip() if os.path.exists(TOKEN_PATH) else None
 
 
-BUG = dict(sending=False, last=None, error=None)
+BUG = dict(sending=False, last=None, error=None, saved=None, crash=False)
 ERRLOG = os.path.join(HERE, "trade-desk-error.log")
+BUG_TXT = os.path.join(HERE, "bug_report.txt")
+
+
+def save_bug(title, note):
+    """No GitHub key needed: the full report goes to bug_report.txt (and the UI copies it) to paste to Claude."""
+    text = "Prop Pimpin' bug report: %s\n\n%s" % (title or "Bug report", bug_body(note))
+    with open(BUG_TXT, "w", encoding="utf-8") as f: f.write(text)
+    BUG["saved"] = time.strftime("%H:%M")
+    return text
+
+
+def fix_problems():
+    """The Fix problems button: the start-up checks, plus the running bots. What is in memory is the good copy, so it is
+    written out first; a file damaged on disk is replaced by it."""
+    found = []
+    for bid, b in list(BOTS.bots.items()):
+        with b._lock:
+            for k in ("pos", "shadow"):
+                if getattr(b, k) is not None and not doctor.good_pos(getattr(b, k)):
+                    setattr(b, k, None); found.append(dict(what="%s had an open paper position with impossible numbers" % BOTS.meta[bid]["label"], fix="closed without counting it", ok=True))
+            n = len(b.trades); b.trades = [t for t in b.trades if doctor.good_trade(t)]
+            if len(b.trades) != n: found.append(dict(what="%s had %d trade record(s) with impossible numbers" % (BOTS.meta[bid]["label"], n - len(b.trades)), fix="removed", ok=True))
+    saves = [(BOTS.meta[i]["label"], b.save) for i, b in list(BOTS.bots.items())] + [(n, b.save) for n, b in BOOKS.items()]
+    for name, f in saves + [("settings", save_settings), ("bot list", BOTS._save)]:
+        try: f()
+        except Exception as ex: found.append(dict(what="%s could not be saved (%s)" % (name, ex), fix="copy a bug report for Claude", ok=False))
+    found += doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS)
+    for bid, b in list(BOTS.bots.items()):
+        if b.error: found.append(dict(what="%s reports: %s" % (BOTS.meta[bid]["label"], b.error), fix="if it stays, copy a bug report for Claude", ok=False))
+    try: desk.fetch("1m", "1d")
+    except Exception as ex: found.append(dict(what="the price feed can't be reached (%s)" % str(ex)[:120], fix="check the internet connection, VPN or firewall", ok=False))
+    DOCTOR.update(at=time.strftime("%H:%M"), found=found)
+    log_doctor()
+
+
+def log_doctor():
+    for d in DOCTOR["found"]: log("bug fixer:", d["what"], "->", d["fix"])
 
 
 def bug_body(note):
@@ -860,9 +909,9 @@ def bug_body(note):
     tail = ""
     if os.path.exists(ERRLOG):
         tail = open(ERRLOG, errors="replace").read()[-15000:]
-    return ("**Version:** build #%s (%s)\n**Windows:** %s\n\n**What happened (from the user):**\n%s\n\n**Error log (last part):**\n```\n%s\n```\n\n**App log:**\n```\n%s\n```\n"
+    return ("**Version:** build #%s (%s)\n**Windows:** %s\n\n**What happened (from the user):**\n%s\n\n**Error log (last part):**\n```\n%s\n```\n\n**Bug fixer:**\n%s\n\n**App log:**\n```\n%s\n```\n"
             % (v.get("run"), v.get("sha"), sys.getwindowsversion().major if hasattr(sys, "getwindowsversion") else "n/a",
-               note or "(automatic crash report)", tail or "(empty)", "\n".join(LOG[-60:])))
+               note or "(automatic crash report)", tail or "(empty)", "\n".join("- %s: %s" % (d["what"], d["fix"]) for d in DOCTOR["found"]) or "nothing found", "\n".join(LOG[-60:])))
 
 
 def send_bug(title, note):
@@ -878,9 +927,12 @@ def send_bug(title, note):
 def auto_crash_report():
     """At start: if the error log grew since the last report, file it automatically (when allowed)."""
     try:
-        if not (SETTINGS.get("auto_report") and token() and os.path.exists(ERRLOG)): return
+        if not (SETTINGS.get("auto_report") and os.path.exists(ERRLOG)): return
         size = os.path.getsize(ERRLOG)
         if size <= SETTINGS.get("reported_upto", 0): return
+        if not token():                                    # no key: keep the crash ready to copy for Claude
+            save_bug("Crash report (automatic)", ""); BUG["crash"] = True
+            SETTINGS["reported_upto"] = size; save_settings(); return
         send_bug("Crash report (automatic)", "")
         if not BUG["error"]:
             SETTINGS["reported_upto"] = size; save_settings()
@@ -918,6 +970,7 @@ def serve(port=None):
     threading.Thread(target=auto_improve_loop, daemon=True).start()
     threading.Thread(target=scan_loop, daemon=True).start()
     threading.Thread(target=check_update, daemon=True).start()   # so the button can say Update right away
+    log_doctor()
     threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])

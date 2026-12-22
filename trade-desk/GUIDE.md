@@ -50,7 +50,25 @@ Locked until a book passes every check on paper: 30+ trades over 10+ days, net p
 - **Browser**: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
 
 ## Bugs
-Use **Report a bug** at the bottom of the dashboard. Reports (and automatic crash reports) go to your GitHub repo. A scheduled Claude agent reads them every evening (7:41 pm ET / 4:41 pm Pacific), fixes the code, checks it on a Windows test machine and replies. Then press **Check for Updates**.
+The app has a built-in **Bug fixer** (bottom of the dashboard). It runs every time the app starts, and when you press **Fix problems**:
+- a damaged saved file is restored from the newest good backup, or started fresh if there is none. The damaged file is kept in `desk_state\broken`;
+- impossible settings, bot entries and trade records are repaired;
+- a damaged speed cache is cleared;
+- one automatic backup is made each day (the last 14 are kept).
+
+It can't rewrite the app's code. For that, report the bug.
+
+To report a bug:
+1. Go to **Report a bug** at the bottom of the dashboard.
+2. Press **Copy report for Claude**. This copies your note, the app's error log, recent activity and the build number. It's also saved as `bug_report.txt`, and crashes are saved there automatically.
+3. Paste it into your chat with Claude.
+
+Every evening (7:41 pm ET), Claude also tests the app by itself:
+- runs the engine and every screen;
+- checks the latest Windows build;
+- fixes anything that is actually broken and confirms the fix on a Windows test machine.
+
+Then press **Check for update** in the app to get the fix.
 
 ## Where things are kept
 In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, rules, settings), `backups`, `browser_profile` (logins), `trade-desk-error.log` (errors), `update_token.txt` (GitHub key).
