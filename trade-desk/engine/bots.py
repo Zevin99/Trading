@@ -25,7 +25,7 @@ NOTES = {
     "coinflip": "Random long/short. This is gambling: after fees and slippage it loses money on average.",
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
     "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
-    "volspike": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ: 660 trades, 41% wins, about +$13,500 on 1 MNQ, worst drawdown $1,718. With the $250 risk limit: about +$7,500, worst drawdown $1,626. NOT proven: it was the best of 6,480 versions, so it could be luck. Trades about 6 times a month. A trade whose stop costs more than your risk limit is skipped but still tracked, not counted. Paper only.",
+    "volspike": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ: 660 trades, 41% wins, about +$13,500 on 1 MNQ, worst drawdown $1,718. With the $250 risk limit: about +$7,500, worst drawdown $1,626. It was the best of 6,480 versions, and on 2010-2017, years it was not picked from, it made almost nothing (+0.5 points a trade, 4 of 8 years up): the edge is probably mostly luck. Trades about 6 times a month. A trade whose stop costs more than your risk limit is skipped but still tracked, not counted. Paper only.",
     "zonekiller": "Nasdaq fair value gaps only: 5-minute gap zones, entered on the 1-minute rejection, killed when price closes through. Tested on 9 years of NQ: NOT validated (best of 2,138 versions lost on unseen data; walk-forward -5.6 pt/trade). Paper only, to see how it does going forward.",
 }
 

@@ -95,4 +95,4 @@ In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, 
 ## What runs by itself
 - **Updates:** when you open the app and a new build is out, it installs and reopens by itself. Never while a paper trade is open. Turn it off in Settings > Automatic.
 - **Bug fixer:** at start and every 10 minutes.
-- **Volume Spike bot:** starts on its own and paper trades 1 MNQ with locked rules. If the app was closed, it catches up on what it missed (up to about 60 days). Trades over your risk limit (Settings) are skipped, but still tracked in the Journal. Its rules were the best of 6,480 tested, so it is not proven: paper only.
+- **Volume Spike bot:** starts on its own and paper trades 1 MNQ with locked rules. If the app was closed, it catches up on what it missed (up to about 60 days). Trades over your risk limit (Settings) are skipped, but still tracked in the Journal. Its rules were the best of 6,480 tested, and made almost nothing on 2010-2017 data it had never seen. Probably mostly luck: paper only.

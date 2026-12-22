@@ -1,0 +1,13 @@
+name,period,costs,n,win,avg_pts,avg_R,t_R,usd_1MNQ,dd,stop,yrs
+volume_spike,fresh,yes,1189,29,-1.57,-0.296,-6.83,-3731,3770,6.5,0/8
+volume_spike,fresh,none,1208,33,0.28,0.037,0.84,667,506,6.0,4/8
+volume_spike,known,yes,660,41,10.26,0.148,2.39,13549,1718,32.6,7/10
+volume_spike,known,none,661,41,12.18,0.241,3.89,16098,1648,32.2,8/10
+ote_ifvg,fresh,yes,1146,22,-2.23,-0.351,-7.02,-5117,5369,7.0,0/8
+ote_ifvg,fresh,none,1150,23,-0.47,-0.059,-1.13,-1089,1809,6.5,3/8
+ote_ifvg,known,yes,1424,24,-1.99,-0.043,-0.91,-5670,17735,34.9,4/10
+ote_ifvg,known,none,1424,25,-0.22,0.027,0.56,-621,14564,34.4,6/10
+FVG Zone Killer,fresh,yes,15,53,3.95,0.139,0.47,119,160,19.5,3/4
+FVG Zone Killer,fresh,none,15,53,5.27,0.21,0.72,158,145,19.0,3/4
+FVG Zone Killer,known,yes,1256,44,1.56,0.032,0.93,3912,4035,24.8,5/9
+FVG Zone Killer,known,none,1256,44,2.95,0.092,2.66,7422,2619,24.2,6/9

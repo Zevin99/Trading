@@ -11,6 +11,18 @@ HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, "..
 REG = os.path.join(HERE, "registry.json"); FEE, SLIP, PRIOR = 0.9, 0.5, 6480    # PRIOR: versions already tried on this data
 
 
+FRESH = os.path.join(HERE, "..", "data", "NQ_1m_2010_2017.parquet")
+
+
+def load_fresh():
+    """June 2010 - Nov 2017: bought after the 9 years were used, so nothing was picked on it. Prices are multiplied by a
+    fixed factor (median 20,000, today's scale) so point-based rules, fees and slippage weigh what they do now."""
+    d = pd.read_parquet(FRESH)[["open", "high", "low", "close", "volume"]]; d.index = d.index.tz_convert("America/New_York")
+    k = 20000 / d.close.median()
+    for c in ("open", "high", "low", "close"): d[c] = d[c] * k
+    return d
+
+
 def load():
     if not os.path.exists(DATA): sys.exit("data/NQ_1m.parquet is missing. Do NOT buy it again: ask the user.")
     d = pd.read_parquet(DATA)[["open", "high", "low", "close", "volume"]]; d.index = d.index.tz_convert("America/New_York")
@@ -68,7 +80,11 @@ def test(name):
         t0, t1 = df.index[0], df.index[-1]; a, b = t0 + (t1 - t0) * 0.6, t0 + (t1 - t0) * 0.8
         p = [st(T[T.t_in < a].pts), st(T[(T.t_in >= a) & (T.t_in < b)].pts), st(T[T.t_in >= b].pts)]
         eq = np.r_[0, (T.pts * 2).cumsum()]; yr = T.groupby([x.year for x in T.t_in]).pts.sum() * 2
-        return dict(name=name, trials=int(getattr(m, "TRIALS", 1)), all=st(T.pts), periods=p, win=round(100 * float((T.pts > 0).mean())), usd=round(float(eq[-1])),
+        fr = pd.DataFrame(m.trades(load_fresh())) if os.path.exists(FRESH) else pd.DataFrame()
+        fresh = st(fr.pts) if len(fr) >= 30 else None
+        if fresh:
+            fy = fr.groupby([x.year for x in fr.t_in]).pts.mean(); fresh.update(years="%d/%d" % ((fy > 0).sum(), len(fy)), win=round(100 * float((fr.pts > 0).mean())), R=round(float((fr.pts / fr.risk).mean()), 3))
+        return dict(name=name, fresh=fresh, trials=int(getattr(m, "TRIALS", 1)), all=st(T.pts), periods=p, win=round(100 * float((T.pts > 0).mean())), usd=round(float(eq[-1])),
                     dd=round(float((np.maximum.accumulate(eq) - eq).max())), years="%d/%d" % ((yr > 0).sum(), len(yr)), by_year={str(k): round(v) for k, v in yr.items()}, stop=round(float(T.risk.median()), 1))
     except Exception as ex: return dict(name=name, verdict="CAN'T TEST", why="%s: %s" % (type(ex).__name__, ex))
 
@@ -78,18 +94,18 @@ def judge(reg):
     n = PRIOR + sum(r.get("trials", 1) for r in reg.values()); bar = math.sqrt(2 * math.log(n))
     for r in reg.values():
         if "all" not in r: continue
-        a, b, c = r["periods"]
+        a, b, c = r["periods"]; f = r.get("fresh") or dict(avg=0.0, t=0.0)
         r["bar"] = round(bar, 2)
-        r["verdict"] = "PASSED" if r["all"]["t"] >= bar and b["t"] >= 1 and c["t"] >= 1 else "WATCH" if min(a["avg"], b["avg"], c["avg"]) > 0 and r["all"]["t"] >= 1.5 else "FAILED"
+        r["verdict"] = "PASSED" if r["all"]["t"] >= bar and b["t"] >= 1 and c["t"] >= 1 and f["t"] >= 1 else "WATCH" if min(a["avg"], b["avg"], c["avg"], f["avg"]) > 0 and r["all"]["t"] >= 1.5 else "FAILED"
     return bar, n
 
 
 def report(reg):
     bar, n = judge(reg); order = {"PASSED": 0, "WATCH": 1, "FAILED": 2}
     L = ["# Strategy results", "", "NQ, 9 years, 1 MNQ, fees and slippage included. %d versions have been tried on this data, so passing takes t >= %.2f." % (n, bar), "",
-         "| Strategy | Verdict | Trades | Win | Profit | Worst drawdown | Winning years | t | First 60% / next 20% / last 20% (pts per trade) |", "|---|---|---|---|---|---|---|---|---|"]
+         "| Strategy | Verdict | Trades | Win | Profit | Worst drawdown | Winning years | t | First 60% / next 20% / last 20% (pts per trade) | 2010-2017, never used to pick (pts per trade) |", "|---|---|---|---|---|---|---|---|---|---|"]
     ok = sorted((r for r in reg.values() if "all" in r), key=lambda r: (order[r["verdict"]], -r["all"]["t"])); m = lambda v: ("-" if v < 0 else "+") + "${:,}".format(abs(v))
-    for r in ok: L.append("| %s | **%s** | %d | %d%% | %s | $%s | %s | %.2f | %s |" % (r["name"], r["verdict"], r["all"]["n"], r["win"], m(r["usd"]), "{:,}".format(r["dd"]), r["years"], r["all"]["t"], " / ".join("%+.1f" % p["avg"] for p in r["periods"])))
+    for r in ok: L.append("| %s | **%s** | %d | %d%% | %s | $%s | %s | %.2f | %s |" % (r["name"], r["verdict"], r["all"]["n"], r["win"], m(r["usd"]), "{:,}".format(r["dd"]), r["years"], r["all"]["t"], " / ".join("%+.1f" % p["avg"] for p in r["periods"]) + (" | %+.1f (t %.2f, %d trades, %s years)" % (r["fresh"]["avg"], r["fresh"]["t"], r["fresh"]["n"], r["fresh"]["years"]) if r.get("fresh") else " | too few trades")))
     bad = [r for r in reg.values() if "all" not in r]
     if bad: L += ["", "## Couldn't test", ""] + ["- **%s**: %s" % (r["name"], r["why"]) for r in bad]
     open(os.path.join(HERE, "RESULTS.md"), "w").write("\n".join(L) + "\n")

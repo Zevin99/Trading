@@ -42,3 +42,11 @@ A no-volume-filter control was run alongside.
 - A simulated fresh MFFU account was blown in 2 of 26 start dates.
 
 **Caveat:** t 2.7 after 6,480 tries is consistent with luck. Treat this as paper-only until it has proven itself on new data.
+
+## Update, 2026-12-22: checked on 2010-2017
+NQ data for June 2010 to November 2017 was bought after these rules were fixed, so nothing was picked on it.
+- **Prices scaled to today's level, same costs:** 1,210 trades, +0.5 points per trade, t 0.25, 4 of 8 years positive. That is about zero.
+- **Original prices, today's costs in points:** -0.30R per trade, 0 of 8 years positive (costs weigh far more at 1,800-6,300).
+- **Original prices, no costs at all:** +0.04R per trade, t 0.84.
+
+The 2017-2026 result did not repeat. Treat the edge as probably luck.
