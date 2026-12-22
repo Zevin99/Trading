@@ -2,7 +2,7 @@
 import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np, pandas as pd
-from engine import bots, orb30 as R, volspike as V
+from engine import bots, gap45 as G, orb30 as R, volspike as V
 
 NY = "America/New_York"
 rng = np.random.default_rng(3); rows = []; px = 20000.0
@@ -53,8 +53,28 @@ n = len(o.trades); o = bots.Bot("o", "orb30", folder); o._vs_t = 0; o.step(feed,
 noon = days[-1].tz_localize(NY) + pd.Timedelta(hours=15); o._vs_t = 0; keep = bots.fetch
 bots.fetch = lambda *a, **k: feed[feed.index < noon]; o.trades = []; o.step(feed, {}); json.dumps(o.view(20000.0), default=str); bots.fetch = keep
 
+# Gap-Up Range 45: same guarantees, on a feed whose days open higher
+up = feed.copy(); k = up.index.hour * 60 + up.index.minute; lift = up.index.tz_localize(None).normalize().map({d: 250.0 * n for n, d in enumerate(days)}).values
+for c in ("open", "high", "low", "close"): up[c] += lift + np.where(k >= 630, (k - 630) * 0.3, 0)
+full3, _, _ = G.trades(up, 0.9, 0.5)
+assert len(full3) > 5 and all(t["side"] == 1 and t["target"] is None and 620 <= t["ts"].hour * 60 + t["ts"].minute <= 840 for t in full3)
+assert len({t["ts"].date() for t in full3}) == len(full3) and G.trades(up, 0.9, 0.5, since=days[30].tz_localize(NY))[0] == [t for t in full3 if t["ts"] >= days[30].tz_localize(NY)]
+for cut in range(len(up) - 2300, len(up), 41):
+    part, live, _ = G.trades(up.iloc[:cut], 0.9, 0.5)
+    assert [(t["ts"], t["exit"], t["why"]) for t in part] == [(t["ts"], t["exit"], t["why"]) for t in full3[:len(part)]], cut
+    if live: assert (live["ts"], live["entry"], live["stop"]) == tuple(full3[len(part)][q] for q in ("ts", "entry", "stop"))
+assert not G.trades(feed.assign(open=20000.0, high=20001.0, low=19999.0, close=20000.0), 0.9, 0.5)[0]                # no gap, no trade
+assert G.rolled(pd.Timestamp("2026-12-18"), pd.Timestamp("2026-12-21")) and not G.rolled(pd.Timestamp("2026-12-21"), pd.Timestamp("2026-12-22"))
+bots.fetch = lambda *a, **k: up
+z = bots.Bot("z", "gap45", folder); z.start(); z.started = days[25].tz_localize(NY).isoformat(); z.step(up, {})
+want = [t for t in full3 if t["ts"] >= days[25].tz_localize(NY)]; assert [t["key"] for t in z.trades] == [str(t["ts"]) for t in want] and want
+n = len(z.trades); z = bots.Bot("z", "gap45", folder); z._vs_t = 0; z.step(up, {}); assert len(z.trades) == n
+for hh in (10, 11, 15):
+    z.trades = []; z._vs_t = 0; bots.fetch = lambda *a, **k: up[up.index < want[-1]["ts"].normalize() + pd.Timedelta(hours=hh)]; z.step(up, {}); json.dumps(z.view(20000.0), default=str)
+bots.fetch = keep
+
 B = bots.Bots(tempfile.mkdtemp(), lambda: {})
-assert B.bots["volspike"].running and B.bots["orb30"].running                                                  # starts by itself
+assert B.bots["volspike"].running and B.bots["orb30"].running and B.bots["gap45"].running                                                  # starts by itself
 B.remove("volspike"); B2 = bots.Bots(B.folder, lambda: {}); assert "volspike" not in B2.bots   # stays removed
 assert "orb30" in B2.bots; assert not B2.revive(); B2.beat = time.time() - 999; assert B2.revive() and B2.gen == 1
 print("locked-rules bots and restarts: all checks passed (%d trades)" % len(full))

@@ -3,6 +3,7 @@
 Ported memory notes from the original prop-farm sessions. Full text in
 [`docs/memory/`](docs/memory/).
 
+- [Strategy status, 22 Dec 2026](docs/memory/strategy-status-2026-12-22.md) — READ FIRST: what is alive, what is dead, which old payout numbers not to repeat.
 - [Strategy research Nov 2026](docs/memory/strategy-research-2026-11.md) — strategy search results, data location, what failed and why.
 - [Crypto perps dock](docs/memory/crypto-perps-dock.md) — My Funded Perpetuals accounts as boats on a marina; MFP rules; strategy status; the Vest browser-automation history.
 - [Crypto strategy search Dec 2026](docs/memory/crypto-strategy-search-dec2026.md) — pairs dead; cross-sectional momentum real but decaying; nothing fits the $10 max-loss.

@@ -7,7 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from . import safeio, volspike, orb30
+from . import safeio, volspike, orb30, gap45
 from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime, keeps as keep_rules, review, bucket_stats
 
 KINDS = {
@@ -19,8 +19,9 @@ KINDS = {
     "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
     "volspike": dict(name="Volume Spike", params=dict(acct="MFFU 25K")),      # rules and size are locked on purpose
     "orb30": dict(name="Opening Range 30", params=dict(acct="MFFU 25K")),     # rules and size are locked on purpose
+    "gap45": dict(name="Gap-Up Range 45", params=dict(acct="MFFU 25K")),      # rules and size are locked on purpose
 }
-LOCKED = {"volspike": volspike, "orb30": orb30}                               # bots that replay a fixed rules module
+LOCKED = {"volspike": volspike, "orb30": orb30, "gap45": gap45}                               # bots that replay a fixed rules module
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars. Tested on 9 years of NQ (34,560 versions): every version lost after costs; the old 5-bar / 6-pt default lost 2.4-4.1 pts a trade. Defaults are now the least-bad version (15 bars, 16-pt stop, 24-pt target, 1 a day), which still lost on unseen data. Paper only.",
     "trigger": "Fires once when a closed 1-minute bar closes above/below your price, then disarms. Set the price and press Start.",
@@ -28,7 +29,8 @@ NOTES = {
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
     "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
     "volspike": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ: 660 trades, 41% wins, about +$13,500 on 1 MNQ, worst drawdown $1,718. With the $250 risk limit: about +$7,500, worst drawdown $1,626. It was the best of 6,480 versions, and on 2010-2017, years it was not picked from, it made almost nothing (+0.5 points a trade, 4 of 8 years up): the edge is probably mostly luck. Trades about 6 times a month. A trade whose stop costs more than your risk limit is skipped but still tracked, not counted. Paper only.",
-    "orb30": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ with about 7 ticks of slippage: 2,244 trades, 45% wins, about +$12,700 on 1 MNQ, worst drawdown $8,589, and flat from 2018 to 2022. NOT proven: that could be luck, and the drawdown is far too big for a 25K account. Most 2026 trades cost more than a $250 risk limit: those are skipped but still tracked, not counted. Matches the TradingView forward test. Paper only.",
+    "orb30": "FAILED its last check: on 2010-2017 data it lost in all 8 years. It made about $12,700 on 2018-2026, but that was most likely luck, with a worst drawdown of $8,589. Kept only so its paper record can finish; you can remove it. Rules and size are locked (1 MNQ). Trades over your risk limit are skipped but still tracked, not counted. Paper only.",
+    "gap45": "The best-supported rule so far, still not proven. Long only, 1 MNQ, rules locked. 2018-2026: 528 trades, 55% wins, about +$16,600, worst drawdown $1,524. It also made money in 7 of 8 years from 2010 to 2017. But it was the best of 120,000 versions, so expect less: on 2010-2015, which it was never picked on, it made about half as much per trade, and buying every gap-up day did just as well there. 2025 lost money. About 5 trades a month. Paper only.",
     "zonekiller": "Nasdaq fair value gaps only: 5-minute gap zones, entered on the 1-minute rejection, killed when price closes through. Tested on 9 years of NQ: NOT validated (best of 2,138 versions lost on unseen data; walk-forward -5.6 pt/trade). Paper only, to see how it does going forward.",
 }
 
@@ -466,7 +468,7 @@ class Bot:
         df = fetch("5m", "60d").iloc[:-1]                    # the newest bar may still be forming
         self._vs_t = time.time()
         t0 = pd.Timestamp(self.started)
-        mod, orb = LOCKED[self.kind], self.kind == "orb30"
+        mod, orb = LOCKED[self.kind], self.kind != "volspike"
         closed, live, watch = mod.trades(df, self.fee, self.slip, since=t0)
         limit, vest = float(PLAN["max_risk_usd"]), self.vest()
         size = lambda x: vest_units(x["entry"], x["stop"]) if vest else 1
@@ -487,7 +489,7 @@ class Bot:
                        mfe=round(x["mfe"], 2), mae=round(x["mae"], 2), mins=int((x["out"] - x["ts"]).total_seconds() // 60),
                        stop_pts=round(abs(x["entry"] - x["stop"]), 2), target_pts=round(abs(x["target"] - x["entry"]), 2) if x["target"] is not None else None)
             rec.update({k: v for k, v in self.features(x["side"], x["ts"], "opening range" if orb else "volume spike").items() if k != "side"})
-            rec.update(fee_usd=round(self.fees_usd(x["entry"], x["exit"], q), 2), slip_usd=round(self.slip_usd(x["why"], q) * (mod.SLIP / self.slip if orb and self.slip else 1), 2))
+            rec.update(fee_usd=round(self.fees_usd(x["entry"], x["exit"], q), 2), slip_usd=round(self.slip_usd(x["why"], q) * (mod.SLIP / self.slip if hasattr(mod, "SLIP") and self.slip else 1), 2))
             rec["lesson"] = review(rec, bucket_stats(self.trades))
             sn = self.seen.setdefault(d, {"seen": 0, "skipped": 0}); sn["seen"] += 1
             if too_big(x):
@@ -511,7 +513,8 @@ class Bot:
             m = watch["at"].floor("30min")
             if self._last_watch != m:
                 self._last_watch = m
-                self.note("WATCH", ("opening range %.0f pts; breakout above %.2f or below %.2f" if orb else "volume %.1fx normal (needs 3x); breakout above %.2f or below %.2f") % (watch["ratio"], watch["hi"], watch["lo"]), watch["at"])
+                if watch["lo"] is None: self.note("WATCH", "gap up today; buys a 5-minute close above %.2f" % watch["hi"], watch["at"])
+                else: self.note("WATCH", ("opening range %.0f pts; breakout above %.2f or below %.2f" if orb else "volume %.1fx normal (needs 3x); breakout above %.2f or below %.2f") % (watch["ratio"], watch["hi"], watch["lo"]), watch["at"])
         self.save()
 
     def _copy(self, books):
