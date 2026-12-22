@@ -112,6 +112,9 @@ The mascot reads Vest's own live candles and uses your two strategies, **OTE + i
 
 He learns from every finished call: he writes down what went right or wrong, keeps conditions that win beyond luck and skips ones that keep losing (20 or more calls). Skipped calls are still followed, and skipping turns itself off if they would have won.
 
+## Your real account
+Click **Tradovate** in the browser and log in with your MyFundedFutures details. While that page is open, the dashboard shows your real Equity, Open P/L, what you closed today, how much room you have before you blow the account, and what is left to pass. The app only reads the numbers on the screen. It never clicks, never trades and never sees your password. Tradovate has not approved this kind of reading, so check with MyFundedFutures support; you can turn it off in Settings. It does not know about days before you started using it, so your MFFU dashboard is the one that counts.
+
 ## Where you bought and sold
 When you buy or sell on paper, Vest's own live chart shows it: a green BOUGHT arrow and a red SOLD arrow with the price and the profit or loss, and lines for your open trade, its stop and its target. The PAPER bar on the chart has Buy, Sell and Flat, and counts today's trades. These marks are only on your screen. No real order is sent.
 

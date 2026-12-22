@@ -53,6 +53,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
     pc_path = os.path.join(os.path.dirname(mjs_path), "paperchart.js")
     if os.path.exists(pc_path): mascot_js += "\n" + open(pc_path, encoding="utf-8").read()
 
+    tv_path = os.path.join(os.path.dirname(mjs_path), "tvread.js")      # reads the numbers shown on the Tradovate page, nothing else
+    tv_js = open(tv_path, encoding="utf-8").read() if os.path.exists(tv_path) else ""
+
     def engine_post(path, body):                               # off the UI thread
         def go():
             import urllib.request, json as _j
@@ -327,6 +330,18 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                         browser.CoreWebView2.ExecuteScriptAsync(mascot_js)
                     if mascot["json"] and st["t"] % 4 == 0:
                         browser.CoreWebView2.ExecuteScriptAsync("window.__ppMascot && window.__ppMascot(" + mascot["json"] + ")")
+                try:                                               # Tradovate: read the shown balance every 3 s, only on that site and only if allowed
+                    tk = st.get("tv")
+                    if tk is not None and tk.IsCompleted:
+                        st["tv"] = None
+                        if not tk.IsFaulted:
+                            import json as _j
+                            got = _j.loads(str(tk.Result) or "null"); got = _j.loads(got) if got else None
+                            if isinstance(got, dict): engine_post("/api/tradovate", got)
+                    if (st["loaded"] and tv_js and st.get("tv") is None and st["t"] % 3 == 0 and '"read_tv": true' in (mascot["json"] or "") and browser.CoreWebView2 is not None
+                            and str(browser.Source.Host).lower() == "trader.tradovate.com"):
+                        st["tv"] = browser.CoreWebView2.ExecuteScriptAsync(tv_js); st["tv_n"] = st.get("tv_n", 0) + 1
+                except Exception: st["tv"] = None; st["tv_err"] = traceback.format_exc()[-160:]
                 if done.get("slow") and not st["loaded"] and not st["shown_err"]:
                     st["shown_err"] = True
                     dash.Source = Uri(_data_url(loading_html % "The engine is taking unusually long. If this stays, send Claude the file trade-desk-error.log."))
@@ -374,6 +389,12 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             try: r.append("vest mascot: %s" % str(st["task2"].Result)[:220])
                             except Exception as ex_: r.append("vest mascot: ERROR %r" % ex_)
                             r.append("mascot data from app: %s" % (mascot["json"] or "none")[:200])
+                            handle("site:Tradovate")
+                        elif k == 66:
+                            r = st["r"]; import urllib.request as _u, json as _j2
+                            try: seen_ = _j2.loads(_u.urlopen(url + "/api/state", timeout=20).read().decode("utf-8"))["real"]["state"]
+                            except Exception as ex_: seen_ = "ERROR %r" % ex_
+                            r.append("tradovate reader: page=%s reads=%s state=%s err=%s" % (str(browser.Source.Host), st.get("tv_n", 0), seen_, st.get("tv_err")))
                             open(selftest_path, "w").write(" || ".join(r) + "\n")
                     except Exception:
                         open(selftest_path, "w").write("window selftest ERROR " + traceback.format_exc().replace("\n", " | "))

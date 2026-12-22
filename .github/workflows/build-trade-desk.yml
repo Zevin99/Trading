@@ -24,6 +24,8 @@ jobs:
         run: python tests/test_auto.py
       - name: Mascot calls, leader account and removable copies
         run: python tests/test_calls.py
+      - name: Real account tracker (reads only)
+        run: python tests/test_real.py
       - name: Build exe
         run: >
           pyinstaller --noconfirm --noconsole --name TradeDesk --icon assets/icon.ico --splash assets/splash.png
@@ -80,7 +82,7 @@ jobs:
           Remove-Item Env:NO_BROWSER -ErrorAction SilentlyContinue
           $env:TD_SELFTEST = "1"; $env:PORT = "8830"
           $p = Start-Process C:\tdtest\TradeDesk.exe -PassThru
-          Start-Sleep 60
+          Start-Sleep 85
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { Write-Host ("::notice::selftest responding={0} title='{1}'" -f $_.Responding,$_.MainWindowTitle) }
           if (Test-Path C:\tdtest\selftest.txt) { Get-Content C:\tdtest\selftest.txt | ForEach-Object { Write-Host "::notice::selftest $_" } } else { Write-Host "::notice::selftest produced no result" }
           Get-Process TradeDesk -ErrorAction SilentlyContinue | Stop-Process -Force

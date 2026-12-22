@@ -13,7 +13,7 @@ os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
 from engine import desk, search, prop, sim, updater, bots as botmod, data as D, doctor, safeio, vestfeed, calls as callmod
-from engine import scorecard
+from engine import scorecard, realacct
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -26,7 +26,7 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, auto_update=True, reported_upto=0, auto_start=False, fee_usd=1.90, slip_ticks=2.0, topstep_fee_usd=1.90, topstep_slip_ticks=2.0, vest_slip_pts=1.0, theme="Dark", home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, auto_update=True, reported_upto=0, auto_start=False, fee_usd=1.90, slip_ticks=2.0, topstep_fee_usd=1.90, topstep_slip_ticks=2.0, vest_slip_pts=1.0, theme="Dark", home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, read_tradovate=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
 DOCTOR = dict(at=time.strftime("%H:%M"), found=doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS), recent=[])   # repair saved files before anything reads them
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
@@ -221,6 +221,7 @@ MJ = json.load(open(MJ_PATH)) if os.path.exists(MJ_PATH) else []
 
 
 CALLS = callmod.Calls(os.path.join(STATE_DIR, "mascot_calls.json"))
+REAL = realacct.Real(os.path.join(STATE_DIR, "real_account.json"))      # what the user's Tradovate page shows; read only
 WAIT = {}                                     # market -> what OTE + iFVG is waiting for
 
 
@@ -781,7 +782,7 @@ def state():
     upd = dict(UPD, current=updater.current(HERE), bug=BUG, doctor=DOCTOR)
     try: write_journal()
     except Exception as ex: log("journal:", ex)          # one odd record must not blank the dashboard
-    return clean(dict(meter=day_meter(), strategies=scorecard.rows(), calls=dict(score=CALLS.score("NAS100"), rows=[r for r in CALLS.rows[-400:] if r["market"] == "NAS100"][-12:][::-1]), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+    return clean(dict(meter=day_meter(), strategies=scorecard.rows(), real=REAL.view(), calls=dict(score=CALLS.score("NAS100"), rows=[r for r in CALLS.rows[-400:] if r["market"] == "NAS100"][-12:][::-1]), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 
@@ -823,7 +824,7 @@ class H(BaseHTTPRequestHandler):
                 journal_read(mkt, sig, wtb, lines, paper)
                 try: scan_market(market_of(mkt), (sig or {}).get("side") if sig and sig.get("side") in ("LONG", "SHORT") else None)
                 except Exception: pass
-            return self.send(json.dumps(clean(dict(enabled=on, lines=lines, signal=sig, chart=wtb, paper=paper, marks=marks, market=market_of(mkt)))))
+            return self.send(json.dumps(clean(dict(enabled=on, lines=lines, signal=sig, chart=wtb, paper=paper, marks=marks, market=market_of(mkt), read_tv=bool(SETTINGS.get("read_tradovate", True))))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
@@ -866,6 +867,7 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/settings":
             for k in ("auto_improve", "auto_report", "auto_start", "auto_update"):
                 if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
+            if "read_tradovate" in q: SETTINGS["read_tradovate"] = q["read_tradovate"] is True or str(q["read_tradovate"]).lower() in ("true", "1", "on", "yes")
             if "mascot" in q: SETTINGS["mascot"] = q["mascot"] is True or str(q["mascot"]).lower() in ("true", "1", "on", "yes")
             if q.get("contract") in ("MNQ", "NQ"): SETTINGS["contract"] = q["contract"]
             if "max_contracts" in q:
@@ -915,6 +917,9 @@ class H(BaseHTTPRequestHandler):
                 if hasattr(os, "startfile"): os.startfile(JOURNAL_DIR if q.get("what") == "folder" else JOURNAL_CSV)
                 else: ok = False
             except Exception: ok = False
+        elif p == "/api/tradovate":                            # numbers read off the user's own Tradovate page
+            if SETTINGS.get("read_tradovate", True): REAL.update(q)
+            else: ok = False
         elif p == "/api/vest/price":
             try:
                 vp = float(q["price"])
