@@ -151,4 +151,16 @@ assert {r["key"]: r["usd"] for r in rows} == {k: v.get("usd") for k, v in reg.it
 assert all(r["kind"] is None or r["kind"] in bots.KINDS for r in rows) and [SC.ORDER.get(r["verdict"], 3) for r in rows] == sorted(SC.ORDER.get(r["verdict"], 3) for r in rows)
 assert json.loads(json.dumps(A.state()))["strategies"] == rows
 SC.FILE = "missing.json"; assert SC.rows() == rows
-print("strategy list: all checks passed (%d strategies)" % len(rows)); os._exit(0)
+print("strategy list: all checks passed (%d strategies)" % len(rows))
+
+# where you bought and sold on paper: a Vest trade at its exact price, an NQ-priced one on Vest's candle, only your own accounts
+nw = pd.Timestamp.now(tz=NY).floor("min"); e = int(nw.timestamp()); one = lambda **k: dict(dict(date=nw.strftime("%Y-%m-%d"), slot=e, mins=5, side="LONG", entry=100.0, exit=110.0, usd=2.5), **k)
+for x in A.BOTS.bots.values(): x.trades, x.pos = [], None
+A.vestfeed.bars = lambda *a: pd.DataFrame(dict(close=np.arange(30.0) + 500), index=pd.date_range(end=nw, periods=30, freq="min"))
+A.BOTS.bots["vest500"].trades = [one(), one(slot=e - 60, mkt="BTC")]; A.BOTS.bots["manual"].trades = [one(side="SHORT", usd=-1.0)]; A.BOTS.bots["scalper"].trades = [one()]
+A.BOTS.bots["vest500"].pos = dict(side=-1, entry=99.0, stop=109.0, target=79.0, qty=1, ts=str(nw), acct="vest")
+m = A.paper_marks("NAS100"); assert m["today"] == dict(n=2, won=1, usd=1.5) and len(m["marks"]) == 5 and len({x["id"] for x in m["marks"]}) == 5
+v = [x for x in m["marks"] if x["id"].startswith("vest500")]; assert [(x["t"], x["buy"], x["price"]) for x in v] == [(e - 300, True, 100.0), (e, False, 110.0), (e, False, 99.0)] and v[1]["result"] == "+$2.50"
+q = [x for x in m["marks"] if x["id"].startswith("manual")]; assert [(x["buy"], x["price"], x["fill"]) for x in q] == [(False, 524.0, 100.0), (True, 529.0, 110.0)]
+assert len(A.paper_marks("BTC")["marks"]) == 2
+print("paper buy and sell marks: all checks passed"); os._exit(0)

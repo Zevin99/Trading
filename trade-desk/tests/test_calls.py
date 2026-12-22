@@ -28,6 +28,19 @@ for i in range(300, n + 1):
     w = q.iloc[:i]; now = w.index[-1] + 15 * M; L.follow("NAS100", {15: w.tail(501)}); L.update("NAS100", "ote", calls.ote_signals(w)[0], now, now)
 want = [a for a in full if a > q.index[300] + 0 * M]; got = [pd.Timestamp(r["at"]) for r in L.rows]
 assert len(got) >= 5 and set(got) <= set(full) and len(set(want) - set(got)) <= 1 and all(abs(r["stop"] - full[pd.Timestamp(r["at"])]["stop"]) < 1e-9 and r["live"] for r in L.rows)
+# ---- learning: skips what keeps losing, never on hindsight, and stops skipping when that costs money
+from engine import calllearn as K
+at = T("2026-11-05 10:00"); a1 = K.conditions(q, at, 1, 50.0); z = q.copy(); z.loc[z.index > at - 15 * M] *= 1.5; assert set(a1) == set(K.FEATS) and K.conditions(z, at, 1, 50.0) == a1      # later candles change nothing
+E = calls.Calls(os.path.join(tempfile.mkdtemp(), "c.json")); d0 = T("2026-11-03 10:00"); E.seen["NAS100-zone"] = (d0 - M).isoformat(); names = []
+def one(i, side, win):
+    at = d0 + i * 30 * M; s = dict(strat="zone", side=side, entry=100., stop=100. - 10 * side, target=100. + 15 * side, at=at); new = E.update("NAS100", "zone", [s], at, at, q)
+    px = (100 + 15 * side) if win else (100 - 10 * side); fr = pd.DataFrame([[100., max(100., px), min(100., px), px]], columns=["open", "high", "low", "close"], index=[at]); return new[0], E.follow("NAS100", {1: fr}, 0.0, 0.0)[0]
+for i in range(50): new, dn = one(i, 1 if i % 2 else -1, bool(i % 2) if i % 10 else True)      # shorts lose, longs win
+k = E.learned("NAS100", "zone"); assert any(d["value"] == "SHORT" for d in k["skips"]) and any(d["value"] == "LONG" for d in k["keeps"]) and not k["off"]
+assert E.rows[1]["skip"] is None and dn["lesson"].startswith("RIGHT") and "SHORT calls" in E.skip("NAS100", "zone", dict(side="SHORT")) and E.skip("NAS100", "zone", dict(side="LONG", session="x")) is None
+assert any(r["lesson"].startswith("WRONG") for r in E.rows) and calls.Calls(E.path).learned("NAS100", "zone") == k and json.dumps(E.score())
+for r in E.rows[:24]: r["skip"] = "x"; r["r"] = 1.0
+assert E.learned("NAS100", "zone")["off"] and E.skip("NAS100", "zone", dict(side="SHORT")) is None
 print("mascot calls: all checks passed (%d calls replayed)" % len(got))
 
 # ---- leader account, adding and removing copies

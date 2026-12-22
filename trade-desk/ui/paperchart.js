@@ -63,6 +63,7 @@
   }
 
   function mkt() { var p = location.pathname.toUpperCase(); return p.indexOf("BTC") >= 0 ? "BTC" : (p.indexOf("GOLD") >= 0 || p.indexOf("XAU") >= 0) ? "GOLD" : "NAS100"; }
+  function lastFromApp() { if (P.app.market && SYM[mkt()].test(P.app.market) && /Vest live/.test(P.app.via || "")) P.live = P.app.px; }
   function readMid() {                      // the "Mid Price" Vest shows above its chart
     var best = null;
     document.querySelectorAll("div,span,p").forEach(function (n) {
@@ -113,8 +114,50 @@
     return { zones: zones.filter(function (z) { return z.alive; }), sigs: sigs, open: open };
   }
 
+  // ---- 2b. your paper buys and sells on Vest's OWN chart (drawn on this screen only; nothing is saved or sent to Vest)
+  var V = { win: null, key: "", ids: {}, lines: [], lineKey: "", busy: false };
+  function chartApi() {
+    var fr = document.querySelectorAll("iframe");
+    for (var i = 0; i < fr.length; i++) { try { var w = fr[i].contentWindow; if (w && w.tradingViewApi && w.tradingViewApi.activeChart) return { win: w, chart: w.tradingViewApi.activeChart() }; } catch (e) {} }
+    return null;
+  }
+  function gone(o) { try { o.remove(); } catch (e) {} }
+  function clearMarks() { Object.keys(V.ids).forEach(function (k) { gone(V.ids[k]); }); V.lines.forEach(gone); V.ids = {}; V.lines = []; V.lineKey = ""; }
+  async function markChart() {
+    if (V.busy || !P.marks) return; V.busy = true;
+    try {
+      var a = chartApi(); if (!a) return;
+      var c = a.chart, res = String(c.resolution()), key = c.symbol() + "|" + res + "|" + mkt();
+      if (a.win !== V.win) { V.ids = {}; V.lines = []; V.lineKey = ""; V.win = a.win; V.key = key; }
+      if (key !== V.key) { clearMarks(); V.key = key; }
+      if (P.marketOf !== mkt() || !SYM[mkt()].test(c.symbol())) { clearMarks(); return; }
+      var step = /^\d+$/.test(res) ? +res * 60 : 60, want = {};
+      for (var i = 0; i < P.marks.marks.length; i++) {
+        var m = P.marks.marks[i]; want[m.id] = 1; if (V.ids[m.id]) continue;
+        var col = m.buy ? "#22c55e" : "#ef4444", e = await c.createExecutionShape({ disableUndo: true });
+        V.ids[m.id] = e;
+        e.setText((m.buy ? "BOUGHT " : "SOLD ") + fmt(m.fill) + (m.result ? "  " + m.result : "")).setTooltip("PAPER, " + m.text).setTextColor(col).setArrowColor(col)
+          .setDirection(m.buy ? "buy" : "sell").setTime(Math.floor(m.t / step) * step).setPrice(m.price);
+        try { e.setFont("bold 14px Arial").setArrowHeight(14).setArrowSpacing(3); } catch (x) {}
+      }
+      Object.keys(V.ids).forEach(function (k) { if (!want[k]) { gone(V.ids[k]); delete V.ids[k]; } });
+      var pos = P.paper && P.paper.pos; if (pos && (pos.market || "NAS100") !== mkt()) pos = null;
+      var lk = pos ? [pos.side, pos.entry, pos.stop, pos.target].join() : "";
+      if (lk !== V.lineKey) {
+        V.lines.forEach(gone); V.lines = []; V.lineKey = lk;
+        var L = pos ? [["PAPER " + (pos.side > 0 ? "LONG" : "SHORT"), pos.entry, pos.side > 0 ? "#22c55e" : "#ef4444", 0], ["PAPER stop", pos.stop, "#ef4444", 2], ["PAPER target", pos.target, "#22c55e", 2]] : [];
+        for (var j = 0; j < L.length; j++) if (L[j][1] != null) {
+          var o = await c.createOrderLine({ disableUndo: true }); V.lines.push(o);
+          o.setText(L[j][0]).setQuantity("").setPrice(L[j][1]).setLineColor(L[j][2]).setLineStyle(L[j][3]).setBodyBorderColor(L[j][2]).setBodyTextColor(L[j][2]).setBodyBackgroundColor("#0c1016").setEditable(false).setCancellable(false);
+          try { o.setBodyFont("bold 12px Arial"); } catch (x) {}
+        }
+      }
+    } catch (e) { P.markErr = String(e && e.message || e).slice(0, 120); } finally { V.busy = false; }
+  }
+  window.__ppMarks = function () { return { marks: Object.keys(V.ids).length, lines: V.lines.length, error: P.markErr || null }; };
+
   // ---- 3. the overlay
-  var root, cv, cx, bar, info, toggleBtn;
+  var root, cv, cx, bar, info, toggleBtn, quick;
   function chartRect() {
     var best = null, area = 0;
     document.querySelectorAll("iframe,canvas").forEach(function (n) {
@@ -132,14 +175,18 @@
       "#ppx .tb b{color:#f0a37f}#ppx .tb .sp{flex:1}#ppx button{height:24px;border-radius:5px;border:1px solid #2b3340;background:#161c25;color:#e6e9ee;font:600 11.5px Segoe UI,sans-serif;padding:0 10px;cursor:pointer}" +
       "#ppx button.buy{background:#15803d;border-color:#16a34a}#ppx button.sell{background:#b91c1c;border-color:#dc2626}#ppx .src{color:#8a94a3;font-size:11px}" +
       "#ppx canvas{position:absolute;left:0;top:34px}#ppx .info{position:absolute;left:8px;bottom:6px;color:#a3acb9;font-size:11.5px;pointer-events:none}" +
-      "#ppxt{position:fixed;z-index:2147483601;height:24px;border-radius:5px;border:1px solid #d97757;background:#14110d;color:#f0a37f;font:700 11px Segoe UI,sans-serif;padding:0 9px;cursor:pointer}";
+      "#ppq{position:fixed;z-index:2147483601;display:flex;align-items:center;gap:5px;background:#14110df2;border:1px solid #d97757;border-radius:7px;padding:3px 6px;font:600 11px Segoe UI,sans-serif;color:#e6e9ee;white-space:nowrap}#ppq b{color:#f0a37f}" +
+      "#ppq button{height:22px;border-radius:5px;border:1px solid #2b3340;background:#161c25;color:#e6e9ee;font:600 11px Segoe UI,sans-serif;padding:0 8px;cursor:pointer}#ppq .buy{background:#15803d}#ppq .sell{background:#b91c1c}";
     document.head.appendChild(css);
     root = document.createElement("div"); root.id = "ppx";
     root.innerHTML = '<div class="tb"><b>PAPER</b><span>chart</span><span class="src"></span><span class="sp"></span>' +
       '<button class="buy">Buy</button><button class="sell">Sell</button><button class="flat">Flat</button><span class="acct src"></span></div><canvas></canvas><div class="info"></div>';
     document.body.appendChild(root);
     cv = root.querySelector("canvas"); cx = cv.getContext("2d"); info = root.querySelector(".info");
-    toggleBtn = document.createElement("button"); toggleBtn.id = "ppxt"; document.body.appendChild(toggleBtn);
+    quick = document.createElement("div"); quick.id = "ppq";
+    quick.innerHTML = '<button class="t"></button><b>PAPER</b><button class="buy">Buy</button><button class="sell">Sell</button><button class="flat">Flat</button><span></span>';
+    document.body.appendChild(quick); toggleBtn = quick.querySelector(".t");
+    ["buy", "sell", "flat"].forEach(function (k) { quick.querySelector("." + k).onclick = function () { order(k === "flat" ? "flatten" : k); }; });
     toggleBtn.onclick = function () { P.on = !P.on; layout(); };
     function order(a) {
       var px = lastPrice(); if (!px) return;
@@ -152,15 +199,17 @@
     layout(); setInterval(layout, 1000); setInterval(tick, 4000); setTimeout(tick, 1500);
   }
   var flashT = null;
-  function flash(t) { P.flash = t; clearTimeout(flashT); flashT = setTimeout(function () { P.flash = null; draw(); }, 4000); draw(); }
-  function lastPrice() { var b = P.bars; return b.length ? b[b.length - 1][4] : readMid(); }
+  function flash(t) { P.flash = t; setTimeout(layout, 0); clearTimeout(flashT); flashT = setTimeout(function () { P.flash = null; draw(); }, 4000); draw(); }
+  function lastPrice() { var b = P.bars; return P.feed && b.length ? b[b.length - 1][4] : readMid() || P.live || (b.length ? b[b.length - 1][4] : null); }
   function fmt(v) { return (+v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function layout() {
     if (!root) return;
     var r = chartRect();
-    if (!r) { root.style.display = "none"; toggleBtn.style.display = "none"; return; }
-    toggleBtn.style.display = "block"; toggleBtn.style.left = (r.left + 8) + "px"; toggleBtn.style.top = (r.top + (P.on ? 40 : 8)) + "px";
+    if (!r) { root.style.display = "none"; quick.style.display = "none"; return; }
+    quick.style.display = "flex"; quick.style.left = Math.max(4, Math.min(innerWidth - quick.offsetWidth - 4, r.left + 8)) + "px"; quick.style.top = Math.max(2, r.top + r.height - quick.offsetHeight - 34) + "px";
     toggleBtn.textContent = P.on ? "Show Vest chart" : "Show PAPER chart";
+    var td = P.marks && P.marks.today;                       // today's tally of your own paper trades
+    quick.querySelector("span").textContent = P.flash || (td ? "Today: " + td.n + " trade" + (td.n === 1 ? "" : "s") + ", " + td.won + " won, " + (td.usd >= 0 ? "+$" : "-$") + Math.abs(td.usd).toFixed(2) : "");
     root.style.display = P.on ? "block" : "none";
     var mc = document.getElementById("ppmc");                 // the mascot's card would cover the overlay's buttons
     if (P.on && mc) mc.style.display = "none";
@@ -232,6 +281,13 @@
       cx.save(); cx.strokeStyle = col; cx.setLineDash(dash || []); cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(L, y(v)); cx.lineTo(W - R, y(v)); cx.stroke(); cx.restore();
       cx.fillStyle = col; cx.fillRect(W - R + 1, y(v) - 9, R - 2, 18); cx.fillStyle = "#06100a"; cx.font = "bold 11px Segoe UI"; cx.fillText(lab + " " + fmt(v), W - R + 4, y(v) + 4);
     }
+    if (P.marks && P.marketOf === mkt()) P.marks.marks.forEach(function (m) {                // where YOU bought and sold
+      var i = -1; for (var q2 = 0; q2 < n; q2++) if (bars[q2][0] <= m.t * 1000) i = q2; if (i < 0 || i === 0 && m.t * 1000 < bars[0][0]) return;
+      var xx = x(i), yy = y(m.price), s = m.buy ? 1 : -1, col = m.buy ? "#22c55e" : "#ef4444", lab = (m.buy ? "YOU BOUGHT " : "YOU SOLD ") + fmt(m.fill) + (m.result ? "  " + m.result : "");
+      cx.fillStyle = col; cx.strokeStyle = "#fff"; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(xx, yy); cx.lineTo(xx - 7, yy + 13 * s); cx.lineTo(xx + 7, yy + 13 * s); cx.closePath(); cx.fill(); cx.stroke();
+      cx.font = "bold 12px Segoe UI"; var tw = cx.measureText(lab).width, lx = Math.min(W - R - tw - 8, Math.max(L, xx - tw / 2)), ly = yy + (m.buy ? 28 : -19);
+      cx.fillStyle = col; cx.fillRect(lx - 4, ly - 12, tw + 8, 17); cx.fillStyle = "#06100a"; cx.fillText(lab, lx, ly);
+    });
     var px = bars[n - 1][4];
     line(px, "#9ca3af", [2, 3], "now");
     if (pos) {                                                 // your paper position
@@ -250,7 +306,9 @@
 
   if (!TOP) return;                        // frames stop here: hooks only
   window.addEventListener("message", function (e) { var d = e.data; if (d && d.__ppBars && typeof d.url === "string") remember(d.url, d.body); });
-  window.__ppPaper = function (d) { if (!d) return; P.app = d.chart || P.app; P.paper = d.paper || P.paper; draw(); };
+  window.__ppPaper = function (d) { if (!d) return; P.app = d.chart || P.app; P.paper = d.paper || P.paper;
+    if (d.marks) { P.marks = d.marks; P.marketOf = d.market || mkt(); } if (!P.feed && P.app) lastFromApp(); layout(); draw(); markChart(); };
+  setInterval(markChart, 4000);
   var prevMascot = window.__ppMascot;
   window.__ppMascot = function (d) { if (prevMascot) prevMascot(d); window.__ppPaper(d); };
   build();

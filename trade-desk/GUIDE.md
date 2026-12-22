@@ -110,5 +110,10 @@ The built-in browser uses Chromium, the engine Google Chrome is built on. **Open
 ## The mascot's calls
 The mascot reads Vest's own live candles and uses your two strategies, **OTE + iFVG** and **FVG Zone Killer**. A bubble above it says **LONG NOW** or **SHORT NOW** with the entry, stop, target and size. If you are late it says so. Every call is scored under **Mascot calls** on the dashboard. Over 9 years of NQ neither strategy was a proven winner, so practise on paper until the score says otherwise. It never places a trade.
 
+He learns from every finished call: he writes down what went right or wrong, keeps conditions that win beyond luck and skips ones that keep losing (20 or more calls). Skipped calls are still followed, and skipping turns itself off if they would have won.
+
+## Where you bought and sold
+When you buy or sell on paper, Vest's own live chart shows it: a green BOUGHT arrow and a red SOLD arrow with the price and the profit or loss, and lines for your open trade, its stop and its target. The PAPER bar on the chart has Buy, Sell and Flat, and counts today's trades. These marks are only on your screen. No real order is sent.
+
 ## Copy bots
 Ten copy bots run by themselves on paper. Each repeats its leader's closed trades on its own account, at that website's costs. Pick a **Leader account** and all of them follow it: a bot, a strategy book or your own manual account. **+ Add copy** adds one, **x** or **Remove** deletes one. Copies of one leader win and lose together.

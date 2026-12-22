@@ -235,13 +235,13 @@ def make_calls(key):
         if r["r"] is not None and not any(j["id"] == r["id"] for j in MJ):
             t = pd.Timestamp(r["at"]); hh = t.hour * 60 + t.minute
             MJ.append(dict(id=r["id"], market=key, strat=r["strat"], side="LONG" if r["side"] > 0 else "SHORT", half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)),
-                           date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), usd=r["r"], result="%s: %s" % (callmod.NAMES[r["strat"]], r["status"])))
+                           date=t.strftime("%Y-%m-%d"), slot=int(t.timestamp()), usd=r["r"], lesson=r["lesson"], result="%s%s: %s" % ("skipped, " if r.get("skip") else "", callmod.NAMES[r["strat"]], r["status"])))
             del MJ[:-2000]; safeio.dump(MJ, MJ_PATH)
     sigs, WAIT[key] = callmod.ote_signals(fr[15])
-    CALLS.update(key, "ote", sigs, fr[15].index[-1] + pd.Timedelta(minutes=15), now)
+    CALLS.update(key, "ote", sigs, fr[15].index[-1] + pd.Timedelta(minutes=15), now, fr[15])
     lz = live_zones(key)
     if lz and lz["via"] == "Vest live":
-        CALLS.update(key, "zone", [dict(strat="zone", side=s["side"], entry=s["entry"], stop=s["stop"], target=s["target"], at=s["at"] + pd.Timedelta(minutes=1)) for s in lz["sigs"]], lz["last"] + pd.Timedelta(minutes=1), now)
+        CALLS.update(key, "zone", [dict(strat="zone", side=s["side"], entry=s["entry"], stop=s["stop"], target=s["target"], at=s["at"] + pd.Timedelta(minutes=1)) for s in lz["sigs"]], lz["last"] + pd.Timedelta(minutes=1), now, fr[15])
     if fr[1].index[-1] > now - pd.Timedelta(minutes=6): BOTS.vest_tick(key, px)     # Vest paper positions keep their stops without the browser
 
 
@@ -255,11 +255,6 @@ def calls_loop():
             except Exception as ex:
                 if bad.get(key) != str(ex): log("calls %s:" % key, ex); bad[key] = str(ex)
         n += 1; time.sleep(10)
-
-
-def mascot_rules(key):
-    own = [j for j in MJ if j["market"] == key]
-    return own, [r for r in desk.learn(own)[1] if r["feature"] in ("half_hour", "side")]
 
 
 def mascot_signal(market="NAS100"):
@@ -276,11 +271,9 @@ def mascot_signal(market="NAS100"):
         try: px = float(vestfeed.bars(key, "1m").close.iloc[-1]); live = market_bars(key)[2]
         except Exception: px, live = None, False
         risk = abs(c0["entry"] - c0["stop"]); ran = sd * (px - c0["entry"]) / risk if px else 0.0
-        t = pd.Timestamp(c0["at"]); hh = t.hour * 60 + t.minute; feat = dict(side=word, half_hour="%02d:%02d" % (hh // 60, 30 * ((hh % 60) // 30)))
-        hit = [r for r in mascot_rules(key)[1] if feat.get(r["feature"]) == r["value"]]
         levels = "stop <b>%s</b> &middot; target <b>%s</b>" % (fmt(c0["stop"]), fmt(c0["target"]))
         if not live: data = dict(id=c0["id"] + "-stale", side="WAIT", html="Vest's live prices are paused, so I can't time a trade. My open call: %s from %s." % (word, fmt(c0["entry"])))
-        elif hit: data = dict(id=c0["id"] + "-skip", side="SKIP", html="<b style='color:#fbbf24'>SKIP</b> this %s at %s: %s = %s keeps losing for me (%d calls, %.2fR each)." % (word, fmt(c0["entry"]), hit[0]["feature"].replace("_", " "), hit[0]["value"], hit[0]["n"], hit[0]["avg"]))
+        elif c0.get("skip"): data = dict(id=c0["id"] + "-skip", side="SKIP", html="<b style='color:#fbbf24'>SKIP</b> this %s at %s. I learned that %s." % (word, fmt(c0["entry"]), c0["skip"]))
         elif age <= callmod.FRESH[c0["strat"]] and abs(ran) < 0.35:
             v = botmod.trade_plan(sd, c0["entry"], c0["stop"], "Vest $500")
             data = dict(id=c0["id"], side=word, now=True, html="<b style='color:%s;font-size:20px'>%s NOW</b> %s at <b>%s</b><br>%s<br>Your $500 Vest account: %.3f units (%.1fx), risking $%.2f<br><span style='opacity:.75'>%s, %s. %s</span>"
@@ -288,9 +281,39 @@ def mascot_signal(market="NAS100"):
         else:
             data = dict(id=c0["id"] + "-hold", side="HOLD", html="<b style='color:%s'>%s since %s</b> from %s, now %+.1fR<br>%s<br><b>Too late to enter.</b> Wait for my next call. <span style='opacity:.75'>%s</span>" % (col, word, at, fmt(c0["entry"]), ran, levels, name))
     elif last and now - pd.Timestamp(last["end"]) < pd.Timedelta(minutes=20):
-        data = dict(id=last["id"] + "-" + last["status"], side="DONE", html="My last %s from %s: <b>%s</b>, %+.2fR after costs. Waiting for the next one." % ("LONG" if last["side"] > 0 else "SHORT", fmt(last["entry"]), last["status"], last["r"]))
+        data = dict(id=last["id"] + "-" + last["status"], side="DONE", html="My last %s from %s: <b>%s</b>, %+.2fR after costs.<br>%s" % ("LONG" if last["side"] > 0 else "SHORT", fmt(last["entry"]), last["status"], last["r"], last.get("lesson", "")))
     SIGNAL["by"][key] = (time.time(), data)
     return data
+
+
+def paper_marks(key):
+    """The user's own paper trades on this market for Vest's chart: when and where they bought and sold, and today's tally."""
+    import pandas as pd
+    now = time.time(); today = pd.Timestamp.now(tz=desk.NY).strftime("%Y-%m-%d"); out = []; n = won = 0; usd = 0.0
+    try: vb = vestfeed.bars(key, "1m").close
+    except Exception: vb = None
+    def at(ts, price, vest):                                  # NQ accounts fill at NQ prices: put the mark on Vest's candle instead
+        if vest: return price
+        if vb is None: return None
+        i = vb.index.searchsorted(pd.Timestamp(ts, unit="s", tz="UTC"), side="right") - 1
+        return float(vb.iloc[i]) if i >= 0 and ts - vb.index[i].timestamp() < 900 else None
+    def add(i, ts, buy, price, vest, text, **k):
+        y = at(ts, price, vest)
+        if y is not None: out.append(dict(id=i, t=int(ts), buy=buy, price=round(y, 2), fill=round(price, 2), text=text, **k))
+    for bid, b in list(BOTS.bots.items()):
+        if b.kind != "manual": continue
+        lab, vest = BOTS.meta[bid]["label"], b.vest()
+        for t in b.trades[-60:]:
+            if t.get("mkt", "NAS100") != key or t.get("mins") is None: continue
+            if t["date"] == today: n += 1; won += t["usd"] > 0; usd += t["usd"]
+            if now - t["slot"] > 3 * 86400: continue
+            long = t["side"] == "LONG"; i = "%s-%s" % (bid, t["slot"]); res = "%s$%.2f" % ("+" if t["usd"] >= 0 else "-", abs(t["usd"]))
+            add(i + "-in", t["slot"] - 60 * t["mins"], long, t["entry"], vest, lab)
+            add(i + "-out", t["slot"], not long, t["exit"], vest, lab, result=res)
+        p = b.pos
+        if p and p.get("market", "NAS100") == key:
+            add("%s-open-%s" % (bid, p["ts"]), pd.Timestamp(p["ts"]).timestamp(), p["side"] > 0, p["entry"], vest, lab)
+    return dict(marks=out[-60:], today=dict(n=n, won=int(won), usd=round(usd, 2)))
 
 
 def ote_line(key):
@@ -303,7 +326,8 @@ def ote_line(key):
 
 
 def score_lines(key):
-    return ["%s live score: <b>%d won of %d</b>, %+.2fR a trade over %d day%s: %s" % (s["name"], s["won"], s["n"], s["avg"], s["days"], "" if s["days"] == 1 else "s", s["verdict"]) for s in CALLS.score(key) if s["n"]]
+    return ["%s live score: <b>%d won of %d</b>, %+.2fR a trade over %d day%s: %s" % (s["name"], s["won"], s["n"], s["avg"], s["days"], "" if s["days"] == 1 else "s", s["verdict"]) for s in CALLS.score(key) if s["n"]] + [
+            "Learned: I skip %s because they lose (%d calls, %+.2fR each)." % (d["words"], d["n"], d["avg"]) for s in CALLS.score(key) for d in s["skips"][:1]]
 
 
 def mascot_lines(market="NAS100"):
@@ -694,7 +718,7 @@ def journal_rows():
         rows.append(dict(date=j.get("date", ""), time="", source="Mascot call", kind="signal", account="-", market=j.get("market", ""),
                          side=j.get("side", ""), qty="", entry=None, exit=None, pts=None, usd=j.get("usd"), result=j.get("result", "") + " (in R)",
                          counted="call", half_hour=j.get("half_hour", ""), with_trend="", day_type="", slot=j.get("slot", 0),
-                         lesson=("RIGHT: the call reached its target. Kept." if j.get("usd", 0) > 0 else "WRONG: price hit the stop before the target%s." % (
+                         lesson=j.get("lesson") or ("RIGHT: the call reached its target. Kept." if j.get("usd", 0) > 0 else "WRONG: price hit the stop before the target%s." % (
                              "; %s calls in the %s half hour keep losing" % (j.get("market", ""), j.get("half_hour", "")) if sum(1 for k in MJ if k.get("market") == j.get("market") and k.get("half_hour") == j.get("half_hour") and k.get("usd", 0) <= 0) >= 3 else ""))))
     rows.sort(key=lambda r: (r["date"], r.get("time") or "", r.get("slot") or 0), reverse=True)
     return rows
@@ -777,8 +801,8 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/api/mascot"):
             on = bool(SETTINGS.get("mascot", True))
             sig = None
+            mkt = self.path.split("m=")[1].split("&")[0] if "m=" in self.path else "NAS100"
             if on:
-                mkt = self.path.split("m=")[1].split("&")[0] if "m=" in self.path else "NAS100"
                 try: sig = mascot_signal(mkt)
                 except Exception: sig = None
             wtb = None
@@ -791,12 +815,15 @@ class H(BaseHTTPRequestHandler):
                 v = vb.view(BOTS.price_for(vb))
                 paper = dict(pos=v["pos"], capital=v["acct"].get("capital"), left=v["acct"].get("drawdown_left"), day=v["day"], status=v["acct"]["status"],
                              risk=float(SETTINGS.get("vest_risk_usd", 3)), stop_pts=float(vb.params.get("stop", 10)), target_pts=float(vb.params.get("target", 20)))
+            marks = None
+            try: marks = paper_marks(market_of(mkt))
+            except Exception as ex: log("paper marks:", ex)
             lines = mascot_lines(mkt) if on else []
             if on:
                 journal_read(mkt, sig, wtb, lines, paper)
                 try: scan_market(market_of(mkt), (sig or {}).get("side") if sig and sig.get("side") in ("LONG", "SHORT") else None)
                 except Exception: pass
-            return self.send(json.dumps(clean(dict(enabled=on, lines=lines, signal=sig, chart=wtb, paper=paper))))
+            return self.send(json.dumps(clean(dict(enabled=on, lines=lines, signal=sig, chart=wtb, paper=paper, marks=marks, market=market_of(mkt)))))
         if self.path.startswith("/api/ping"):                  # how long since a dashboard last asked (does not count as asking)
             return self.send(json.dumps(dict(since=time.time() - STAMP.get("t", 0))))
         if self.path.startswith("/api/state"):
