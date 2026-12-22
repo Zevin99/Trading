@@ -8,6 +8,7 @@ INFO = {   # name in the registry: label, bot kind in the app (None = no bot), t
     "volume_spike_breakout": ("Volume Spike", "volspike", "Follow a 5-minute breakout on 3x normal volume. Target 3R."),
     "fvg_zone_killer": ("FVG Zone Killer", "zonekiller", "5-minute gap zones, entered on a 1-minute rejection."),
     "nq_opening_range_30": ("Opening Range 30", "orb30", "First break of the 9:30-10:00 range, either way. Out at 15:55."),
+    "vwap_ote_reversal": ("VWAP & OTE Reversal", None, "62-79% pullback that turns back at VWAP, until 11:30. Our version: the original rules were not available."),
     "ote_ifvg": ("OTE + iFVG", None, "Retracement entry confirmed by an inverted fair value gap."),
 }
 ORDER = {"PASSED": 0, "WATCH": 1, "FAILED": 2}
