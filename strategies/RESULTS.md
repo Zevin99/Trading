@@ -1,9 +1,10 @@
 # Strategy results
 
-NQ, 9 years, 1 MNQ, fees and slippage included. 8726 versions have been tried on this data, so passing takes t >= 4.26.
+NQ, 9 years, 1 MNQ, fees and slippage included. 8841 versions have been tried on this data, so passing takes t >= 4.26.
 
 | Strategy | Verdict | Trades | Win | Profit | Worst drawdown | Winning years | t | First 60% / next 20% / last 20% (pts per trade) | 2010-2017, never used to pick (pts per trade) |
 |---|---|---|---|---|---|---|---|---|---|
 | volume_spike_breakout | **WATCH** | 660 | 41% | +$13,549 | $1,718 | 8/10 | 2.70 | +5.3 / +10.5 / +27.9 | +0.5 (t 0.25, 1210 trades, 4/8 years) |
 | fvg_zone_killer | **FAILED** | 1256 | 44% | +$3,912 | $4,035 | 5/9 | 1.36 | +5.7 / -0.8 / -3.0 | +0.0 (t 0.00, 1174 trades, 4/8 years) |
+| nq_opening_range_30 | **FAILED** | 2226 | 45% | +$10,893 | $8,710 | 5/10 | 0.91 | +0.1 / +10.4 / +1.3 | -5.2 (t -1.97, 1839 trades, 0/8 years) |
 | ote_ifvg | **FAILED** | 1424 | 24% | -$5,670 | $17,735 | 3/10 | -0.63 | -1.5 / -10.7 / +5.2 | -4.4 (t -1.44, 1148 trades, 1/8 years) |
