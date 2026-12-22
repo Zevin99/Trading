@@ -1,8 +1,8 @@
 """Volume Spike bot, bot restart and auto-update rules, without internet: python tests/test_auto.py"""
-import os, sys, tempfile, time
+import json, os, sys, tempfile, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np, pandas as pd
-from engine import bots, volspike as V
+from engine import bots, orb30 as R, volspike as V
 
 NY = "America/New_York"
 rng = np.random.default_rng(3); rows = []; px = 20000.0
@@ -36,11 +36,28 @@ n = len(b.trades); b._vs_t = 0; b.step(feed, {}); assert len(b.trades) == n     
 b2 = bots.Bot("v", "volspike", folder); b2._vs_t = 0; b2.step(feed, {}); assert len(b2.trades) == n   # nor after a restart
 b.set_params(dict(qty=5, stop=1)); assert "qty" not in b.params                    # rules are locked
 
+# Opening Range 30: same guarantees
+full2, _, _ = R.trades(feed, 0.9, 0.5)
+assert len(full2) > 20 and len({t["ts"].date() for t in full2}) == len(full2)      # at most one a day
+for t in full2:
+    g = feed[feed.index.normalize() == t["ts"].normalize()]; r = g[(g.index.hour * 60 + g.index.minute >= 570) & (g.index.hour < 10)]
+    assert t["stop"] == (r.low.min() if t["side"] == 1 else r.high.max()) and 600 <= t["ts"].hour * 60 + t["ts"].minute < 750
+for cut in range(len(feed) - 2300, len(feed), 41):
+    part, live, _ = R.trades(feed.iloc[:cut], 0.9, 0.5)
+    assert [(t["ts"], t["exit"], t["why"]) for t in part] == [(t["ts"], t["exit"], t["why"]) for t in full2[:len(part)]], cut
+    if live: assert (live["ts"], live["entry"], live["stop"]) == tuple(full2[len(part)][k] for k in ("ts", "entry", "stop"))
+o = bots.Bot("o", "orb30", folder); o.start(); o.started = days[30].tz_localize(NY).isoformat(); o.step(feed, {})
+want = [t for t in full2 if t["ts"] >= days[30].tz_localize(NY)]
+assert [t["key"] for t in o.trades] == [str(t["ts"]) for t in want] and want and all(t["target_pts"] is None for t in o.trades)
+n = len(o.trades); o = bots.Bot("o", "orb30", folder); o._vs_t = 0; o.step(feed, {}); assert len(o.trades) == n
+noon = days[-1].tz_localize(NY) + pd.Timedelta(hours=15); o._vs_t = 0; keep = bots.fetch
+bots.fetch = lambda *a, **k: feed[feed.index < noon]; o.trades = []; o.step(feed, {}); json.dumps(o.view(20000.0), default=str); bots.fetch = keep
+
 B = bots.Bots(tempfile.mkdtemp(), lambda: {})
-assert B.bots["volspike"].running                                                  # starts by itself
+assert B.bots["volspike"].running and B.bots["orb30"].running                                                  # starts by itself
 B.remove("volspike"); B2 = bots.Bots(B.folder, lambda: {}); assert "volspike" not in B2.bots   # stays removed
-assert not B2.revive(); B2.beat = time.time() - 999; assert B2.revive() and B2.gen == 1
-print("volume spike bot and restarts: all checks passed (%d trades)" % len(full))
+assert "orb30" in B2.bots; assert not B2.revive(); B2.beat = time.time() - 999; assert B2.revive() and B2.gen == 1
+print("locked-rules bots and restarts: all checks passed (%d trades)" % len(full))
 
 os.environ["NO_BROWSER"] = "1"
 import desk_app as A

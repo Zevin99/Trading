@@ -7,7 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from . import safeio, volspike
+from . import safeio, volspike, orb30
 from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime, keeps as keep_rules, review, bucket_stats
 
 KINDS = {
@@ -18,7 +18,9 @@ KINDS = {
     "manual": dict(name="Manual", params=dict(acct="MFFU 25K", qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
     "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
     "volspike": dict(name="Volume Spike", params=dict(acct="MFFU 25K")),      # rules and size are locked on purpose
+    "orb30": dict(name="Opening Range 30", params=dict(acct="MFFU 25K")),     # rules and size are locked on purpose
 }
+LOCKED = {"volspike": volspike, "orb30": orb30}                               # bots that replay a fixed rules module
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars. Tested on 9 years of NQ (34,560 versions): every version lost after costs; the old 5-bar / 6-pt default lost 2.4-4.1 pts a trade. Defaults are now the least-bad version (15 bars, 16-pt stop, 24-pt target, 1 a day), which still lost on unseen data. Paper only.",
     "trigger": "Fires once when a closed 1-minute bar closes above/below your price, then disarms. Set the price and press Start.",
@@ -26,6 +28,7 @@ NOTES = {
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
     "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
     "volspike": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ: 660 trades, 41% wins, about +$13,500 on 1 MNQ, worst drawdown $1,718. With the $250 risk limit: about +$7,500, worst drawdown $1,626. It was the best of 6,480 versions, and on 2010-2017, years it was not picked from, it made almost nothing (+0.5 points a trade, 4 of 8 years up): the edge is probably mostly luck. Trades about 6 times a month. A trade whose stop costs more than your risk limit is skipped but still tracked, not counted. Paper only.",
+    "orb30": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ with about 7 ticks of slippage: 2,244 trades, 45% wins, about +$12,700 on 1 MNQ, worst drawdown $8,589, and flat from 2018 to 2022. NOT proven: that could be luck, and the drawdown is far too big for a 25K account. Most 2026 trades cost more than a $250 risk limit: those are skipped but still tracked, not counted. Matches the TradingView forward test. Paper only.",
     "zonekiller": "Nasdaq fair value gaps only: 5-minute gap zones, entered on the 1-minute rejection, killed when price closes through. Tested on 9 years of NQ: NOT validated (best of 2,138 versions lost on unseen data; walk-forward -5.6 pt/trade). Paper only, to see how it does going forward.",
 }
 
@@ -162,7 +165,7 @@ class Bot:
         acct["total"] = acct["balance"] + acct["open_usd"]
         from .search import describe
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
-                    strategy=describe(self.book.g) if self.book else volspike.RULES if self.kind == "volspike" else None,
+                    strategy=describe(self.book.g) if self.book else LOCKED[self.kind].RULES if self.kind in LOCKED else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
                     log=list(reversed(self.log[-60:])), day=self.day_stats(),
@@ -314,8 +317,8 @@ class Bot:
     # ---------------------------------------------------------------- one step on new bars
     def step(self, df, books):
         with self._lock:
-            if self.kind == "volspike":
-                self._vol_spike(); return
+            if self.kind in LOCKED:
+                self._locked_rules(); return
             if df.empty:
                 return
             new = df if not self.last_ts else df[df.index > pd.Timestamp(self.last_ts)]
@@ -409,7 +412,7 @@ class Bot:
         self.error = self.book.s.get("error")
         self.save()
 
-    def _vol_spike(self):
+    def _locked_rules(self):
         """Replays the locked rules over the feed's closed 5-minute bars, so nothing is missed while the app was closed."""
         if not self.running or not self.started:
             self.status = "stopped"; return
@@ -417,7 +420,8 @@ class Bot:
         df = fetch("5m", "60d").iloc[:-1]                    # the newest bar may still be forming
         self._vs_t = time.time()
         t0 = pd.Timestamp(self.started)
-        closed, live, watch = volspike.trades(df, sim.FEE, sim.SLIP, since=t0)
+        mod, orb = LOCKED[self.kind], self.kind == "orb30"
+        closed, live, watch = mod.trades(df, sim.FEE, sim.SLIP, since=t0)
         limit, vest = float(PLAN["max_risk_usd"]), self.vest()
         size = lambda x: vest_units(x["entry"], x["stop"]) if vest else 1
         def risk_usd(x): return (abs(x["entry"] - x["stop"]) + sim.SLIP + sim.FEE) * (size(x) if vest else self.rules["usd_per_pt"])
@@ -433,10 +437,10 @@ class Bot:
                 usd = ((x["exit"] - x["entry"]) * x["side"] - float(PLAN["vest_fee_pct"]) / 100.0 * (x["entry"] + x["exit"])) * q
             else: usd = x["pts"] * self.rules["usd_per_pt"]
             rec = dict(key=key, date=d, slot=int(x["ts"].timestamp()), time=x["ts"].strftime("%H:%M"), side=name(x), entry=round(x["entry"], 2),
-                       exit=round(x["exit"], 2), pts=round(x["pts"], 2), usd=round(usd, 2), qty=q, why="%s (%.1fx volume)" % (x["why"], x["ratio"]),
+                       exit=round(x["exit"], 2), pts=round(x["pts"], 2), usd=round(usd, 2), qty=q, why=("%s (%.0f-pt range)" if orb else "%s (%.1fx volume)") % (x["why"], x["ratio"]),
                        mfe=round(x["mfe"], 2), mae=round(x["mae"], 2), mins=int((x["out"] - x["ts"]).total_seconds() // 60),
-                       stop_pts=round(abs(x["entry"] - x["stop"]), 2), target_pts=round(abs(x["target"] - x["entry"]), 2))
-            rec.update({k: v for k, v in self.features(x["side"], x["ts"], "volume spike").items() if k != "side"})
+                       stop_pts=round(abs(x["entry"] - x["stop"]), 2), target_pts=round(abs(x["target"] - x["entry"]), 2) if x["target"] is not None else None)
+            rec.update({k: v for k, v in self.features(x["side"], x["ts"], "opening range" if orb else "volume spike").items() if k != "side"})
             rec["lesson"] = review(rec, bucket_stats(self.trades))
             sn = self.seen.setdefault(d, {"seen": 0, "skipped": 0}); sn["seen"] += 1
             if too_big(x):
@@ -451,15 +455,16 @@ class Bot:
             self.running, self.status = False, "blown: stopped"; self.note("STOP", "the paper account is blown: reset it to start again"); self.save(); return
         if live and live["ts"] >= t0 and not too_big(live):
             self.pos = dict(side=live["side"], entry=live["entry"], stop=live["stop"], target=live["target"], qty=size(live), ts=str(live["ts"]),
-                            why="volume spike", acct="vest" if vest else "mffu", mfe=live["mfe"], mae=live["mae"], manual_vest=True)
+                            why="opening range" if orb else "volume spike", acct="vest" if vest else "mffu", mfe=live["mfe"], mae=live["mae"], manual_vest=True)
             if old != self.pos["ts"]:
-                self.note("ENTER", "%s @ %.2f, stop %.2f, target %.2f: %.1fx normal volume and a breakout" % (name(live), live["entry"], live["stop"], live["target"], live["ratio"]), live["ts"])
+                self.note("ENTER", "%s @ %.2f, stop %.2f, out at 15:55: broke the %.0f-pt opening range" % (name(live), live["entry"], live["stop"], live["ratio"]) if orb else
+                          "%s @ %.2f, stop %.2f, target %.2f: %.1fx normal volume and a breakout" % (name(live), live["entry"], live["stop"], live["target"], live["ratio"]), live["ts"])
         self.status = "in a %s position" % ("long" if self.pos["side"] == 1 else "short") if self.pos else "watching"
-        if watch and not self.pos and volspike.W0 <= watch["at"].hour * 60 + watch["at"].minute < volspike.W1:
+        if watch and not self.pos and (orb or mod.W0 <= watch["at"].hour * 60 + watch["at"].minute < mod.W1):
             m = watch["at"].floor("30min")
             if self._last_watch != m:
                 self._last_watch = m
-                self.note("WATCH", "volume %.1fx normal (needs 3x); breakout above %.2f or below %.2f" % (watch["ratio"], watch["hi"], watch["lo"]), watch["at"])
+                self.note("WATCH", ("opening range %.0f pts; breakout above %.2f or below %.2f" if orb else "volume %.1fx normal (needs 3x); breakout above %.2f or below %.2f") % (watch["ratio"], watch["hi"], watch["lo"]), watch["at"])
         self.save()
 
     def _copy(self, books):
@@ -519,7 +524,7 @@ class Bot:
             if "acct" in q and q["acct"] in ACCTS and q["acct"] != self.params.get("acct"):
                 self.params["acct"] = q["acct"]; self.trades, self.pos, self.shadow, self.seen = [], None, None, {}
                 if self.book: self.book.reset()
-                if self.kind == "volspike": self.started, self._vs_t = pd.Timestamp.now(tz=NY).isoformat(), 0
+                if self.kind in LOCKED: self.started, self._vs_t = pd.Timestamp.now(tz=NY).isoformat(), 0
                 self.note("ACCT", "now trading the %s paper account (fresh record)" % q["acct"])
             for k, v in q.items():
                 if k not in self.params or k == "acct": continue
@@ -559,11 +564,12 @@ class Bots:
         if zk_genome and not any(m["kind"] == "zonekiller" for m in ids):
             ids.insert(0, dict(id="zonekiller", kind="zonekiller", label="FVG Zone Killer"))
         os.makedirs(folder, exist_ok=True)
-        added = os.path.join(folder, "volspike.added")       # added once, already running; stays gone if you remove it
-        if not os.path.exists(added):
-            if not any(m["kind"] == "volspike" for m in ids): ids.insert(0, dict(id="volspike", kind="volspike", label="Volume Spike"))
-            p_ = os.path.join(folder, "bot_volspike.json")
-            if not os.path.exists(p_): safeio.dump(dict(kind="volspike", params=dict(KINDS["volspike"]["params"]), running=True, started=pd.Timestamp.now(tz=NY).isoformat()), p_)
+        for k in LOCKED:                                     # added once, already running; stays gone if you remove it
+            added = os.path.join(folder, k + ".added")
+            if os.path.exists(added): continue
+            if not any(m["kind"] == k for m in ids): ids.insert(0, dict(id=k, kind=k, label=KINDS[k]["name"]))
+            p_ = os.path.join(folder, "bot_%s.json" % k)
+            if not os.path.exists(p_): safeio.dump(dict(kind=k, params=dict(KINDS[k]["params"]), running=True, started=pd.Timestamp.now(tz=NY).isoformat()), p_)
             open(added, "w").close()
         self.meta = {m["id"]: m for m in ids}
         self.bots = {m["id"]: Bot(m["id"], m["kind"], folder, genome=zk_genome) for m in ids}
@@ -634,7 +640,7 @@ class Bots:
         self.vest_px[market] = (float(price), time.time())
         for b in list(self.bots.values()):
             ps = b.pos
-            if b.kind == "volspike" or not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
+            if b.kind in LOCKED or not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
             with b._lock:
                 s = ps["side"]; px = float(price); b.track(ps, px, px)
                 if ps.get("stop") is not None and ((s == 1 and px <= ps["stop"]) or (s == -1 and px >= ps["stop"])):
