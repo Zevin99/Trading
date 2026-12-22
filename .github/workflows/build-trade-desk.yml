@@ -20,6 +20,8 @@ jobs:
       - run: pip install -r requirements.txt pyinstaller
       - name: Bug fixer repairs damaged files
         run: python tests/test_doctor.py
+      - name: Volume Spike bot, bot restarts and auto-update rules
+        run: python tests/test_auto.py
       - name: Build exe
         run: >
           pyinstaller --noconfirm --noconsole --name TradeDesk --icon assets/icon.ico --splash assets/splash.png

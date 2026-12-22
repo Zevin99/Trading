@@ -7,7 +7,7 @@ import json, os, random, threading, time
 import numpy as np, pandas as pd
 from . import sim, prop
 from .paper import account, NY
-from . import safeio
+from . import safeio, volspike
 from .desk import fetch, gate, Book, learn as learn_rules, blocked_by, regime, keeps as keep_rules, review, bucket_stats
 
 KINDS = {
@@ -17,6 +17,7 @@ KINDS = {
     "copy": dict(name="Copy trade", params=dict(source="FVG 5m", mult=1.0)),
     "manual": dict(name="Manual", params=dict(acct="MFFU 25K", qty=1, stop=10.0, target=20.0, daily_target=0.0, daily_loss=0.0)),
     "zonekiller": dict(name="FVG Zone Killer", params=dict(acct="MFFU 25K", qty=1, daily_target=0.0, daily_loss=0.0)),
+    "volspike": dict(name="Volume Spike", params=dict(acct="MFFU 25K")),      # rules and size are locked on purpose
 }
 NOTES = {
     "scalper": "Enters when a closed 1-minute bar breaks the high/low of the last N bars. Tested on 9 years of NQ (34,560 versions): every version lost after costs; the old 5-bar / 6-pt default lost 2.4-4.1 pts a trade. Defaults are now the least-bad version (15 bars, 16-pt stop, 24-pt target, 1 a day), which still lost on unseen data. Paper only.",
@@ -24,6 +25,7 @@ NOTES = {
     "coinflip": "Random long/short. This is gambling: after fees and slippage it loses money on average.",
     "copy": "Copies another bot's or strategy book's closed trades (from when you press Start) into this account, times the multiplier.",
     "manual": "Your own trades: Buy, Sell, Flatten. Fills at the delayed price plus slippage.",
+    "volspike": "Rules and size are locked (1 MNQ) so its record means something. Tested on 9 years of NQ: 660 trades, 41% wins, about +$13,500 on 1 MNQ, worst drawdown $1,718. With the $250 risk limit: about +$7,500, worst drawdown $1,626. NOT proven: it was the best of 6,480 versions, so it could be luck. Trades about 6 times a month. A trade whose stop costs more than your risk limit is skipped but still tracked, not counted. Paper only.",
     "zonekiller": "Nasdaq fair value gaps only: 5-minute gap zones, entered on the 1-minute rejection, killed when price closes through. Tested on 9 years of NQ: NOT validated (best of 2,138 versions lost on unseen data; walk-forward -5.6 pt/trade). Paper only, to see how it does going forward.",
 }
 
@@ -160,7 +162,7 @@ class Bot:
         acct["total"] = acct["balance"] + acct["open_usd"]
         from .search import describe
         return dict(id=self.id, kind=self.kind, name=KINDS[self.kind]["name"], note=NOTES[self.kind], params=self.params,
-                    strategy=describe(self.book.g) if self.book else None,
+                    strategy=describe(self.book.g) if self.book else volspike.RULES if self.kind == "volspike" else None,
                     running=self.running, status=self.status, error=self.error, pos=op, armed=self.armed,
                     trades=self.trades[-100:], n_trades=len(self.trades), acct=acct, gate=gate(self.trades, acct), mode="paper",
                     log=list(reversed(self.log[-60:])), day=self.day_stats(),
@@ -312,6 +314,8 @@ class Bot:
     # ---------------------------------------------------------------- one step on new bars
     def step(self, df, books):
         with self._lock:
+            if self.kind == "volspike":
+                self._vol_spike(); return
             if df.empty:
                 return
             new = df if not self.last_ts else df[df.index > pd.Timestamp(self.last_ts)]
@@ -405,6 +409,59 @@ class Bot:
         self.error = self.book.s.get("error")
         self.save()
 
+    def _vol_spike(self):
+        """Replays the locked rules over the feed's closed 5-minute bars, so nothing is missed while the app was closed."""
+        if not self.running or not self.started:
+            self.status = "stopped"; return
+        if time.time() - getattr(self, "_vs_t", 0) < 55: return
+        df = fetch("5m", "60d").iloc[:-1]                    # the newest bar may still be forming
+        self._vs_t = time.time()
+        t0 = pd.Timestamp(self.started)
+        closed, live, watch = volspike.trades(df, sim.FEE, sim.SLIP, since=t0)
+        limit, vest = float(PLAN["max_risk_usd"]), self.vest()
+        size = lambda x: vest_units(x["entry"], x["stop"]) if vest else 1
+        def risk_usd(x): return (abs(x["entry"] - x["stop"]) + sim.SLIP + sim.FEE) * (size(x) if vest else self.rules["usd_per_pt"])
+        too_big = lambda x: not vest and risk_usd(x) > limit
+        name = lambda x: "LONG" if x["side"] == 1 else "SHORT"
+        have = {t.get("key") for t in self.trades}
+        for x in closed:
+            key = str(x["ts"])
+            if x["ts"] < t0 or key in have: continue
+            if self.blown(): break
+            q, d = size(x), x["ts"].strftime("%Y-%m-%d")
+            if vest:
+                usd = ((x["exit"] - x["entry"]) * x["side"] - float(PLAN["vest_fee_pct"]) / 100.0 * (x["entry"] + x["exit"])) * q
+            else: usd = x["pts"] * self.rules["usd_per_pt"]
+            rec = dict(key=key, date=d, slot=int(x["ts"].timestamp()), time=x["ts"].strftime("%H:%M"), side=name(x), entry=round(x["entry"], 2),
+                       exit=round(x["exit"], 2), pts=round(x["pts"], 2), usd=round(usd, 2), qty=q, why="%s (%.1fx volume)" % (x["why"], x["ratio"]),
+                       mfe=round(x["mfe"], 2), mae=round(x["mae"], 2), mins=int((x["out"] - x["ts"]).total_seconds() // 60),
+                       stop_pts=round(abs(x["entry"] - x["stop"]), 2), target_pts=round(abs(x["target"] - x["entry"]), 2))
+            rec.update({k: v for k, v in self.features(x["side"], x["ts"], "volume spike").items() if k != "side"})
+            rec["lesson"] = review(rec, bucket_stats(self.trades))
+            sn = self.seen.setdefault(d, {"seen": 0, "skipped": 0}); sn["seen"] += 1
+            if too_big(x):
+                rec["blocked"] = "risk limit: the stop costs $%.0f, limit $%.0f" % (risk_usd(x), limit); sn["skipped"] += 1
+                self.note("SKIP", "%s @ %.2f skipped, %s. It would have made %s$%.2f (tracked, not counted)" % (name(x), x["entry"], rec["blocked"], "+" if usd >= 0 else "-", abs(usd)), x["out"])
+            else:
+                self.note("EXIT", "%s %.2f -> %.2f (%s): %s$%.2f" % (name(x), x["entry"], x["exit"], x["why"], "+" if usd >= 0 else "-", abs(usd)), x["out"])
+                self.note("LESSON", rec["lesson"], x["out"])
+            self.trades.append(rec)
+        old = (self.pos or {}).get("ts"); self.pos = None
+        if self.blown():
+            self.running, self.status = False, "blown: stopped"; self.note("STOP", "the paper account is blown: reset it to start again"); self.save(); return
+        if live and live["ts"] >= t0 and not too_big(live):
+            self.pos = dict(side=live["side"], entry=live["entry"], stop=live["stop"], target=live["target"], qty=size(live), ts=str(live["ts"]),
+                            why="volume spike", acct="vest" if vest else "mffu", mfe=live["mfe"], mae=live["mae"], manual_vest=True)
+            if old != self.pos["ts"]:
+                self.note("ENTER", "%s @ %.2f, stop %.2f, target %.2f: %.1fx normal volume and a breakout" % (name(live), live["entry"], live["stop"], live["target"], live["ratio"]), live["ts"])
+        self.status = "in a %s position" % ("long" if self.pos["side"] == 1 else "short") if self.pos else "watching"
+        if watch and not self.pos and volspike.W0 <= watch["at"].hour * 60 + watch["at"].minute < volspike.W1:
+            m = watch["at"].floor("30min")
+            if self._last_watch != m:
+                self._last_watch = m
+                self.note("WATCH", "volume %.1fx normal (needs 3x); breakout above %.2f or below %.2f" % (watch["ratio"], watch["hi"], watch["lo"]), watch["at"])
+        self.save()
+
     def _copy(self, books):
         if not self.running or not self.started:
             self.status = "stopped"; return
@@ -429,6 +486,7 @@ class Bot:
             self.running, self.error = True, None
             self.started = pd.Timestamp.now(tz=NY).isoformat()
             if self.kind == "trigger": self.armed = True
+            self._vs_t = 0
             self.save()
 
     def stop(self, price=None):
@@ -461,6 +519,7 @@ class Bot:
             if "acct" in q and q["acct"] in ACCTS and q["acct"] != self.params.get("acct"):
                 self.params["acct"] = q["acct"]; self.trades, self.pos, self.shadow, self.seen = [], None, None, {}
                 if self.book: self.book.reset()
+                if self.kind == "volspike": self.started, self._vs_t = pd.Timestamp.now(tz=NY).isoformat(), 0
                 self.note("ACCT", "now trading the %s paper account (fresh record)" % q["acct"])
             for k, v in q.items():
                 if k not in self.params or k == "acct": continue
@@ -499,12 +558,27 @@ class Bots:
                 safeio.dump(dict(kind="manual", params=dict(KINDS["manual"]["params"], acct="Vest $500", stop=10.0, target=20.0)), p_)
         if zk_genome and not any(m["kind"] == "zonekiller" for m in ids):
             ids.insert(0, dict(id="zonekiller", kind="zonekiller", label="FVG Zone Killer"))
+        os.makedirs(folder, exist_ok=True)
+        added = os.path.join(folder, "volspike.added")       # added once, already running; stays gone if you remove it
+        if not os.path.exists(added):
+            if not any(m["kind"] == "volspike" for m in ids): ids.insert(0, dict(id="volspike", kind="volspike", label="Volume Spike"))
+            p_ = os.path.join(folder, "bot_volspike.json")
+            if not os.path.exists(p_): safeio.dump(dict(kind="volspike", params=dict(KINDS["volspike"]["params"]), running=True, started=pd.Timestamp.now(tz=NY).isoformat()), p_)
+            open(added, "w").close()
         self.meta = {m["id"]: m for m in ids}
         self.bots = {m["id"]: Bot(m["id"], m["kind"], folder, genome=zk_genome) for m in ids}
         self.price, self.error = None, None
         self.vest_px = {}
         self._save()
-        threading.Thread(target=self.loop, daemon=True).start()
+        self.beat, self.gen = time.time(), 0
+        threading.Thread(target=self.loop, args=(0,), daemon=True).start()
+
+    def revive(self, after=300):
+        """Restarts the loop that runs the bots when it has not finished a round for a while. The old one stops itself."""
+        if time.time() - self.beat < after: return False
+        self.gen += 1; self.beat = time.time()
+        threading.Thread(target=self.loop, args=(self.gen,), daemon=True).start()
+        return True
 
     def _save(self):
         safeio.dump(list(self.meta.values()), self.index)
@@ -532,15 +606,19 @@ class Bots:
             self.meta[bid]["label"] = str(label)[:30]; self._save(); return True
         return False
 
-    def loop(self):
-        while True:
+    def loop(self, gen):
+        while gen == self.gen:
+            self.beat = time.time()
             if any(b.running or (b.kind == "manual" and b.pos and b.pos.get("acct") != "vest") for b in list(self.bots.values())):
                 try:
                     df = _bars()                                     # cached by the feed, so this is cheap
                     if len(df): self.price = float(df.close.iloc[-1])
                     for b in list(self.bots.values()):
+                        if gen != self.gen: return
+                        if not b._lock.acquire(timeout=20): b.error = "busy for too long; trying again"; continue
                         try: b.step(df, self.books_fn()); b.error = None
                         except Exception as ex: b.error = str(ex)
+                        finally: b._lock.release()
                     self.error = None
                 except Exception as ex:
                     msg = str(ex)
@@ -556,7 +634,7 @@ class Bots:
         self.vest_px[market] = (float(price), time.time())
         for b in list(self.bots.values()):
             ps = b.pos
-            if not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
+            if b.kind == "volspike" or not ps or ps.get("acct") != "vest" or ps.get("market", "NAS100") != market: continue
             with b._lock:
                 s = ps["side"]; px = float(price); b.track(ps, px, px)
                 if ps.get("stop") is not None and ((s == 1 and px <= ps["stop"]) or (s == -1 and px >= ps["stop"])):

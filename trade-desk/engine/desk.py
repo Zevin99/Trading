@@ -284,14 +284,14 @@ class Book:
 class Desk:
     """Runs every book on one timer."""
     def __init__(self, books):
-        self.books = books
+        self.books, self.beat = books, time.time()
         self.running, self.stop_evt = False, threading.Event()
 
     def start(self):
         if self.running: return
         for b in self.books.values():
             if b.t0 is None: b.t0 = pd.Timestamp.now(tz=NY).isoformat(); b.save()
-        self.running = True
+        self.running, self.beat = True, time.time()
         self.stop_evt = evt = threading.Event()              # each run gets its own stop flag: a quick Pause/Start can't leave two loops
         threading.Thread(target=self.loop, args=(evt,), daemon=True).start()
 
@@ -301,12 +301,18 @@ class Desk:
 
     def loop(self, evt):
         while not evt.is_set():
+            self.beat = time.time()
             for b in list(self.books.values()):
                 if evt.is_set(): break
                 try: b.poll(); b.s["error"] = None
                 except Exception as ex: b.s["error"] = "%s (retrying)" % ex
                 if evt.is_set(): b.s["status"] = "paused"
             evt.wait(30)
+
+    def revive(self, after=600):
+        if not self.running or time.time() - self.beat < after: return False
+        self.stop_evt.set(); self.running = False; self.beat = time.time(); self.start()
+        return True
 
     def replay(self):
         for b in self.books.values():

@@ -25,8 +25,8 @@ IMP = dict(running=False, book=None, gen=0, gens=0, result=None)
 LIVE = dict(killed=False, armed_book=None)
 HIST = {}
 SET_PATH = os.path.join(STATE_DIR, "settings.json")
-DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
-DOCTOR = dict(at=time.strftime("%H:%M"), found=doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS))   # repair saved files before anything reads them
+DEFAULT_SETTINGS = dict(auto_improve=False, last_auto="", auto_report=True, auto_update=True, reported_upto=0, auto_start=False, fee_usd=1.80, slip_ticks=2.0, home_site="MyFundedFutures", zoom=1.0, browser_zoom=0.0, mascot=True, acct_size=25000.0, max_risk_usd=250.0, max_contracts=3, contract="MNQ", vest_capital=500.0, vest_drawdown=10.0, vest_risk_usd=3.0, vest_max_lev=50.0, vest_fee_pct=0.0025)
+DOCTOR = dict(at=time.strftime("%H:%M"), found=doctor.run(HERE, DEFAULT_SETTINGS, botmod.KINDS), recent=[])   # repair saved files before anything reads them
 SETTINGS = dict(DEFAULT_SETTINGS)
 if os.path.exists(SET_PATH): SETTINGS.update(json.load(open(SET_PATH)))
 UPD = dict(checking=False, latest=None, error=None, installing=False, progress=0.0)
@@ -770,7 +770,7 @@ class H(BaseHTTPRequestHandler):
         elif p == "/api/live/kill": LIVE["killed"] = True; LIVE["armed_book"] = None; log("LIVE KILL SWITCH pressed")
         elif p == "/api/live/unkill": LIVE["killed"] = False
         elif p == "/api/settings":
-            for k in ("auto_improve", "auto_report", "auto_start"):
+            for k in ("auto_improve", "auto_report", "auto_start", "auto_update"):
                 if k in q: SETTINGS[k] = q[k] is True or str(q[k]).lower() in ("true", "1", "on", "yes")
             if "mascot" in q: SETTINGS["mascot"] = q["mascot"] is True or str(q["mascot"]).lower() in ("true", "1", "on", "yes")
             if q.get("contract") in ("MNQ", "NQ"): SETTINGS["contract"] = q["contract"]
@@ -876,17 +876,21 @@ def save_bug(title, note):
     return text
 
 
-def fix_problems():
+def fix_problems(auto=False):
     """The Fix problems button: the start-up checks, plus the running bots. What is in memory is the good copy, so it is
     written out first; a file damaged on disk is replaced by it."""
     found = []
+    if BOTS.revive(): found.append(dict(what="the bots had stopped responding", fix="restarted", ok=True))
+    if DESK.revive(): found.append(dict(what="the strategy books had stopped responding", fix="restarted", ok=True))
     for bid, b in list(BOTS.bots.items()):
-        with b._lock:
+        if not b._lock.acquire(timeout=5): continue           # mid-calculation: next time
+        try:
             for k in ("pos", "shadow"):
                 if getattr(b, k) is not None and not doctor.good_pos(getattr(b, k)):
                     setattr(b, k, None); found.append(dict(what="%s had an open paper position with impossible numbers" % BOTS.meta[bid]["label"], fix="closed without counting it", ok=True))
             n = len(b.trades); b.trades = [t for t in b.trades if doctor.good_trade(t)]
             if len(b.trades) != n: found.append(dict(what="%s had %d trade record(s) with impossible numbers" % (BOTS.meta[bid]["label"], n - len(b.trades)), fix="removed", ok=True))
+        finally: b._lock.release()
     saves = [(BOTS.meta[i]["label"], b.save) for i, b in list(BOTS.bots.items())] + [(n, b.save) for n, b in BOOKS.items()]
     for name, f in saves + [("settings", save_settings), ("bot list", BOTS._save)]:
         try: f()
@@ -896,12 +900,27 @@ def fix_problems():
         if b.error: found.append(dict(what="%s reports: %s" % (BOTS.meta[bid]["label"], b.error), fix="if it stays, copy a bug report for Claude", ok=False))
     try: desk.fetch("1m", "1d")
     except Exception as ex: found.append(dict(what="the price feed can't be reached (%s)" % str(ex)[:120], fix="check the internet connection, VPN or firewall", ok=False))
-    DOCTOR.update(at=time.strftime("%H:%M"), found=found)
-    log_doctor()
+    remember(found)
+    log_doctor(only_new=auto)
 
 
-def log_doctor():
-    for d in DOCTOR["found"]: log("bug fixer:", d["what"], "->", d["fix"])
+def remember(found):
+    """The panel shows the latest check, and what was fixed earlier."""
+    fixed = [dict(d, at=time.strftime("%b %d %H:%M")) for d in found if d["ok"]]
+    DOCTOR.update(at=time.strftime("%H:%M"), found=found, recent=(fixed + DOCTOR.get("recent", []))[:8])
+
+
+def fixer_loop():
+    """Automatic: checks and repairs every 10 minutes while the app is open."""
+    while True:
+        time.sleep(600)
+        try: fix_problems(auto=True)
+        except Exception as ex: log("bug fixer:", ex)
+
+
+def log_doctor(only_new=False):
+    for d in DOCTOR["found"]:
+        if d["ok"] or not only_new: log("bug fixer:", d["what"], "->", d["fix"])
 
 
 def bug_body(note):
@@ -947,6 +966,25 @@ def check_update():
     UPD["checking"] = False; UPD["checked_at"] = time.strftime("%H:%M")
 
 
+def auto_update():
+    """When the app opens: install a newer build by itself. Never with a paper trade open, and each build is tried once,
+    so a failed update can't loop; the Update button stays there for that."""
+    check_update()
+    lt, cur = UPD.get("latest"), int(updater.current(HERE).get("run") or 0)
+    if not (FROZEN and SETTINGS.get("auto_update") and lt and lt["run"] > cur > 0): return
+    mark = os.path.join(STATE_DIR, "auto_update.tried")
+    try:
+        if os.path.exists(mark) and open(mark).read().strip() == str(lt["run"]): return
+    except OSError: pass
+    time.sleep(8)                                            # let the window appear first
+    busy = [BOTS.meta[i]["label"] for i, b in list(BOTS.bots.items()) if b.pos] + [n for n, b in BOOKS.items() if b.s.get("open_pos")]
+    if busy: log("build #%d is ready; waiting because %s has a paper trade open. Press Update when you want it." % (lt["run"], busy[0])); return
+    if UPD.get("installing") or not SETTINGS.get("auto_update"): return
+    with open(mark, "w") as f: f.write(str(lt["run"]))
+    log("updating by itself to build #%d" % lt["run"])
+    install_update()
+
+
 def install_update():
     UPD.update(installing=True, error=None, progress=0.0)
     try:
@@ -969,8 +1007,9 @@ def serve(port=None):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     threading.Thread(target=auto_improve_loop, daemon=True).start()
     threading.Thread(target=scan_loop, daemon=True).start()
-    threading.Thread(target=check_update, daemon=True).start()   # so the button can say Update right away
-    log_doctor()
+    threading.Thread(target=auto_update, daemon=True).start()    # checks now, so the button can say Update right away
+    threading.Thread(target=fixer_loop, daemon=True).start()
+    remember(DOCTOR["found"]); log_doctor()
     threading.Thread(target=auto_crash_report, daemon=True).start()
     sim.run(dict(O=np.full((1, 78), 1.0), H=np.full((1, 78), 2.0), L=np.full((1, 78), 0.0), C=np.full((1, 78), 1.0),
                  FL=np.full((1, 78), np.nan), trend=np.zeros(1)), [4, 3, 2, 0, 0, 6, 0, 77, 0, 0, 3, 0, 0, 100])

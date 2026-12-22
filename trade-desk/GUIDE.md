@@ -50,7 +50,7 @@ Locked until a book passes every check on paper: 30+ trades over 10+ days, net p
 - **Browser**: Vest Markets, MyFundedFutures and Topstep open in the docked browser window on the right; it remembers your logins. Closing it just hides it; click a site to bring it back. (Vest Markets is crypto perpetuals: these NQ strategies don't trade there.)
 
 ## Bugs
-The app has a built-in **Bug fixer** (bottom of the dashboard). It runs every time the app starts, and when you press **Fix problems**:
+The app has a built-in **Bug fixer** (bottom of the dashboard). It runs by itself when the app starts and every 10 minutes after (or press **Check now**):
 - a damaged saved file is restored from the newest good backup, or started fresh if there is none. The damaged file is kept in `desk_state\broken`;
 - impossible settings, bot entries and trade records are repaired;
 - a damaged speed cache is cleared;
@@ -91,3 +91,8 @@ In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, 
   - It must beat the chance bar for the number of patterns tested.
   - "Watching" means promising, but it could still be luck.
   - An edge from a week of data is not proven. Paper only.
+
+## What runs by itself
+- **Updates:** when you open the app and a new build is out, it installs and reopens by itself. Never while a paper trade is open. Turn it off in Settings > Automatic.
+- **Bug fixer:** at start and every 10 minutes.
+- **Volume Spike bot:** starts on its own and paper trades 1 MNQ with locked rules. If the app was closed, it catches up on what it missed (up to about 60 days). Trades over your risk limit (Settings) are skipped, but still tracked in the Journal. Its rules were the best of 6,480 tested, so it is not proven: paper only.
