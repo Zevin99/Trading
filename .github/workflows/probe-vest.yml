@@ -1,0 +1,13 @@
+name: Probe Vest market data
+on:
+  push:
+    paths: ['tools/probe_vest.py']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/probe_vest.py
