@@ -13,6 +13,7 @@ os.environ.setdefault("NUMBA_CACHE_DIR", os.path.join(HERE, ".numba_cache"))
 sys.path.insert(0, RES)
 import numpy as np
 from engine import desk, search, prop, sim, updater, bots as botmod, data as D, doctor, safeio, vestfeed, calls as callmod
+from engine import scorecard
 
 STATE_DIR = os.path.join(HERE, "desk_state")
 os.makedirs(STATE_DIR, exist_ok=True)
@@ -756,7 +757,7 @@ def state():
     upd = dict(UPD, current=updater.current(HERE), bug=BUG, doctor=DOCTOR)
     try: write_journal()
     except Exception as ex: log("journal:", ex)          # one odd record must not blank the dashboard
-    return clean(dict(meter=day_meter(), calls=dict(score=CALLS.score("NAS100"), rows=[r for r in CALLS.rows[-400:] if r["market"] == "NAS100"][-12:][::-1]), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
+    return clean(dict(meter=day_meter(), strategies=scorecard.rows(), calls=dict(score=CALLS.score("NAS100"), rows=[r for r in CALLS.rows[-400:] if r["market"] == "NAS100"][-12:][::-1]), bots=BOTS.view(), books=books, running=DESK.running, improve=IMP, settings=SETTINGS, update=upd, conn=connections(), backups=backups()[:20], log=LOG[-150:], sites=list(SITES),
                       live=dict(LIVE, ready_books=any_ready, gate_rules=desk.GATE), rules=prop.RULES, last_poll=time.time()))
 
 

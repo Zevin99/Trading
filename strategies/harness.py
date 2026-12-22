@@ -2,7 +2,8 @@
     TRIALS = 1            # versions of it that were tried (more tries -> higher bar)
     def trades(df): ...   # df: 1-minute NQ OHLCV, New York time -> list of dict(t_in, t_out, side, pts, risk)
 pts must already include costs (FEE, SLIP). run(...) below fills orders the conservative way for bar strategies.
-    python3 strategies/harness.py <name> [<name> ...]     tests ports (in parallel) and updates registry.json + RESULTS.md"""
+    python3 strategies/harness.py <name> [<name> ...]     tests ports (in parallel) and updates registry.json + RESULTS.md
+and the app's copy (commit trade-desk/engine/strategies.json too, so the dashboard shows it)"""
 import importlib.util, json, math, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np, pandas as pd
@@ -115,4 +116,6 @@ if __name__ == "__main__":
     reg = json.load(open(REG)) if os.path.exists(REG) else {}
     with ProcessPoolExecutor(min(3, len(sys.argv) - 1)) as ex:
         for r in ex.map(test, sys.argv[1:]): r["tested"] = pd.Timestamp.now().strftime("%Y-%m-%d"); reg[r["name"]] = r
-    report(reg); json.dump(reg, open(REG, "w"), indent=1); print(open(os.path.join(HERE, "RESULTS.md")).read())
+    report(reg); json.dump(reg, open(REG, "w"), indent=1)
+    json.dump(reg, open(os.path.join(HERE, "..", "trade-desk", "engine", "strategies.json"), "w"), indent=1)      # the app's dashboard list
+    print(open(os.path.join(HERE, "RESULTS.md")).read())
