@@ -2,21 +2,25 @@
 import base64, json
 from playwright.sync_api import sync_playwright
 note = lambda s: print("::notice::" + str(s).replace("%", "%25").replace("\n", " ")[:60000])
-JS = """async()=>{const o=[];for(const f of document.querySelectorAll('iframe')){const r=f.getBoundingClientRect();let w=null,k=[];try{w=f.contentWindow;k=Object.keys(w).filter(x=>/trading|widget|chart|tv/i.test(x)).slice(0,25)}catch(e){k=['ERR '+e.message.slice(0,60)]}
-const i={id:f.id,w:Math.round(r.width),h:Math.round(r.height),src:(f.src||'').slice(0,60),keys:k};try{const a=w.tradingViewApi;i.api=!!a;if(a){const c=a.activeChart();i.sym=c.symbol();i.res=c.resolution();i.vis=c.getVisibleRange();i.fn=['createExecutionShape','createShape','createMultipointShape','createPositionLine','createOrderLine','removeEntity','onVisibleRangeChanged'].filter(n=>typeof c[n]==='function');
-const t=Math.floor(Date.now()/1000);const last=__PX__;const out={};
-for(const [n,side,dt,p] of [['BOUGHT','buy',3600,last-10],['SOLD','sell',1200,last+10]]){try{let e=c.createExecutionShape();if(e&&e.then)e=await e;e.setText('You '+n+' '+p).setTooltip('paper').setTextColor(side==='buy'?'#22c55e':'#ef4444').setArrowColor(side==='buy'?'#22c55e':'#ef4444').setDirection(side).setTime(t-dt).setPrice(p);out['exec '+n]='ok '+e.getPrice()}catch(x){out['exec '+n]=String(x.message).slice(0,120)}
-try{let s=c.createShape({time:t-dt-600,price:p},{shape:side==='buy'?'arrow_up':'arrow_down',text:n,lock:true,disableSave:true,disableSelection:true,disableUndo:true});if(s&&s.then)s=await s;out['shape '+n]='ok '+s}catch(x){out['shape '+n]=String(x.message).slice(0,120)}}
-i.made=out}}catch(e){i.err=String(e.message).slice(0,120)}o.push(i)}return {frames:o,top:Object.keys(window).filter(x=>/tradingview|tvwidget|chart/i.test(x)).slice(0,20)}}"""
 with sync_playwright() as p:
-    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1300, "height": 800})
-    px = [None]
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1300, "height": 800}); err = []; px = [None]
+    pg.on("pageerror", lambda e: err.append(str(e)[:80]))
     def on(r):
         if "klines" in r.url and px[0] is None:
             try: px[0] = r.json()["data"][0][4]
             except Exception: pass
-    pg.on("response", on); pg.goto("https://next.vestmarkets.com/trade/NAS100-PERP", timeout=30000, wait_until="domcontentloaded"); pg.wait_for_timeout(15000)
-    note("px %s" % px[0]); note(json.dumps(pg.evaluate(JS.replace("__PX__", str(px[0] or 28000))))); pg.wait_for_timeout(2500)
-    im = base64.b64encode(pg.screenshot(type="jpeg", quality=30, clip=dict(x=0, y=60, width=950, height=620))).decode(); n = 50000
-    for i in range(0, len(im), n): note("IMG%d %s" % (i // n, im[i:i + n]))
+    pg.on("response", on)
+    for f in ("mascot", "paperchart"): pg.add_init_script(path="tools/probe_ui/%s.js" % f)
+    pg.goto("https://next.vestmarkets.com/trade/NAS100-PERP", timeout=30000, wait_until="domcontentloaded"); pg.wait_for_timeout(14000)
+    import time
+    t = int(time.time()); x = px[0] or 28000; mk = lambda i, dt, buy, pr, **k: dict(id=i, t=t - dt, buy=buy, price=pr, fill=pr, text="Vest $500", **k)
+    d = dict(enabled=True, lines=["<b>No trade yet.</b>"], signal=None, market="NAS100", chart=None, marks=dict(marks=[mk("a", 3300, True, x - 12), mk("b", 1500, False, x + 14, result="+$3.54"), mk("c", 240, True, x)], today=dict(n=1, won=1, usd=3.54)),
+             paper=dict(capital=503.54, left=13.54, pos=dict(side=1, entry=x, stop=x - 10, target=x + 20, qty=0.3, unreal_usd=0.4)))
+    pg.evaluate("d=>window.__ppMascot(d)", d); pg.wait_for_timeout(2500); note(json.dumps(pg.evaluate("()=>window.__ppMarks()"))); pg.evaluate("d=>window.__ppMascot(d)", d); pg.wait_for_timeout(1500)
+    note("again " + json.dumps(pg.evaluate("()=>window.__ppMarks()")) + " bar: " + pg.evaluate("()=>document.getElementById('ppq').innerText.replace(/\\s+/g,' ')") + " errors %s" % err[:4])
+    r = pg.evaluate("()=>{const r=[...document.querySelectorAll('iframe')].map(f=>f.getBoundingClientRect()).sort((a,b)=>b.width*b.height-a.width*a.height)[0];return [r.x,r.y,r.width,r.height]}")
+    im = base64.b64encode(pg.screenshot(type="jpeg", quality=26, clip=dict(x=r[0], y=r[1], width=r[2], height=r[3]))).decode(); n = 4000; note("IMGLEN %d box %s" % (len(im), r))
+    for i in range(0, min(len(im), 7 * n), n): note("IMG%02d %s" % (i // n, im[i:i + n]))
+    e = dict(d, marks=dict(marks=[], today=d["marks"]["today"]), paper=dict(d["paper"], pos=None)); pg.evaluate("d=>window.__ppMascot(d)", e); pg.wait_for_timeout(1500); print("cleared", pg.evaluate("()=>window.__ppMarks()"))
     b.close()
+# 1797913447
