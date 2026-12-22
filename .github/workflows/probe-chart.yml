@@ -1,0 +1,14 @@
+name: Probe Vest chart
+on:
+  push:
+    paths: ['tools/probe_chart.py']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: python3 tools/probe_chart.py
