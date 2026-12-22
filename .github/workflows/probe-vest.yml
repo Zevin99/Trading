@@ -10,4 +10,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - run: pip install playwright && playwright install --with-deps chromium
       - run: python3 tools/probe_vest.py
