@@ -13,6 +13,32 @@ def _data_url(html):
     return "data:text/html;charset=utf-8," + urllib.parse.quote(html)
 
 
+def chrome_path():
+    """Google Chrome on this PC, or None."""
+    try:
+        import winreg
+        for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            try: p = winreg.QueryValue(root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe")
+            except OSError: continue
+            if p and os.path.isfile(p.strip('"')): return p.strip('"')
+    except ImportError: pass
+    for v in ("ProgramFiles", "ProgramFiles(x86)", "LocalAppData"):
+        p = os.path.join(os.environ.get(v, ""), "Google", "Chrome", "Application", "chrome.exe")
+        if os.environ.get(v) and os.path.isfile(p): return p
+    return None
+
+
+def open_in_chrome(link):
+    """Opens a website in the user's own Chrome (their logins and extensions); their default browser if it isn't installed."""
+    if urllib.parse.urlsplit(link).scheme not in ("http", "https"): return "none"
+    exe = chrome_path()
+    if exe:
+        import subprocess
+        subprocess.Popen([exe, link]); return "chrome"
+    import webbrowser
+    webbrowser.open(link); return "default"
+
+
 def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, selftest_path=None):
     import webview.platforms.winforms  # noqa: F401  (loads the WinForms and WebView2 assemblies exactly as pywebview does)
     from System import Uri
@@ -215,6 +241,9 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                 elif m == "nav:back" and browser.CanGoBack: browser.GoBack()
                 elif m == "nav:forward" and browser.CanGoForward: browser.GoForward()
                 elif m == "nav:reload": browser.Reload()
+                elif m == "nav:chrome":                             # this page in the real Google Chrome
+                    if open_in_chrome(str(browser.Source.AbsoluteUri) if browser.Source else "") == "default":
+                        show_toast('{"t":"Google Chrome not found","s":"Opened in your default browser instead","k":"warn"}')
                 elif m in ("view:browser", "view:dashboard"): show(m[5:])
                 elif m == "browser:toggle": show("dashboard" if browser.Visible else "browser")
                 elif m == "modal:close": dlg.Hide()
@@ -333,6 +362,7 @@ def run(url, sites, home, profile, ico, engine_up, eng, loading_html, log_path, 
                             try: r.append("settings dialog content chars=%s" % str(st["task"].Result))
                             except Exception as ex_: r.append("settings dialog content: ERROR %r" % ex_)
                             handle("modal:close"); handle("site:Vest Markets")
+                            r.append("engine: Chromium %s; Chrome on this PC: %s; bad link refused: %s" % (browser.CoreWebView2.Environment.BrowserVersionString, chrome_path(), open_in_chrome("file:///c:/x") == "none"))
                             z0 = browser.ZoomFactor; handle("bzoom:out"); z1 = browser.ZoomFactor; handle("bzoom:fit")
                             bs = browser.RectangleToScreen(browser.ClientRectangle); ss = sidebar.RectangleToScreen(sidebar.ClientRectangle); hs = header.RectangleToScreen(header.ClientRectangle)
                             r.append("website zoom: start=%.2f, after minus=%.2f, after fit=%.2f || browser on screen x=%d y=%d w=%d h=%d, clear of sidebar=%s, clear of header=%s"

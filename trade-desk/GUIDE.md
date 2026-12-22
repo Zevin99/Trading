@@ -102,5 +102,8 @@ In the app folder (`%LOCALAPPDATA%\Programs\TradeDesk`): `desk_state` (records, 
 Paper trading runs on your computer, inside this app. With the computer off or asleep, or the app closed, nothing runs. When you open it again it catches up from price history and records the trades it would have taken: **Volume Spike** and **Opening Range 30** up to about 60 days back, the **strategy books** and **FVG Zone Killer** about 5 to 7 days, **Scalper** and **Trigger** about 1 to 2 days, and the **copy bots** whatever their leader caught up on. Opening the app once every few days is enough.
 ## Fees and slippage
 Every paper trade pays its own website's costs. Set them in **Settings**. MyFundedFutures lists $1.90 per MNQ, in and out. The Topstep fee and the Vest slippage are estimates: check them against your statements. The strategy books use the MyFundedFutures costs. Opening Range 30 always uses at least its own 1.5 points of slippage per fill.
+## The browser
+The built-in browser uses Chromium, the engine Google Chrome is built on. **Open in Chrome** opens the page you are on in your own Chrome, with your logins and extensions. The mascot and the paper chart only work in the built-in browser.
+
 ## Copy bots
 Ten copy bots run by themselves on paper. Each repeats its leader's closed trades on its own account, at that website's costs. Change one with **Copy from**, or all of them with **All follow...**. Ten copies of one strategy win and lose together.
