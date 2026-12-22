@@ -49,7 +49,7 @@ Registry: `jarvis/jarvis.config.json`.
 
 ## The brain
 
-- Questions go to real Claude (`claude-opus-5-5`, override with `JARVIS_MODEL`) when a valid
+- Questions go to real Claude (`claude-opus-5-6`, override with `JARVIS_MODEL`) when a valid
   `sk-ant-…` key is present (`ANTHROPIC_API_KEY` or `jarvis/anthropic_key.txt`), else offline rules.
 - **Commands stay deterministic. The LLM never executes a farm action**, so a spoken prompt
   cannot trip a kill switch — the chat/voice path refuses control intents and points at the CLI.

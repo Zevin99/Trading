@@ -23,7 +23,7 @@ fetched by `get_voice.ps1`). Server exposes `/api/jarvis/tts` (`core/voice.py`);
 available, else a British Web Speech voice (picker in the header, persisted). All degrades gracefully. See `JARVIS.md`.
 
 Brain / self-improvement (2026-12-01→02): real Claude agent at `core/agent.py` (Anthropic Messages API via stdlib urllib,
-default model `claude-opus-5-5`, `JARVIS_MODEL` overrides). Brain is rules by default, uses **real Claude for questions**
+default model `claude-opus-5-6`, `JARVIS_MODEL` overrides). Brain is rules by default, uses **real Claude for questions**
 when a key is present (commands stay deterministic — LLM never executes farm actions). Key via `ANTHROPIC_API_KEY` env
 OR `d:\jarvis\anthropic_key.txt` (sk-ant-...). `jarvis brain [--test]` checks/live-tests it; console shows a Brain pill;
 status.summary has a `brain` field. **User still has NO valid Anthropic key** (kept pasting the `org_…` string, which is

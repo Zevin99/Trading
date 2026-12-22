@@ -45,7 +45,7 @@ class Config:
         self.settings = raw.get("settings", {})
         self.host = self.settings.get("host", "127.0.0.1")
         self.jarvis_port = int(self.settings.get("jarvis_port", 8788))
-        self.model = self.settings.get("model", "claude-opus-5-5")
+        self.model = self.settings.get("model", "claude-opus-5-6")
         # farm_root is relative to the config file's directory
         fr = self.settings.get("farm_root", "..")
         self.farm_root = os.path.abspath(os.path.join(os.path.dirname(path), fr))

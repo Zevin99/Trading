@@ -64,7 +64,8 @@ def ask(question, context="", system=None, timeout=30):
     content = question if not context else f"Farm context:\n{context}\n\nQuestion: {question}"
     payload = {
         "model": model(),
-        "max_tokens": 600,
+        "max_tokens": 4000,                          # the model's thinking counts against this too
+        "output_config": {"effort": "low"},
         "system": sys_prompt,
         "messages": [{"role": "user", "content": content}],
     }
@@ -81,7 +82,10 @@ def ask(question, context="", system=None, timeout=30):
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8"))
     parts = data.get("content", [])
-    return "".join(p.get("text", "") for p in parts if p.get("type") == "text").strip()
+    text = "".join(p.get("text", "") for p in parts if p.get("type") == "text").strip()
+    if not text:
+        raise RuntimeError("Claude gave no answer (stop reason: %s)" % data.get("stop_reason"))
+    return text
 
 
 def test():
