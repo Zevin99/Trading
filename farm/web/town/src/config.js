@@ -18,11 +18,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 export const AGENTS = [
   { k: "jarvis", name: "Jarvis", role: "Orchestrator", duty: "Manager — coordinates the whole farm", col: 0xf59e0b, css: "#f59e0b", hat: "santa", home: "hq", desk: 0, pipeline: "orchestrator", sub: "watching the whole farm", status: "Working" },
-  { k: "sam", name: "Sam", role: "Researcher", duty: "Scout — hunts Kalshi sports edges", col: 0xec4899, css: "#ec4899", hat: "elf", home: "archive", desk: 0, pipeline: "researcher", sub: "Kalshi sports scan", status: "Thinking" },
-  { k: "max", name: "Max", role: "Coder", duty: "Executor — runs the MNQ eval bot", col: 0x60a5fa, css: "#60a5fa", hat: "scarf", home: "foundry", desk: 0, pipeline: "coder", sub: "MNQ eval on the sim", status: "Working" },
-  { k: "mia", name: "Mia", role: "Writer", duty: "Marina — crypto paper book & reports", col: 0x2dd4bf, css: "#2dd4bf", hat: "elf", home: "studio", desk: 0, pipeline: "writer", sub: "crypto paper book", status: "Thinking" },
-  { k: "iris", name: "Iris", role: "QA Reviewer", duty: "Risk / QA — guards the max-loss floors", col: 0x8b5cf6, css: "#8b5cf6", hat: "scarf", home: "hq", desk: 1, pipeline: "qa", sub: "checking the floors", status: "Working" },
-  { k: "quinn", name: "Quinn", role: "Quant", duty: "Quant — replays 10,000 sessions to price the odds before a ticket goes out", col: 0xa3e635, css: "#a3e635", hat: "elf", home: "foundry", desk: 1, pipeline: "quant", sub: "replaying the tape", status: "Working" },
+  { k: "sam", name: "Sam", role: "Researcher", duty: "Researcher — gathers data and notes", col: 0xec4899, css: "#ec4899", hat: "elf", home: "archive", desk: 0, pipeline: "researcher", sub: "reading the library", status: "Thinking" },
+  { k: "max", name: "Max", role: "Coder", duty: "Builder — turns a written rule into a test", col: 0x60a5fa, css: "#60a5fa", hat: "scarf", home: "foundry", desk: 0, pipeline: "coder", sub: "waiting for your new rules", status: "Working" },
+  { k: "mia", name: "Mia", role: "Writer", duty: "Writer — keeps the notes and reports", col: 0x2dd4bf, css: "#2dd4bf", hat: "elf", home: "studio", desk: 0, pipeline: "writer", sub: "writing up the notes", status: "Thinking" },
+  { k: "iris", name: "Iris", role: "QA Reviewer", duty: "Risk / QA — checks every rule has a stop", col: 0x8b5cf6, css: "#8b5cf6", hat: "scarf", home: "hq", desk: 1, pipeline: "qa", sub: "guarding the loss limit", status: "Working" },
+  { k: "quinn", name: "Quinn", role: "Quant", duty: "Quant — checks a new idea against random trading", col: 0xa3e635, css: "#a3e635", hat: "elf", home: "foundry", desk: 1, pipeline: "quant", sub: "no strategy to test yet", status: "Working" },
   { k: "rudy", name: "Rudy", role: "Dispatcher", duty: "Dispatch — loads and launches the sleigh", col: 0xef4444, css: "#ef4444", hat: "santa", home: "tower", desk: 0, pipeline: "dispatcher", sub: "sleigh on standby", status: "Working" },
 ];
 
@@ -30,23 +30,23 @@ export const AGENTS = [
 // src/duties.js plays their real results; these labels show only when no runner is live and no recorded results are embedded.
 // [task, building, kind]  kind "think" = at the strategy board instead of a desk.
 export const DUTIES = {
-  jarvis: [["reading the farm status board", "hq", "work"], ["checking the TRADING_HALTED kill switch", "hq", "work"], ["reviewing the MNQ desk log", "hq", "work"], ["setting the loss budget for the day", "hq", "think"], ["walking the plan past Iris", "hq", "work"], ["checking in at the foundry", "foundry", "work"]],
-  sam: [["refreshing the 1-minute NQ bars", "archive", "work"], ["checking the tape for bad ticks and roll days", "archive", "work"], ["de-vigging today's Kalshi lines", "archive", "work"], ["cataloguing the miner's finalists", "archive", "think"], ["scanning the sports slate for edges", "archive", "work"], ["carrying the fresh bars to the foundry", "foundry", "work"]],
-  max: [["re-running the setup evaluator against the miner", "foundry", "work"], ["backtesting an entry-time variant", "foundry", "work"], ["reading the strategy search log", "foundry", "work"], ["checking the MNQ eval bot's last session", "foundry", "work"], ["sketching the next opening-range plan", "foundry", "think"], ["asking Sam for a data fix", "archive", "work"]],
-  quinn: [["replaying 10,000 sessions on the open plan", "foundry", "work"], ["running the random-direction control", "foundry", "work"], ["pricing the odds on the next ticket", "foundry", "work"], ["checking the holdout years", "foundry", "think"], ["comparing odds to the last real run", "foundry", "work"], ["getting the plan from Max", "foundry", "work"]],
-  mia: [["updating the crypto paper book", "studio", "work"], ["drafting the daily payout report", "studio", "work"], ["watching funding rates", "studio", "work"], ["writing up the day's tickets", "studio", "think"], ["filing the paper-trade journal", "studio", "work"], ["handing the ticket to Iris", "hq", "work"]],
-  iris: [["checking the trailing-drawdown floor", "hq", "work"], ["auditing stop size against the loss cap", "hq", "work"], ["logging the risk report", "hq", "work"], ["stress-testing a three-contract day", "hq", "think"], ["re-reading the payout rules", "hq", "work"], ["reviewing Mia's ticket at the studio", "studio", "work"]],
-  rudy: [["loading the sleigh manifest", "tower", "work"], ["pre-flight checks on the dispatch ticket", "tower", "work"], ["re-checking the kill-switch file", "tower", "work"], ["waxing the runners and counting reindeer", "tower", "work"], ["planning tomorrow's launch window", "tower", "think"], ["collecting the ticket from Mia", "studio", "work"]],
+  jarvis: [["opening a blank strategy board", "hq", "think"], ["asking for the entry rule", "hq", "work"], ["keeping live trading locked", "hq", "work"]],
+  sam: [["sorting the market data shelf", "archive", "work"], ["noting which years are saved", "archive", "work"], ["reading about the open", "archive", "think"]],
+  max: [["setting up an empty test bench", "foundry", "work"], ["waiting for a rule to code", "foundry", "think"], ["tidying the workshop", "foundry", "work"]],
+  quinn: [["preparing a random-trade comparison", "foundry", "work"], ["saving some years as unseen", "foundry", "think"], ["counting trading costs", "foundry", "work"]],
+  mia: [["starting a fresh notebook", "studio", "work"], ["wrapping up the day's notes", "studio", "work"], ["drafting a report template", "studio", "think"]],
+  iris: [["writing down the daily loss limit", "hq", "work"], ["checking every idea has a stop", "hq", "think"], ["reviewing the board", "hq", "work"]],
+  rudy: [["checking the sleigh runners", "tower", "work"], ["feeding the reindeer", "tower", "work"], ["planning the launch window", "tower", "think"]],
 };
 export const WORK_BUILDINGS = ["hq", "archive", "foundry", "studio", "tower"];
 
 export const SUBS = {
-  jarvis: ["watching the whole farm", "holding until the payout rule hits", "nothing goes live from chat", "reviewing the morning plan"],
-  quinn: ["replaying the tape", "pricing the odds", "10,000 sessions, same seed", "checking out-of-sample"],
-  max: ["MNQ eval on the sim", "+$180 on the day so far", "waiting for the OTE entry", "flat into the news"],
-  mia: ["crypto paper book", "no edge — staying flat", "rebalanced, flat to close", "watching funding rates"],
-  sam: ["Kalshi sports scan", "+EV on an NFL under", "de-vigging the consensus", "no edge in the NBA slate"],
-  iris: ["checking the floors", "all accounts inside the floor", "logging the risk report", "max-loss buffer healthy"],
+  jarvis: ["waiting for your new rules", "the board is blank", "nothing trades live"],
+  quinn: ["no strategy to test yet", "random trades first", "keeping unseen years unseen"],
+  max: ["test bench is ready", "waiting for a rule", "tools sharpened"],
+  mia: ["writing up the notes", "fresh notebook", "filing the data list"],
+  sam: ["reading the library", "sorting the data", "looking at the open"],
+  iris: ["guarding the loss limit", "no stop, no trade", "paper only"],
   rudy: ["sleigh on standby", "checking the runners", "reindeer fed and ready"],
 };
 
@@ -92,7 +92,7 @@ export const CONVEYOR = {
 };
 
 export const CAMERA_PRESETS = {
-  overview: { label: "Overview",      pos: [66, 56, 84],   target: [0, -2, 0] },
+  overview: { label: "Overview",      pos: [56, 47, 71],   target: [0, -2, 1] },
   hq:       { label: "North Pole HQ", pos: [5, 21, -2],    target: [0, 1.5, -23] },
   square:   { label: "Town Square",   pos: [17, 14, 24],   target: [0, 2.2, 1] },
   foundry:  { label: "Foundry",       pos: [8, 18, 0],     target: [26, 2, -14] },

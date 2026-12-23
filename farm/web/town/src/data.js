@@ -6,38 +6,31 @@ import { AGENTS, SUBS } from "./config.js";
 import { normState } from "./agents.js";
 import { pick } from "./util.js";
 
-const KEY = "agent_town_v1";
+const KEY = "agent_town_v2"; // v1 held the old strategy project; a fresh start begins empty
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const now = () => { const d = new Date(); let h = d.getHours(); const m = d.getMinutes(), ap = h < 12 ? "AM" : "PM"; h = h % 12 || 12; return h + ":" + String(m).padStart(2, "0") + " " + ap; };
 export { esc };
 
 export const CHATTER = [
-  ["max", "MNQ eval is green — up $180 on the sim day."], ["mia", "Crypto marina is quiet; no edge, staying flat."],
-  ["sam", "Found a +EV under in the NFL slate, logging it."], ["iris", "Risk check: every account is inside the max-loss floor."],
-  ["jarvis", "Payout threshold isn't hit yet — we hold."], ["rudy", "Reindeer fed, sleigh's fuelled with cocoa."],
-  ["mia", "Rebalanced the paper book, flat into the close."], ["jarvis", "Nice work team. Nothing goes live without the CLI."],
-  ["sam", "De-vigged the consensus; edge is thin tonight."], ["iris", "Floor buffer looks healthy across the farm."],
-  ["max", "OTE entry filled on the sim, risk is one point."], ["jarvis", "Merry Christmas, team — keep it paper until it's proven."],
+  ["jarvis", "Fresh start. Nothing gets traded until the new rules are written."], ["max", "Test bench is empty and ready."],
+  ["sam", "The data shelf is sorted."], ["iris", "Every idea needs a stop before anyone tests it."],
+  ["quinn", "A new idea has to beat random trading first."], ["mia", "Fresh notebook, first page."], ["rudy", "Reindeer fed. No rush."],
 ];
 // two-way demo chatter ([from, to, line, reply]) — simulated, like CHATTER, and only ever shown in demo mode
 export const CONVOS = [
-  ["sam", "max", "Found a thin +EV under in tonight's slate. Want it on your sim book?", "Paper only for now. Log it and I'll check the fill model."],
-  ["iris", "max", "Floor buffer looks healthy across the farm. Keep the size small anyway.", "Copy that. One contract until the eval clears."],
-  ["mia", "iris", "The crypto marina is flat into the close. No edge, no trade.", "Good. Flat is a position I can sign off on."],
-  ["quinn", "max", "The 11:00 breakout holds up out of sample, but nothing survives the multiple-testing bar.", "So it stays on paper. Thanks for not letting me fool myself."],
-  ["jarvis", "rudy", "Anything waiting at the tower?", "Sleigh's fuelled with cocoa, nothing is cleared to go out."],
-  ["max", "quinn", "Can you replay that setup with a wider stop?", "Sure. A wider stop costs more per contract, so Iris will ask about the cap."],
-  ["sam", "iris", "De-vigged the consensus. The edge is thin tonight.", "Thin edges need small stakes. Log it, don't chase it."],
-  ["rudy", "jarvis", "Reindeer fed. Do we have a ticket to deliver?", "Not yet. Nothing goes out until Iris clears it."],
+  ["jarvis", "max", "Got a rule to code yet?", "Not yet. The board is still blank."],
+  ["sam", "quinn", "Which years should stay unseen?", "The newest ones. No peeking until the rule is fixed."],
+  ["iris", "jarvis", "What's the most we lose in a day?", "Write it on the board before anything else."],
+  ["mia", "sam", "What goes in the notes?", "What we tried, what failed, and why."],
+  ["rudy", "jarvis", "Anything to deliver?", "Just a clean slate."],
 ];
-export const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for the Topstep/MNQ eval bot", mia: "the crypto 'marina' paper-trading agent",
-  sam: "the Kalshi sports scout who hunts betting edges", quinn: "the quant who replays 10,000 sessions to price the odds before a ticket goes out", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
+export const ROLEDESC = { jarvis: "the manager who coordinates the team", max: "the execution agent for testing new strategy rules", mia: "the writer who keeps the notes",
+  sam: "the researcher who gathers data", quinn: "the quant who compares ideas with random trading", iris: "the risk & QA agent who guards the max-loss floors", rudy: "the sleigh dispatcher who ships finished work" };
 const COMP2AGENT = { executor: "max", desk: "iris", kalshi: "sam", crypto_dock: "mia", crypto: "mia" };
 const numOrNull = (v) => (typeof v === "number" && isFinite(v) ? v : null);
 
-const DEFAULT = () => ({ project: "Pass the 9× LucidFlex 50K plan", prog: 0.26, harvest: 0, accounts: 0, feed: [],
-  tasks: [{ t: "Topstep MNQ eval — grow to payout", s: "go" }, { t: "Crypto marina — keep accounts funded", s: "go" }, { t: "Kalshi park — scan NFL / NBA / NHL / EPL", s: "todo" },
-    { t: "Desk — morning plan & risk report", s: "done" }, { t: "Hang the Christmas lights on the farm", s: "done" }] });
+const DEFAULT = () => ({ project: "Build a new strategy from scratch", prog: 0, harvest: 0, accounts: 0, feed: [],
+  tasks: [{ t: "Write the entry, stop and target rules", s: "todo" }, { t: "Test them on past data", s: "todo" }, { t: "Compare with random trading", s: "todo" }, { t: "Paper trade before any money", s: "todo" }] });
 
 export function createData(ctx) {
   const { bus, agents, wf } = ctx;

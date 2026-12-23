@@ -127,6 +127,7 @@ export function initHUD(ctx, S, hooks) {
     let t, on = true;
     if (st.source === "live" && st.alive) t = `real jobs: runner live · ${n} done${f}`;
     else if (st.source === "recorded") { const ts = (d.recorded[d.recorded.length - 1] || {}).ts; t = `real jobs: replaying ${d.recorded.length} recorded results${ts ? " from " + new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : ""} · ${n} shown${f}`; }
+    else if (S.mode === "demo") { $("jobsline").style.display = "none"; return; }
     else { t = "real jobs: runner offline — run  python jarvis/jarvis.py duties"; on = false; }
     el.textContent = t; $("jobsline").classList.toggle("off", !on);
   }

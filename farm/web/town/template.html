@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Christmas Agent Town — The Prop Farm</title>
-<meta name="claude:search" content="Christmas Agent Town is an interactive 3D low-poly winter diorama where six AI agents (Jarvis, Sam, Max, Mia, Iris, Rudy) live and work: a floating snow island with a frozen pond, snowy pines, candy-cane lamps, six buildings (North Pole HQ, Archive Library, Code Foundry, Wrapping Studio, Cocoa Café, Sleigh Dispatch Tower), GPU snowfall, day / golden hour / cozy night lighting, A* walking agents with footprints, a 'Run Holiday Workflow' pipeline demo ending in a sleigh launch and fireworks, camera presets, follow-agent and sleigh-ride modes, and a command-center HUD with an Agent Inspector.">
-<meta name="description" content="Christmas Agent Town: a floating low-poly winter island where your AI agents commute, work, collaborate and ship gifts on Santa's pipeline. Procedural Three.js, no external assets.">
+<meta name="claude:search" content="Christmas Agent Town is an interactive 3D low-poly winter island where seven AI agents walk, work and chat among snowy pines and six buildings, with day, golden hour and night lighting and a sleigh ride. A side panel holds a blank strategy board to write trading rules on, and a button opens a charting desk with demo prices.">
+<meta name="description" content="Christmas Agent Town: a floating low-poly winter island where your AI agents work, with a blank strategy board and a trading desk window.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
 <style>
 :root{--ink:#eef1fb;--dim:#9aa0bf;--pan:rgba(20,18,34,.72);--pan2:rgba(28,25,46,.82);--bd:rgba(255,255,255,.12);
@@ -118,27 +118,37 @@ select{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--bd);border-r
 #feed{max-height:210px;overflow:auto}
 /* top-right controls + dock */
 #ctl{position:fixed;top:14px;right:14px;z-index:6;display:flex;gap:8px}#ctl .btn{padding:7px 12px;font-size:12px}
-#mob{display:none}
+#mob{display:none}#mobl{display:none}
 #dock{position:fixed;left:342px;right:338px;bottom:14px;z-index:5;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;pointer-events:none}
 #dock>*{pointer-events:auto}
 #dock .grp{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;padding:7px;border-radius:14px;background:var(--pan);border:1px solid var(--bd);backdrop-filter:blur(10px)}
 .chip.spec{background:linear-gradient(135deg,rgba(239,68,68,.3),rgba(22,163,74,.3))}.chip.spec.on{background:linear-gradient(135deg,#dc2626,#16a34a)}
 #cap-cam{font-size:10.5px;color:var(--dim);padding:0 6px}
 @media(max-width:860px){
-  #left{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:38vh}
+  #left{display:none;left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62vh;z-index:9}body.showleft #left{display:block}body.showleft #dock{display:none}
+  #mobl{display:inline-block}.board textarea{font-size:16px}#cap{display:none}
   #right{display:none;left:8px;right:8px;top:52px;bottom:auto;width:auto;max-height:52vh}body.showright #right{display:flex}
   #cap{left:12px;right:200px;top:14px;text-align:left}#cap h2{font-size:16px;line-height:1.1}#cap .s{display:none}
   #right{z-index:8}body.showright #dock{display:none}
-  #dock{left:8px;right:8px;bottom:calc(38vh + 14px)}#mob{display:inline-block}
+  #dock{left:8px;right:8px;bottom:8px}#mob{display:inline-block}
 }
 a{color:inherit}
+.board{display:flex;flex-direction:column;gap:4px;padding:12px;margin-bottom:12px;border-radius:14px;border:1px solid rgba(245,179,1,.45);background:rgba(245,179,1,.07)}
+.board .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.board .bh b{font:600 16px Fraunces,Georgia,serif}.board .bh span{color:var(--gold);font-size:12px;white-space:nowrap}
+.board label{font-size:12px;color:#d9dcf2;margin-top:5px}
+.board textarea{width:100%;resize:vertical;min-height:34px;padding:7px 9px;border-radius:9px;border:1px solid var(--bd);background:rgba(8,8,18,.5);color:var(--ink);font:13px/1.4 inherit;font-family:inherit;field-sizing:content}
+.board textarea:focus-visible{outline:2px solid var(--gold)}
+.board .bf{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}.board small{font-size:11px;color:var(--dim)}
+#deskwin{position:fixed;inset:10px;z-index:30;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:16px;background:#131722;border:1px solid var(--bd);box-shadow:0 20px 70px rgba(0,0,0,.6)}
+#deskwin[hidden]{display:none}.dw{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.dw b{font:600 16px Fraunces,Georgia,serif}.dw small{color:var(--gold);font-size:12px;margin-right:auto}.dw a,#deskbox a{color:var(--blue)}
+#deskbox{flex:1;min-height:0;height:calc(100vh - 90px);height:calc(100dvh - 90px)}
 </style></head><body>
 <canvas id="stage"></canvas>
 <div class="nogl-msg"><div>This page needs WebGL to draw the town.<br><small style="font:12px system-ui;color:#9aa0bf">Try a recent Chrome, Firefox, Safari or Edge with hardware acceleration on.</small></div></div>
 <div id="labels"></div>
 
 <div id="cap"><h2>Christmas Agent Town</h2><div class="s" id="capsub">Click an agent to inspect · drag to orbit</div></div>
-<div id="ctl"><button class="btn ghost" id="mob">Controls</button><button class="btn ghost" id="hide">Hide panels</button></div>
+<div id="ctl"><button class="btn ghost" id="deskopen" type="button">Trading desk</button><button class="btn ghost" id="mobl">Board</button><button class="btn ghost" id="mob">Controls</button><button class="btn ghost" id="hide">Hide panels</button></div>
 
 <!-- LEFT: command center -->
 <aside class="panel" id="left">
@@ -146,6 +156,14 @@ a{color:inherit}
   <div class="tabs"><span class="tab on">Command Center</span><a class="tab on2" id="lfarm" href="#">Prop Farm ↗</a><a class="tab on2" href="https://claude.ai/artifact/9YqXXTgzXWJwLqFK398oJC">Agent Office ↗</a></div>
   <div class="conn" id="conn"><span class="d"></span><span id="conntext">connecting…</span><span id="demo-tag">demo</span></div>
   <div class="conn jobs off" id="jobsline" title="Every chore an agent shows is a real job run by `python jarvis/jarvis.py duties` (read-only)"><span class="d"></span><span id="jobstext">real jobs: …</span></div>
+  <div class="board" id="board"><div class="bh"><b>New strategy board</b><span id="bd-n"></span></div>
+    <label for="bd-market">Market</label><textarea id="bd-market" rows="1" placeholder="e.g. MNQ"></textarea>
+    <label for="bd-when">Time window</label><textarea id="bd-when" rows="1" placeholder="e.g. 9:45 to 10:00 ET"></textarea>
+    <label for="bd-entry">Entry rule</label><textarea id="bd-entry" rows="1" placeholder="What has to happen before you get in?"></textarea>
+    <label for="bd-stop">Stop</label><textarea id="bd-stop" rows="1" placeholder="Where are you wrong?"></textarea>
+    <label for="bd-target">Target or exit</label><textarea id="bd-target" rows="1" placeholder="When do you get out?"></textarea>
+    <label for="bd-risk">Most you can lose in a day</label><textarea id="bd-risk" rows="1" placeholder="e.g. $200"></textarea>
+    <div class="bf"><button class="btn sm" id="bd-copy" type="button">Copy rules</button><small id="bd-msg">Saved on this device. Not tested.</small></div></div>
   <div class="grid2">
     <div class="stat"><div class="k">Active agents</div><div class="v" id="s-active" style="color:var(--green)">0/7</div></div>
     <div class="stat"><div class="k">Ongoing tasks</div><div class="v" id="s-ongoing" style="color:var(--gold)">0</div></div>
@@ -217,5 +235,26 @@ a{color:inherit}
   <div class="grp"><button class="chip spec" id="cam-follow">Follow Agent</button><button class="chip spec" id="cam-sleigh">Sleigh Ride</button><span id="cap-cam"></span></div>
 </div>
 
+<div id="deskwin" role="dialog" aria-modal="true" aria-label="Trading desk" hidden>
+  <div class="dw"><b>Trading desk</b><small>Demo prices, not live. No orders are placed.</small><a href="https://claude.ai/artifact/XicDWdqzASvgvw5FjkmisW" target="_blank" rel="noopener">Open full page</a><button class="btn sm ghost" id="deskclose" type="button">Close</button></div>
+  <div id="deskbox" title="Futures desk"><a href="https://claude.ai/artifact/XicDWdqzASvgvw5FjkmisW" target="_blank" rel="noopener">Open the Futures desk</a></div>
+</div>
+
 <script>/*__BUNDLE__*/</script>
+<script>{
+const F=["market","when","entry","stop","target","risk"],K="town_board_v1",el=k=>document.getElementById("bd-"+k);
+let v={};try{v=JSON.parse(localStorage.getItem(K))||{}}catch(e){}
+const count=()=>el("n").textContent=F.filter(k=>el(k).value.trim()).length+" of "+F.length+" filled";
+F.forEach(k=>{el(k).value=v[k]||"";el(k).addEventListener("input",()=>{v[k]=el(k).value;count();try{localStorage.setItem(K,JSON.stringify(v))}catch(e){el("msg").textContent="This browser can't save it. Copy before you leave."}})});
+count();
+el("copy").onclick=()=>{const t=F.map(k=>document.querySelector('label[for="bd-'+k+'"]').textContent+": "+(el(k).value.trim()||"(blank)")).join("\n");
+navigator.clipboard.writeText(t).then(()=>el("msg").textContent="Copied. Paste it to Claude to test it.",()=>el("msg").textContent="Copy was blocked here.")};
+document.getElementById("mobl").onclick=()=>{document.body.classList.toggle("showleft");document.body.classList.remove("showright")};
+document.getElementById("mob").addEventListener("click",()=>document.body.classList.remove("showleft"));
+const win=document.getElementById("deskwin"),open_=document.getElementById("deskopen"),shut=document.getElementById("deskclose");let shown=false;
+const close=()=>{win.hidden=true;open_.focus()};
+open_.onclick=async()=>{win.hidden=false;shut.focus();if(shown)return;shown=true;
+try{const embed=await window.claude?.use?.("embed");await embed?.render?.(document.getElementById("deskbox"),{server:"Artifacts",tool:"render_artifact",input:{slug:"https://claude.ai/artifact/XicDWdqzASvgvw5FjkmisW"},theme:"dark"})}catch(e){shown=false}};
+shut.onclick=close;addEventListener("keydown",e=>{if(e.key==="Escape"&&!win.hidden)close()});
+}</script>
 </body></html>

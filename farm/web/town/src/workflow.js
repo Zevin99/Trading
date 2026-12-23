@@ -17,7 +17,7 @@ export const STEPS = [
   { id: "qa", title: "QA inspects with the green check-beam", who: "iris", place: "QA pad" },
   { id: "ship", title: "Dispatcher loads the sleigh", who: "rudy", place: "Sleigh Dispatch Tower" },
 ];
-const TASKS = ["Holiday Edge Report", "Gift #1042: MNQ eval summary", "Sleigh-ready Risk Digest", "North Pole Morning Brief", "Kalshi Sports Stocking-Stuffer"];
+const TASKS = ["Blank strategy notes", "Data shelf list", "Risk checklist", "North Pole Morning Brief"];
 
 export class Workflow {
   constructor(ctx, agents, rig, bus) {
